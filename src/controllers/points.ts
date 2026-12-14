@@ -12,6 +12,7 @@ import type { ToolProps } from './tools'
 export { pointActions } from '../models/points'
 
 const dragModes = new Set<string>(['mirror', 'spread', 'stagger', 'splay'])
+type PointGesture = PointDrag & Readonly<{ anchor?: Vector }>
 
 function pointer(event: PointerEvent<SVGElement>) {
   const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM()
@@ -22,11 +23,11 @@ function pointer(event: PointerEvent<SVGElement>) {
 
 const difference = (start: Vector, end: Vector) => ({ x: end.x - start.x, y: end.y - start.y })
 
-export function pointDragEnd(drag: PointDrag, position: Vector, settings?: SnapGrid): Vector {
+export function pointDragEnd(drag: PointGesture, position: Vector, settings?: SnapGrid): Vector {
   if (drag.kind !== 'move') return position
   const delta = difference(drag.start, position)
   if (Math.hypot(delta.x, delta.y) * drag.scale < 2) return drag.start
-  const shift = snapDelta(drag.pivot, delta, settings)
+  const shift = snapDelta(drag.anchor ?? drag.pivot, delta, settings)
   return { x: drag.start.x + shift.x, y: drag.start.y + shift.y }
 }
 
@@ -48,9 +49,9 @@ function dragCommit({ config, board, path, tool }: ToolProps, drag: PointDrag): 
 }
 
 export function pointsHandlers(props: ToolProps) {
-  const { config, board, path, tool, setTool, commit, settings } = props
+  const { config, board, path, tool, setTool, commit, settings, freezeFrame } = props
   const action = pointAction(tool.action)
-  const drag = tool.drag as PointDrag | undefined
+  const drag = tool.drag as PointGesture | undefined
   const group = pointGroup(path)
 
   function submit(create: () => PointChange | undefined) {
@@ -70,8 +71,10 @@ export function pointsHandlers(props: ToolProps) {
 
   function begin(event: PointerEvent<SVGElement>, kind: PointHandle, position: Vector, scale: number) {
     const pivot = pointSelectionPivot(board, path, tool.selection) ?? position
+    const anchor = settings?.pivot ?? pivot
+    freezeFrame?.()
     event.currentTarget.setPointerCapture(event.pointerId)
-    setTool(tool.merge({ drag: { kind, pointerId: event.pointerId, start: position, end: position, pivot, scale }, error: '' }))
+    setTool(tool.merge({ drag: { kind, pointerId: event.pointerId, start: position, end: position, pivot, anchor, scale }, error: '' }))
   }
 
   function place(position: Vector, name: string | undefined) {

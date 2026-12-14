@@ -110,7 +110,7 @@ function cleared(tool: Tool) {
 }
 
 export function shapeHandlers(props: ToolProps) {
-  const { config, path, tool, setTool, choose, commit, settings } = props
+  const { config, path, tool, setTool, choose, commit, settings, freezeFrame } = props
 
   function onDraw() {
     const name =
@@ -177,6 +177,7 @@ export function shapeHandlers(props: ToolProps) {
       return
     }
     event.stopPropagation()
+    freezeFrame?.()
     event.currentTarget.setPointerCapture(event.pointerId)
     if (!samePath(path, drag.part.path)) choose(drag.part.path)
     setTool(

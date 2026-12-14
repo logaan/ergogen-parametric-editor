@@ -92,6 +92,24 @@ describe('pointer grid snapping', () => {
     )
   })
 
+  it('uses the active layer anchor instead of the geometric group handle for translations', () => {
+    const origin = { x: 23, y: -35 }
+    const anchor = add(origin, rotated(2, 4))
+    const pivot = add(origin, rotated(9, 11))
+    const drag = {
+      kind: 'move',
+      pointerId: 1,
+      start,
+      end: start,
+      pivot,
+      anchor,
+      scale: 1,
+    } as const
+    const end = pointDragEnd(drag, add(start, mouse), { ...settings, origin })
+    close(add(anchor, subtract(end, start)), add(origin, rotated(5, 6)))
+    close(add(pivot, subtract(end, start)), add(origin, rotated(12, 13)))
+  })
+
   it('snaps the outline anchor and an individual vertex using their scaled world positions', () => {
     const geometry = rectangle.instances[0]
     const drag: ShapeDrag = {

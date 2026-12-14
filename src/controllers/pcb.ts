@@ -6,6 +6,7 @@ import {
 } from '../models/pcb'
 import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
 import { focused } from '../models/selection'
+import { samePath } from '../models/shapes'
 import { type Vector } from '../models/transform'
 import type { Path, ToolProps } from './tools'
 
@@ -67,7 +68,7 @@ export function canPlaceFootprint(config: ToolProps['config'], path: Path) {
   return typeof where.get('ref') === 'string' && (asym === undefined || asym === 'source')
 }
 
-export function pcbHandlers({ config, board, path, tool, setTool, commit, choose, settings }: ToolProps) {
+export function pcbHandlers({ config, board, path, tool, setTool, commit, choose, settings, freezeFrame }: ToolProps) {
   const name = String(path[1])
   const pcb = board.pcb.find(candidate => candidate.name === name)
   const selectedGroup = isFootprintPath(path) ? path.slice(0, 4) : undefined
@@ -133,7 +134,8 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     }
     event.stopPropagation()
     const { footprint, nextPath } = selected
-    choose(nextPath)
+    freezeFrame?.()
+    if (!samePath(path, nextPath)) choose(nextPath)
     event.currentTarget.setPointerCapture(event.pointerId)
     const drag: PcbDrag = {
       mode: footprintTarget(event)?.rotateFootprint ? 'rotate' : 'move',
@@ -178,7 +180,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     }
     event.preventDefault()
     event.stopPropagation()
-    choose(selected.nextPath)
+    if (!samePath(path, selected.nextPath)) choose(selected.nextPath)
     setTool(tool.merge({ instance: selected.footprint.index, path: selected.nextPath,
       selection: focused(tool.selection, selected.nextPath), action: '', drag: undefined }))
   }
