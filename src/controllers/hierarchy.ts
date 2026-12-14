@@ -10,24 +10,14 @@ import {
   projectSelection,
 } from '../models/hierarchy'
 import { groupPath } from '../models/pcb'
+import { reviseSelection } from '../models/marquee'
 import { marqueeHandlers, type MarqueeSelect } from './marquee'
-import type { Viewport } from './canvas'
+import type { KeyIntent, Viewport } from './canvas'
 import type { editorHandlers } from './editor'
 import type { Path } from './tools'
 
-function hit(event: MouseEvent, keys: List<Key>) {
-  const target = (event.target as Element).closest<SVGElement>(
-    '[data-key],[data-handle-key]',
-  )
-  const nearest =
-    target ??
-    document
-      .elementsFromPoint(event.clientX, event.clientY)
-      .map((el) => el.closest('[data-key]'))
-      .find(Boolean)
-  const name =
-    nearest?.getAttribute('data-key') ??
-    nearest?.getAttribute('data-handle-key')
+function keyAt(target: Element, keys: List<Key>) {
+  const name = target.closest<SVGElement>('[data-key]')?.dataset.key
   return keys.find((key) => key.name === name)
 }
 
@@ -46,9 +36,21 @@ export function hierarchyHandlers(
     if (!points) return tools.choose(path.slice(0, 2))
     selectMany(List(), parent)
   }
-  const marquee: MarqueeSelect = (paths, mode, hits) => {
-    if (!mode || !hits) return up()
-    if (!points) return selectMany(paths)
+  function reset() {
+    if (!points) return editor.selectLayers(List())
+    selectMany(List(), [])
+  }
+  const marquee: MarqueeSelect = (_paths, mode, hits) => {
+    if (!mode || !hits) return reset()
+    if (!points) {
+      const base = path.slice(0, 2)
+      const valid = hits.filter((hit) =>
+        base.every((part, index) => hit[index] === part),
+      )
+      const targets =
+        base.length === 1 ? valid.map((part) => part.slice(0, 2)) : valid
+      return selectMany(reviseSelection(selection, targets, mode))
+    }
     const targets = projectSelection(board, keys, focus, selection, hits, mode)
     selectMany(targets, focus)
   }
@@ -60,7 +62,15 @@ export function hierarchyHandlers(
     if (!data) return
     if (data.footprintGroup)
       return groupPath(tools.config, String(path[1]), data.footprintGroup)
-    if (data.pcbEdge) return [...path.slice(0, 2), 'outlines', data.pcbEdge]
+    if (data.pcbEdge !== undefined) {
+      const parent = [...path.slice(0, 2), 'outlines']
+      return [
+        ...parent,
+        List.isList(tools.config.getIn(parent))
+          ? Number(data.pcbEdge)
+          : data.pcbEdge,
+      ]
+    }
     const parts =
       path[0] === 'cases' ? board.shapes.cases : board.shapes.outlines
     return parts[Number(data.shapeIndex)]?.path
@@ -74,21 +84,31 @@ export function hierarchyHandlers(
     tools.choose(part.slice(0, 2))
     return true
   }
+  function outside(event: PointerEvent<SVGSVGElement>, target: Element) {
+    if (!points) {
+      const part = partAt(target)
+      return part && path.length >= 2 && part[1] !== path[1]
+    }
+    const key = target.closest('[data-group-handles]')
+      ? document
+          .elementsFromPoint(event.clientX, event.clientY)
+          .map((element) => keyAt(element, editable))
+          .find(Boolean)
+      : keyAt(target, editable)
+    return key && !inside(key, focus)
+  }
   function onPointerDownCapture(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || viewport.mode === 'pan' || tool.action) return
     const target = event.target as Element
-    if (target.closest('[data-points-handle],[data-handle-key]')) return
-    const key = points && hit(event, editable)
-    if (key && !inside(key, focus)) {
-      event.stopPropagation()
-      if (!event.shiftKey && !event.altKey) up()
+    if (outside(event, target)) return capture.onPointerDownCapture(event, true)
+    if (points && target.closest('[data-points-handle],[data-handle-key]'))
       return
-    }
     if (groupClick(event)) return
     capture.onPointerDownCapture(event)
   }
-  function select(key?: Key) {
-    if (!key) return up()
+  function select(key?: Key, intent: KeyIntent = 'select') {
+    if (!key || !inside(key, focus)) return reset()
+    if (intent === 'enter') return enter(key)
     const group = keys
       ? groupSelection(board, key, focus)
       : List([keyPath(key).slice(0, depth(focus))])
@@ -97,23 +117,22 @@ export function hierarchyHandlers(
   function enter(key: Key) {
     const next = keyPath(key).slice(0, depth(focus))
     if (next.length >= 7) return
-    const children = keys
-      ? groupSelection(board, key, next)
-      : List([keyPath(key).slice(0, depth(next))])
-    selectMany(children, next)
+    selectMany(List(), next)
   }
   function onDoubleClick(event: MouseEvent<SVGSVGElement>) {
-    if (viewport.mode === 'pan' || tool.action) return
-    if (!points) {
-      const part = document
-        .elementsFromPoint(event.clientX, event.clientY)
-        .map(partAt)
-        .find(Boolean)
-      if (part) tools.choose(part)
+    if (
+      points ||
+      viewport.mode === 'pan' ||
+      tool.action ||
+      event.shiftKey ||
+      event.altKey
+    )
       return
-    }
-    const key = hit(event, editable)
-    if (key && inside(key, focus)) enter(key)
+    const part = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .map(partAt)
+      .find(Boolean)
+    if (part && (path.length === 1 || part[1] === path[1])) tools.choose(part)
   }
   function level(event: MouseEvent<HTMLButtonElement>) {
     const next = JSON.parse(event.currentTarget.dataset.level!) as Path

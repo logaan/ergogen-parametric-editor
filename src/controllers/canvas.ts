@@ -27,15 +27,25 @@ import {
 type PointerOrigin = Readonly<{ screen: Vector; world: Vector; scale: number }>
 type Drag = Readonly<{ pointerId: number; origin: PointerOrigin }>
 type PanDrag = Drag & Readonly<{ kind: 'pan'; offset: Vector }>
+type ResizeGroup = Frame & Readonly<{ minWidth: number; minHeight: number }>
 type KeyDrag = Drag &
   Readonly<{
     key: Key
     preview?: GeometryChange
+    moving?: boolean
   }> &
   (
-    | Readonly<{ kind: 'move' | 'rotate' }>
-    | Readonly<{ kind: 'resize'; corner: Corner }>
+    | Readonly<{ kind: 'move' }>
+    | Readonly<{ kind: 'rotate'; pivot?: Vector }>
+    | Readonly<{
+        kind: 'resize'
+        corner: Corner
+        group?: ResizeGroup
+      }>
   )
+type KeyTap = Readonly<{ key: Key; screen: Vector; pointerId: number }>
+type LastTap = Readonly<{ name: string; screen: Vector; count: number }>
+export type KeyIntent = 'select' | 'enter'
 type ViewportState = {
   frame?: Frame
   offset: Vector
@@ -45,6 +55,8 @@ type ViewportState = {
   showOutlines: boolean
   outline: string
   drag?: PanDrag | KeyDrag
+  tap?: KeyTap
+  lastTap?: LastTap
 }
 
 const zero = { x: 0, y: 0 }
@@ -57,10 +69,28 @@ const createViewport = Record<ViewportState>({
   showOutlines: false,
   outline: '',
   drag: undefined,
+  tap: undefined,
+  lastTap: undefined,
 })
 
 export type Viewport = ReturnType<typeof createViewport>
 export const initialViewport: Viewport = createViewport()
+
+function distance(first: Vector, second: Vector) {
+  return Math.hypot(first.x - second.x, first.y - second.y)
+}
+
+function tapIntent(current: LastTap, last?: LastTap): KeyIntent | undefined {
+  if (current.count === 1) return 'select'
+  if (
+    !last ||
+    last.name !== current.name ||
+    last.count + 1 !== current.count ||
+    distance(last.screen, current.screen) >= 5
+  )
+    return
+  return current.count % 2 === 0 ? 'enter' : 'select'
+}
 
 function canvasTarget(
   event: PointerEvent<SVGSVGElement> | KeyboardEvent<SVGSVGElement>,
@@ -105,12 +135,57 @@ function keyDrag(
   key: Key,
 ): KeyDrag {
   const drag = { pointerId: event.pointerId, origin, key }
-  const handle = (event.target as Element).closest<SVGElement>('[data-handle]')
-    ?.dataset.handle
-  if (handle === 'rotate') return { ...drag, kind: 'rotate' }
-  if (handle && Object.hasOwn(corners, handle))
-    return { ...drag, kind: 'resize', corner: handle as Corner }
+  const target = event.target as Element
+  const handle = target.closest<SVGElement>('[data-handle]')?.dataset.handle
+  const bounds = target.closest<SVGElement>('[data-group-handles]')?.dataset
+  if (handle === 'rotate') {
+    const pivot = bounds && {
+      x: Number(bounds.pivotX),
+      y: Number(bounds.pivotY),
+    }
+    return { ...drag, kind: 'rotate', pivot }
+  }
+  if (handle && Object.hasOwn(corners, handle)) {
+    const group = bounds && {
+      x: Number(bounds.pivotX),
+      y: Number(bounds.pivotY),
+      width: Number(bounds.groupWidth),
+      height: Number(bounds.groupHeight),
+      minWidth: Number(bounds.minWidth),
+      minHeight: Number(bounds.minHeight),
+    }
+    return { ...drag, kind: 'resize', corner: handle as Corner, group }
+  }
   return { ...drag, kind: 'move' }
+}
+
+function movedEnough(delta: Vector, origin: PointerOrigin) {
+  return Math.hypot(delta.x, delta.y) * origin.scale >= 2
+}
+
+function resizeDrag(
+  drag: Extract<KeyDrag, { kind: 'resize' }>,
+  delta: Vector,
+  settings?: SnapGrid,
+) {
+  const { key, corner, group } = drag
+  const base = group
+    ? { ...key, width: group.minWidth, height: group.minHeight, r: 0 }
+    : key
+  const frame = group ?? key
+  const sign = corners[corner]
+  const offset = rotate(
+    { x: (sign.x * frame.width) / 2, y: (sign.y * frame.height) / 2 },
+    base.r,
+  )
+  const movement = snappedMovement(add(frame, offset), delta, settings)
+  if (!movement) return
+  const change = resizeKey(base, movement, corner)
+  return {
+    ...change,
+    width: key.width + change.width! - base.width,
+    height: key.height + change.height! - base.height,
+  }
 }
 
 function dragGeometry(
@@ -118,20 +193,18 @@ function dragGeometry(
   delta: Vector,
   settings?: SnapGrid,
 ): GeometryChange | undefined {
-  if (Math.hypot(delta.x, delta.y) * drag.origin.scale < 2) return
-  if (drag.kind === 'resize') {
-    const { key, corner } = drag
-    const sign = corners[corner]
-    const offset = rotate({ x: sign.x * key.width / 2, y: sign.y * key.height / 2 }, key.r)
-    const movement = snappedMovement(add(key, offset), delta, settings)
-    return movement && resizeKey(key, movement, corner)
-  }
+  if (!movedEnough(delta, drag.origin)) return
+  if (drag.kind === 'resize') return resizeDrag(drag, delta, settings)
   if (drag.kind === 'move') {
-    const movement = snappedMovement(settings?.pivot ?? drag.key, delta, settings)
+    const movement = snappedMovement(
+      settings?.pivot ?? drag.key,
+      delta,
+      settings,
+    )
     return movement && moveKey(drag.key, movement)
   }
   const start = drag.origin.world
-  return rotateKey(drag.key, start, {
+  return rotateKey({ ...drag.key, ...drag.pivot }, start, {
     x: start.x + delta.x,
     y: start.y + delta.y,
   })
@@ -139,7 +212,8 @@ function dragGeometry(
 
 function snappedMovement(anchor: Vector, delta: Vector, settings?: SnapGrid) {
   const movement = snapDelta(anchor, delta, settings)
-  if (!settings?.grid.snap || Math.hypot(movement.x, movement.y) >= 0.00005) return movement
+  if (!settings?.grid.snap || Math.hypot(movement.x, movement.y) >= 0.00005)
+    return movement
 }
 
 function zoomViewport(
@@ -177,9 +251,9 @@ export function canvasHandlers(
   board: Board,
   viewport: Viewport,
   setViewport: Dispatch<SetStateAction<Viewport>>,
-  select: (key: Key | undefined) => void,
+  select: (key: Key | undefined, intent?: KeyIntent) => void,
   transform: (key: Key, change: GeometryChange) => void,
-  pick?: (key: Key) => void,
+  pick?: (key: Key, intent?: KeyIntent) => void,
   settings?: SnapGrid,
 ) {
   const editable = editableKeys(board.keys)
@@ -194,28 +268,33 @@ export function canvasHandlers(
       event.preventDefault()
       svg.setPointerCapture(pointerId)
       setViewport((state) =>
-        state.set('drag', {
-          kind: 'pan',
-          pointerId,
-          origin,
-          offset: state.offset,
+        state.merge({
+          tap: undefined,
+          lastTap: undefined,
+          drag: {
+            kind: 'pan',
+            pointerId,
+            origin,
+            offset: state.offset,
+          },
         }),
       )
       return
     }
     const name = canvasTarget(event)
     const key = editable.find((key) => key.name === name)
+    if (!key) return
+    const tap = { key, screen: origin.screen, pointerId }
     if (pick) {
-      if (key) pick(key)
+      setViewport((state) => state.set('tap', tap))
       return
     }
-    select(key)
-    if (!key) return
     svg.setPointerCapture(pointerId)
     const drag = keyDrag(event, origin, key)
     setViewport((state) =>
       state.merge({
         drag,
+        tap: drag.kind === 'move' ? tap : undefined,
         frame: state.frame ?? padFrame(keysFrame(board.keys)),
       }),
     )
@@ -229,8 +308,16 @@ export function canvasHandlers(
       setViewport((state) => state.set('offset', panOffset(drag, delta)))
       return
     }
+    if (!drag.moving && !movedEnough(delta, drag.origin)) return
+    if (!drag.moving && drag.kind === 'move') select(drag.key)
     const preview = dragGeometry(drag, delta, settings)
-    setViewport((state) => state.set('drag', { ...drag, preview }))
+    setViewport((state) =>
+      state.merge({
+        drag: { ...drag, moving: true, preview },
+        tap: undefined,
+        lastTap: undefined,
+      }),
+    )
   }
 
   function onPointerUp(event: PointerEvent<SVGSVGElement>) {
@@ -243,24 +330,52 @@ export function canvasHandlers(
       )
       return
     }
-    setViewport((state) => state.set('drag', undefined))
-    const change = dragGeometry(drag, delta, settings)
+    const moving = drag.moving || movedEnough(delta, drag.origin)
+    setViewport((state) =>
+      moving
+        ? state.merge({ drag: undefined, tap: undefined, lastTap: undefined })
+        : state.set('drag', undefined),
+    )
+    const change = drag.moving && dragGeometry(drag, delta, settings)
     if (change) transform(drag.key, change)
+  }
+
+  function onClick(event: MouseEvent<SVGSVGElement>) {
+    const tap = viewport.tap
+    if (!tap) return
+    const screen = { x: event.clientX, y: event.clientY }
+    if (event.altKey || event.shiftKey || distance(tap.screen, screen) >= 3) {
+      setViewport((state) =>
+        state.merge({ tap: undefined, lastTap: undefined }),
+      )
+      return
+    }
+    const current = { name: tap.key.name, count: event.detail || 1, screen }
+    setViewport((state) => state.merge({ tap: undefined, lastTap: current }))
+    const activate = pick ?? select
+    const intent = tapIntent(current, viewport.lastTap)
+    if (intent) activate(tap.key, intent)
   }
 
   function onPointerCancel(event: PointerEvent<SVGSVGElement>) {
     const pointerId = event.pointerId
     setViewport((state) =>
-      state.drag?.pointerId === pointerId
-        ? state.set('drag', undefined)
+      state.drag?.pointerId === pointerId || state.tap?.pointerId === pointerId
+        ? state.merge({ drag: undefined, tap: undefined, lastTap: undefined })
         : state,
     )
   }
 
+  function onLostPointerCapture(event: PointerEvent<SVGSVGElement>) {
+    if (viewport.drag?.pointerId === event.pointerId) onPointerCancel(event)
+  }
+
   function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
-    if (event.key === 'Escape') {
-      setViewport((state) => state.set('drag', undefined))
-      if (!viewport.drag && !pick) select(undefined)
+    if (event.key === 'Escape' && viewport.drag) {
+      event.preventDefault()
+      setViewport((state) =>
+        state.merge({ drag: undefined, tap: undefined, lastTap: undefined }),
+      )
       return
     }
     if (event.key !== 'Enter' && event.key !== ' ') return
@@ -342,7 +457,9 @@ export function canvasHandlers(
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    onClick,
     onPointerCancel,
+    onLostPointerCapture,
     onKeyDown,
     onMode,
     onZoom,

@@ -138,10 +138,10 @@ export function marqueeHandlers(
     select(reviseSelection(tool.selection, paths, mode), mode, paths)
   }
 
-  function onPointerDownCapture(event: SvgPointer) {
+  function onPointerDownCapture(event: SvgPointer, outside = false) {
     if (!area || !canStart(event, viewport, props)) return
     const target = event.target as Element
-    const picked = hitDataset(area, target)
+    const picked = outside ? undefined : hitDataset(area, target)
     const hit = picked && objectPath(area, picked, props)
     const mode = selectionMode(event)
     if (hit) {
@@ -150,7 +150,7 @@ export function marqueeHandlers(
       selectPaths(List([hit]), mode)
       return
     }
-    if (target.closest(otherControls)) return
+    if (!outside && target.closest(otherControls)) return
     const start = worldPosition(event)
     if (!start) return
     event.stopPropagation()

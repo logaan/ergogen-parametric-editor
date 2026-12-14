@@ -19,9 +19,10 @@ import {
   padFrame,
   viewFrame,
   type Frame,
+  type GeometryChange,
   type Vector,
 } from '../models/transform'
-import { inside } from '../models/hierarchy'
+import { depth, inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
 import { rotate } from '../models/shapes'
@@ -46,13 +47,27 @@ type Props = Readonly<{
   handlers: CanvasHandlers
 }>
 
-function KeyHandles({ x, y, r, width, height, name }: Key) {
+type GroupBox = Frame & { minWidth: number; minHeight: number }
+
+function KeyHandles({
+  value,
+  group,
+}: Readonly<{ value: Key; group?: GroupBox }>) {
+  const { x, y, width, height } = group ?? value
+  const r = group ? 0 : value.r
   const left = -width / 2
   const top = -height / 2
   return (
     <g
       className="key-handles"
-      data-handle-key={name}
+      data-handle-key={value.name}
+      data-group-handles={group ? true : undefined}
+      data-pivot-x={group?.x}
+      data-pivot-y={group?.y}
+      data-group-width={group?.width}
+      data-group-height={group?.height}
+      data-min-width={group?.minWidth}
+      data-min-height={group?.minHeight}
       transform={`translate(${x},${-y}) rotate(${-r})`}
       aria-hidden="true"
     >
@@ -63,6 +78,7 @@ function KeyHandles({ x, y, r, width, height, name }: Key) {
         width={width}
         height={height}
         rx={1.8}
+        strokeDasharray={group ? '4 3' : undefined}
       />
       <path className="key-selection" d={`M 0 ${top} v -5`} />
       <g data-handle="rotate" className="key-rotate">
@@ -290,6 +306,51 @@ function Outline({
   )
 }
 
+function groupBox(keys: List<Key>): GroupBox | undefined {
+  const frame = keysFrame(keys)
+  if (!frame) return
+  return {
+    ...frame,
+    minWidth: Math.min(...keys.map((key) => key.width)),
+    minHeight: Math.min(...keys.map((key) => key.height)),
+  }
+}
+
+function lookingAt(
+  key: Key,
+  leader?: Key,
+  preview?: GeometryChange,
+  pivot?: Frame,
+) {
+  return leader && preview
+    ? { ...key, ...relatedChange(key, leader, preview, pivot) }
+    : key
+}
+
+function SelectionHandles({
+  selected,
+  keys,
+  focus,
+  leader,
+  preview,
+  pivot,
+}: Readonly<{
+  selected?: Key
+  keys: List<Key>
+  focus?: Path
+  leader?: Key
+  preview?: GeometryChange
+  pivot?: Frame
+}>) {
+  if (!selected || !keys.some((key) => key.name === selected.name)) return null
+  const active = lookingAt(selected, leader, preview, pivot)
+  const group =
+    depth(focus ?? []) < 7 || keys.size > 1
+      ? groupBox(keys.map((key) => lookingAt(key, leader, preview, pivot)))
+      : undefined
+  return <KeyHandles value={active} group={group} />
+}
+
 function BoardKeys({
   board,
   focus,
@@ -301,18 +362,15 @@ function BoardKeys({
   Props,
   'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport'
 >) {
-  const drag = viewport.drag
-  const preview = drag && drag.kind !== 'pan' ? drag.preview : undefined
-  const pivot = keysFrame(selectedKeys(board, selection))
+  const drag = viewport.drag?.kind === 'pan' ? undefined : viewport.drag
+  const picked = selectedKeys(board, selection)
+  const pivot = keysFrame(picked)
   const editable = editableKeys(board.keys)
     .map((key) => key.name)
     .toSet()
-  const active = selected &&
-    editable.has(selected.name) && {
-      ...selected,
-      ...(preview ? relatedChange(selected, selected, preview, pivot) : {}),
-    }
+  const leader = drag?.key ?? selected
   const points = !area || area === 'points'
+  const limited = points && !!focus && focus.length >= 3
   const names =
     area === 'points'
       ? pointSelectionKeys(board, selection.last() ?? [], selection)
@@ -325,21 +383,24 @@ function BoardKeys({
         const displayOnly = !editable.has(key.name)
         const chosen = !displayOnly && points && names.has(key.name)
         const dimmed =
-          !!focus &&
-          focus.length >= 3 &&
-          points &&
-          (displayOnly || (!chosen && !inside(key, focus)))
-        const value =
-          chosen && selected && preview
-            ? { ...key, ...relatedChange(key, selected, preview, pivot) }
-            : key
+          limited && (displayOnly || (!chosen && !inside(key, focus)))
+        const value = chosen
+          ? lookingAt(key, leader, drag?.preview, pivot)
+          : key
         return (
           <g key={key.name} opacity={dimmed ? 0.35 : 1}>
             <Keycap value={value} selected={chosen} displayOnly={displayOnly} />
           </g>
         )
       })}
-      {active && <KeyHandles {...active} />}
+      <SelectionHandles
+        selected={selected}
+        keys={picked}
+        focus={focus}
+        leader={leader}
+        preview={drag?.preview}
+        pivot={pivot}
+      />
     </>
   )
 }
@@ -536,7 +597,8 @@ export function Canvas({
           onPointerMove={handlers.onPointerMove}
           onPointerUp={handlers.onPointerUp}
           onPointerCancel={handlers.onPointerCancel}
-          onLostPointerCapture={handlers.onPointerCancel}
+          onLostPointerCapture={handlers.onLostPointerCapture}
+          onClick={handlers.onClick}
           onKeyDown={handlers.onKeyDown}
         >
           <defs>
