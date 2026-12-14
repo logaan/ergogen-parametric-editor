@@ -1,6 +1,6 @@
 import { List, OrderedMap } from 'immutable'
-import { describe, expect, it } from 'vitest'
-import type { PointerEvent } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { initialViewport } from '../src/controllers/canvas'
 import {
   editorHandlers,
@@ -19,6 +19,7 @@ import {
   projectSelection,
 } from '../src/models/hierarchy'
 import { changeKeys, moveItems, applyFields } from '../src/models/selection'
+import { layerSelection } from '../src/models/layerTree'
 import { increment } from '../src/models/nudge'
 import { write, type Path } from '../src/models/tree'
 
@@ -215,7 +216,7 @@ it('selects shared rows inside a zone and individual rows inside a column', () =
     initialViewport,
   )
   function pick(row: string, shiftKey = false, altKey = false) {
-    handlers().onRowSelect({
+    handlers().onTargetSelect({
       currentTarget: { dataset: { path: JSON.stringify([...zone, 'rows', row]) } },
       button: 0,
       shiftKey,
@@ -240,4 +241,76 @@ it('selects shared rows inside a zone and individual rows inside a column', () =
   expect(state.tool.focus).toEqual(column)
   handlers().select(first)
   expect(state.tool.path).toEqual(keyPath(first))
+})
+
+function constructionEvent(
+  path: Path,
+  kind: string,
+  options: { key?: string; shiftKey?: boolean; altKey?: boolean } = {},
+) {
+  return {
+    button: 0,
+    currentTarget: {
+      dataset: { path: JSON.stringify(path), constructionTarget: kind },
+    },
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    ...options,
+  } as unknown as PointerEvent<SVGGElement> & KeyboardEvent<SVGGElement> & MouseEvent<SVGGElement>
+}
+
+it('selects construction labels with layer semantics and enters the exact group', () => {
+  let state = initialEditor.set('current', { config, name: 'Layout', board })
+  const handlers = () => hierarchyHandlers(
+    editorHandlers(state, (action) => {
+      const next = typeof action === 'function' ? action(state) : action
+      state = pointWorkspace(next)
+    }, () => {}),
+    initialViewport,
+  )
+  const layers = () => layerSelection(board, state.tool.selection, state.tool.focus).toArray()
+  handlers().onTargetSelect(constructionEvent(zone, 'zone'))
+  expect(layers()).toEqual([zone])
+  const doubleClick = constructionEvent(zone, 'zone')
+  handlers().onTargetDoubleClick(doubleClick)
+  expect(doubleClick.stopPropagation).toHaveBeenCalledOnce()
+  expect(state.tool.focus).toEqual(zone)
+  expect(layers()).toEqual([])
+
+  const space = constructionEvent(column, 'column', { key: ' ' })
+  handlers().onTargetKeyDown(space)
+  expect(space.preventDefault).toHaveBeenCalledOnce()
+  expect(space.stopPropagation).toHaveBeenCalledOnce()
+  expect(layers()).toEqual([column])
+  const right = keyPath(layout.keys[3]).slice(0, 5)
+  handlers().onTargetSelect(constructionEvent(right, 'column', { shiftKey: true }))
+  expect(layers()).toEqual([column, right])
+  handlers().onTargetKeyDown(constructionEvent(column, 'column', { key: ' ', altKey: true }))
+  expect(layers()).toEqual([right])
+  handlers().onTargetKeyDown(constructionEvent(right, 'column', { key: 'Enter' }))
+  expect(state.tool.focus).toEqual(right)
+  expect(layers()).toEqual([])
+
+  const point = keyPath(layout.keys[3])
+  handlers().onTargetSelect(constructionEvent(point, 'point'))
+  handlers().onTargetDoubleClick(constructionEvent(point, 'point'))
+  handlers().onTargetKeyDown(constructionEvent(point, 'point', { key: 'Enter' }))
+  expect(state.tool.focus).toEqual(right)
+  expect(layers()).toEqual([point])
+})
+
+it('lets construction labels handle pointer presses before the canvas can clear focus', () => {
+  const state = initialEditor.merge({
+    current: { config, name: 'Layout', board },
+    tool: initialEditor.tool.set('path', ['keyboard']),
+  })
+  const update = vi.fn()
+  const handlers = hierarchyHandlers(editorHandlers(state, update, vi.fn()), initialViewport)
+  const label = {}
+  handlers.capture.onPointerDownCapture({
+    button: 0,
+    target: { closest: (selector: string) => selector === '[data-construction-target]' ? label : null },
+    stopPropagation: vi.fn(),
+  } as unknown as PointerEvent<SVGSVGElement>)
+  expect(update).not.toHaveBeenCalled()
 })

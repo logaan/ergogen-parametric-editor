@@ -22,6 +22,15 @@ function keyAt(target: Element, keys: List<Key>) {
   return keys.find((key) => key.name === name)
 }
 
+function targetPath(target: SVGGElement): Path {
+  return JSON.parse(target.dataset.path!)
+}
+
+function entersLevel(target: SVGGElement) {
+  const kind = target.dataset.constructionTarget
+  return kind === 'zone' || kind === 'column'
+}
+
 export function hierarchyHandlers(
   editor: ReturnType<typeof editorHandlers>,
   viewport: Viewport,
@@ -65,24 +74,49 @@ export function hierarchyHandlers(
     return data ? (JSON.parse(data) as Path) : undefined
   }
 
-  function selectLayer(event: PointerEvent<SVGElement> | KeyboardEvent<SVGGElement>, next: Path) {
+  function selectLayer(
+    event: PointerEvent<SVGElement> | KeyboardEvent<SVGGElement>,
+    next: Path,
+    layers = layerSelection(board, selection, focus),
+  ) {
     event.stopPropagation()
     const mode = event.altKey ? 'remove' : event.shiftKey ? 'add' : 'replace'
-    const layers = layerSelection(board, selection, focus)
     const chosen = treeChoice(layers, next, mode)
     if (chosen.isEmpty() && focus.length) return selectMany(chosen, focus)
     editor.selectLayers(chosen)
   }
 
-  function onRowSelect(event: PointerEvent<SVGGElement>) {
+  function onTargetSelect(event: PointerEvent<SVGGElement>) {
     if (event.button !== 0) return
-    selectLayer(event, JSON.parse(event.currentTarget.dataset.path!))
+    selectLayer(event, targetPath(event.currentTarget))
   }
 
-  function onRowKeyDown(event: KeyboardEvent<SVGGElement>) {
+  function onTargetKeyDown(event: KeyboardEvent<SVGGElement>) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
-    selectLayer(event, JSON.parse(event.currentTarget.dataset.path!))
+    if (event.repeat) return event.stopPropagation()
+    const next = targetPath(event.currentTarget)
+    const layers = layerSelection(board, selection, focus)
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.altKey &&
+      entersLevel(event.currentTarget) &&
+      layers.size === 1 &&
+      samePath(layers.first()!, next)
+    ) {
+      event.stopPropagation()
+      selectMany(List(), next)
+      return
+    }
+    selectLayer(event, next, layers)
+  }
+
+  function onTargetDoubleClick(event: MouseEvent<SVGGElement>) {
+    event.stopPropagation()
+    if (event.button !== 0 || event.shiftKey || event.altKey) return
+    if (entersLevel(event.currentTarget))
+      selectMany(List(), targetPath(event.currentTarget))
   }
 
   function groupClick(event: PointerEvent<SVGSVGElement>, part: Path) {
@@ -104,6 +138,7 @@ export function hierarchyHandlers(
   function onPointerDownCapture(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || viewport.mode === 'pan' || tool.action) return
     const target = event.target as Element
+    if (target.closest('[data-construction-target]')) return
     if (path[0] === 'keyboard' && !target.closest('[data-key],[data-layer-path]')) {
       event.stopPropagation()
       return tools.choose(['points'])
@@ -111,7 +146,7 @@ export function hierarchyHandlers(
     if (outside(event, target)) return capture.onPointerDownCapture(event, true)
     if (
       target.closest(
-        '[data-row-target],[data-points-handle],[data-handle-key],[data-shape-handle],[data-rotate-footprint]',
+        '[data-points-handle],[data-handle-key],[data-shape-handle],[data-rotate-footprint]',
       )
     )
       return
@@ -158,8 +193,9 @@ export function hierarchyHandlers(
   }
   return {
     up,
-    onRowSelect,
-    onRowKeyDown,
+    onTargetSelect,
+    onTargetKeyDown,
+    onTargetDoubleClick,
     select,
     level,
     capture: { ...capture, onDoubleClick, onPointerDownCapture },
