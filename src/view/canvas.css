@@ -68,12 +68,30 @@
 }
 
 .board-drawing[data-flipped]:has(.pcb-footprint)
-  .board-key:not([aria-pressed='true'], :focus-visible) {
+  .board-key:not([data-helper-point], [aria-pressed='true'], :focus-visible) {
   opacity: 0.45;
 }
 
 .board-key[data-display-only] {
   pointer-events: none;
+}
+
+.helper-target {
+  fill: transparent;
+}
+
+.helper-mark {
+  fill: none;
+  stroke: #35655f;
+  stroke-width: 1.35px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.board-key:is(:hover, :focus-visible, [aria-pressed='true']) .helper-mark {
+  stroke: #c64117;
+  stroke-width: 2px;
 }
 
 .key-shadow {

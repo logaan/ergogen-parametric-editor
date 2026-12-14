@@ -46,6 +46,7 @@ type Props = Readonly<{
   children?: React.ReactNode
   hidden: Set<string>
   board: Board
+  orderedKeys?: List<Key>
   selected: Key | undefined
   viewport: Viewport
   handlers: CanvasHandlers
@@ -111,28 +112,49 @@ function KeyHandles({
   )
 }
 
-function Keycap({
+function BoardPoint({
   value,
   selected,
   displayOnly,
 }: Readonly<{ value: Key; selected: boolean; displayOnly: boolean }>) {
-  const { name, x, y, r, width, height, column } = value
-  const left = -width / 2
-  const top = -height / 2
-  const inset = Math.min(1.15, width / 7, height / 7)
+  const { name, x, y, r, helper } = value
+  const label = helper ? `Helper point ${name}` : name
+  const instructions = ' · Select (Enter or Space) · Move (arrows, Shift for larger steps)'
+  const accessibility = displayOnly
+    ? { 'aria-hidden': true }
+    : { role: 'button', 'aria-label': label, 'aria-pressed': selected, tabIndex: 0 }
   return (
     <g
       className="board-key"
       data-key={name}
+      data-helper-point={helper || undefined}
       transform={`translate(${x},${-y}) rotate(${-r})`}
       data-display-only={displayOnly || undefined}
-      role={displayOnly ? undefined : 'button'}
-      aria-hidden={displayOnly || undefined}
-      aria-label={displayOnly ? undefined : name}
-      aria-pressed={displayOnly ? undefined : selected}
-      tabIndex={displayOnly ? undefined : 0}
+      {...accessibility}
     >
-      <title>{displayOnly ? name : name + ' · Select (Enter or Space) · Move (arrows, Shift for larger steps)'}</title>
+      <title>{displayOnly ? label : label + instructions}</title>
+      {helper ? <HelperPoint /> : <Keycap value={value} />}
+    </g>
+  )
+}
+
+function HelperPoint() {
+  return (
+    <>
+      <circle className="helper-target" r={4.25} />
+      <circle className="helper-mark" r={2} />
+      <path className="helper-mark" d="M-3.5 0h2.5m2 0h2.5M0 -3.5v2.5m0 2v2.5" />
+    </>
+  )
+}
+
+function Keycap({ value }: Readonly<{ value: Key }>) {
+  const { width, height, column } = value
+  const left = -width / 2
+  const top = -height / 2
+  const inset = Math.min(1.15, width / 7, height / 7)
+  return (
+    <>
       <rect
         className="key-shadow"
         x={left}
@@ -166,7 +188,7 @@ function Keycap({
       >
         {column}
       </text>
-    </g>
+    </>
   )
 }
 
@@ -308,6 +330,7 @@ function SelectionHandles({
 
 function BoardKeys({
   board,
+  orderedKeys,
   focus,
   selection,
   selected,
@@ -318,9 +341,9 @@ function BoardKeys({
 }: Pick<
   Props,
   'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden' | 'scene'
->) {
+> & { orderedKeys: List<Key> }) {
   const drag = viewport.drag?.kind === 'pan' ? undefined : viewport.drag
-  const keys = board.keys.filter((key) => !keyHidden(hidden, key, board))
+  const keys = orderedKeys.filter((key) => !keyHidden(hidden, key, board))
   const picked = selectedKeys(board, selection).filter((key) => !keyHidden(hidden, key, board))
   const pivot = keysFrame(picked)
   const editable = editableKeys(board.keys)
@@ -348,7 +371,7 @@ function BoardKeys({
           : key
         return (
           <g key={key.name} opacity={dimmed ? 0.35 : 1}>
-            <Keycap value={value} selected={chosen} displayOnly={displayOnly} />
+            <BoardPoint value={value} selected={chosen} displayOnly={displayOnly} />
           </g>
         )
       })}
@@ -532,6 +555,7 @@ export function Canvas({
   children,
   hidden,
   board,
+  orderedKeys,
   selected,
   viewport,
   handlers,
@@ -595,6 +619,7 @@ export function Canvas({
               area={area}
               selection={selection}
               board={board}
+              orderedKeys={orderedKeys ?? board.keys}
               selected={selected}
               viewport={viewport}
               hidden={hidden}

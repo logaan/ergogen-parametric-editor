@@ -1,4 +1,4 @@
-import { Set } from 'immutable'
+import { List, Set } from 'immutable'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
@@ -6,13 +6,20 @@ import { canvasHandlers, initialViewport } from '../src/controllers/canvas'
 import { initialEditor, editorHandlers } from '../src/controllers/editor'
 import { gridHandlers } from '../src/controllers/grid'
 import { initialGrid } from '../src/models/grid'
+import { keyPath, type Board, type Key } from '../src/models/design'
 import { shapeHandlers } from '../src/controllers/shapes'
 import { pcbHandlers } from '../src/controllers/pcb'
 import { Scene } from '../src/view/Scene'
 import { Canvas } from '../src/view/Canvas'
 
-function renderCanvas(expanded: boolean, toolActive = false, flipped = false) {
-  const { board } = initialEditor.current
+function renderCanvas(
+  expanded: boolean,
+  toolActive = false,
+  flipped = false,
+  board: Board = initialEditor.current.board,
+  orderedKeys?: List<Key>,
+  selected?: Key,
+) {
   const grid = initialGrid.set('expanded', expanded)
   const viewport = initialViewport.set('flipped', flipped)
   const handlers = canvasHandlers(board, viewport, vi.fn(), vi.fn(), vi.fn())
@@ -28,14 +35,16 @@ function renderCanvas(expanded: boolean, toolActive = false, flipped = false) {
   return renderToStaticMarkup(
     createElement(Canvas, {
       board,
+      orderedKeys,
       grid,
       scene,
       gridControls: gridHandlers(grid, vi.fn()),
       gridAngle: 0,
       gridOrigin: { x: 0, y: 0 },
       hidden: Set<string>(),
-      selection: initialEditor.tool.selection,
-      selected: undefined,
+      area: selected && 'points',
+      selection: selected ? List([keyPath(selected)]) : initialEditor.tool.selection,
+      selected,
       viewport,
       toolActive,
       handlers: { ...handlers, onMode: vi.fn() },
@@ -82,4 +91,37 @@ it('only marks Select active when no other editing tool is active', () => {
   expect(renderCanvas(false, true)).toContain(
     'aria-pressed="false" data-mode="select"',
   )
+})
+
+it('paints helper points in the supplied order with standard point interactions', () => {
+  const key: Key = {
+    name: 'switch',
+    zone: 'matrix',
+    column: 'inner',
+    row: 'home',
+    mirrored: false,
+    x: 0,
+    y: 0,
+    r: 0,
+    width: 18,
+    height: 18,
+  }
+  const helper = { ...key, name: 'reference', column: 'reference', helper: true }
+  const mirrored = { ...helper, name: 'mirror_reference', mirrored: true }
+  const keys = List([helper, key, mirrored])
+  const board = { ...initialEditor.current.board, keys }
+  const ordered = List([mirrored, key, helper])
+  for (const flipped of [false, true]) {
+    const markup = renderCanvas(false, false, flipped, board, ordered, helper)
+    expect(markup).toMatch(
+      /data-key="mirror_reference"[^>]*data-display-only="true"[^>]*><title>Helper point mirror_reference<\/title><circle class="helper-target".*data-key="reference"[^>]*role="button"[^>]*aria-pressed="true"[^>]*><title>Helper point reference · Select \(Enter or Space\) · Move \(arrows, Shift for larger steps\)<\/title><circle class="helper-target"[^>]*><\/circle><circle class="helper-mark"[^>]*><\/circle><path class="helper-mark"/,
+    )
+    expect(markup.indexOf(`data-key="${key.name}"`)).toBeGreaterThan(
+      markup.indexOf('data-key="mirror_reference"'),
+    )
+    expect(markup.indexOf(`data-key="${key.name}"`)).toBeLessThan(
+      markup.indexOf('data-key="reference"'),
+    )
+    expect(markup.match(/class="key-shell"/g)).toHaveLength(1)
+  }
 })
