@@ -2,7 +2,11 @@ import { List, Set } from 'immutable'
 import { describe, expect, it } from 'vitest'
 import { initialEditor } from '../src/controllers/editor'
 import { read, type Key } from '../src/models/design'
-import { rowTargets } from '../src/models/rowTargets'
+import {
+  constructionTargets,
+  rowTargets,
+  rowTargetWidth,
+} from '../src/models/rowTargets'
 
 const zone = ['points', 'zones', 'matrix']
 const config = read(`
@@ -92,5 +96,71 @@ describe('Canvas row targets', () => {
     const targets = rowTargets(crowded, config, Set(), zone, workspace)
     expect(targets.map(({ y }) => y).toArray()).toEqual([-5.5, 1, 7.5])
     expect(targets.map(({ end }) => end.y).toArray()).toEqual([0, 0, 3])
+  })
+})
+
+describe('Canvas construction targets', () => {
+  it('shows only the selectable labels at each construction depth', () => {
+    const targets = (focus: (number | string)[]) =>
+      constructionTargets(board, config, Set(), focus, workspace)
+    expect(
+      targets([])
+        .map(({ kind, path }) => [kind, path])
+        .toArray(),
+    ).toEqual([['zone', zone]])
+    expect(
+      targets(zone)
+        .map(({ kind, label }) => [kind, label])
+        .toArray(),
+    ).toEqual([
+      ['row', 'home'],
+      ['row', 'top'],
+      ['column', 'second'],
+      ['column', 'first'],
+    ])
+    const column = [...zone, 'columns', 'first']
+    expect(
+      targets(column)
+        .map(({ kind, path }) => [kind, path])
+        .toArray(),
+    ).toEqual([
+      ['point', [...column, 'rows', 'top']],
+      ['point', [...column, 'rows', 'home']],
+      ['point', [...column, 'rows', 'local']],
+    ])
+    expect(targets([...column, 'rows', 'top']).isEmpty()).toBe(true)
+    expect(
+      constructionTargets(
+        board,
+        config,
+        Set([JSON.stringify(zone)]),
+        [],
+        workspace,
+      ).isEmpty(),
+    ).toBe(true)
+  })
+
+  it('packs column labels above the workspace and targets the top visible key edge', () => {
+    const stacked = {
+      ...board,
+      keys: List([
+        point('first', 'top', 0, 10),
+        point('first', 'home', 0, 0),
+        point('second', 'top', 0, 5),
+      ]),
+    }
+    const labels = constructionTargets(
+      stacked,
+      config,
+      Set(),
+      zone,
+      workspace,
+    ).filter(({ kind }) => kind === 'column')
+    expect(labels.map(({ y }) => y).toArray()).toEqual([80.5, 80.5])
+    expect(labels.map(({ end }) => end).toArray()).toEqual([
+      { x: 0, y: 17 },
+      { x: 0, y: 12 },
+    ])
+    expect(labels.last()!.x - labels.first()!.x).toBe(rowTargetWidth + 1.5)
   })
 })
