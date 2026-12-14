@@ -39,6 +39,7 @@ type Props = Readonly<{
   onChoose: MouseEventHandler<HTMLButtonElement>
   onClose: () => void
   onUpload: ChangeEventHandler<HTMLInputElement>
+  adding?: boolean
   hasBoard: boolean
   pending: boolean
   error: string
@@ -121,6 +122,7 @@ export function Gallery({
   onClose,
   onUpload,
   hasBoard,
+  adding,
   pending,
   error,
   confirmation,
@@ -153,8 +155,9 @@ export function Gallery({
         <section className="gallery-intro">
           <h1 id="gallery-title">Home</h1>
           <p>
-            Start from scratch, open a configuration, or choose a keyboard
-            example.
+            {adding
+              ? 'Add another keyboard below the open boards. Start from scratch, open a configuration, or choose an example.'
+              : 'Start from scratch, open a configuration, or choose a keyboard example.'}
           </p>
           <GalleryActions
             onChoose={onChoose}

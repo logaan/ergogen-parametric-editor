@@ -24,6 +24,7 @@ type Props = Readonly<{
   identity?: string
   properties: ComponentProps<typeof Properties>
   inspector: InspectorProps
+  keyboardGeometry?: React.ReactNode
   panel?: Panel
 }>
 
@@ -35,6 +36,7 @@ export function Details({
   properties,
   inspector,
   panel,
+  keyboardGeometry,
 }: Props) {
   const area = properties.path[0]
   const points = !area || area === 'points' || area === 'keys'
@@ -82,12 +84,16 @@ export function Details({
         role="tabpanel"
         aria-labelledby={`details-tab-${tab}`}
       >
-        <DetailContent
-          tab={tab}
-          points={points}
-          properties={properties}
-          inspector={inspector}
-        />
+        {tab === 'geometry' && keyboardGeometry ? (
+          keyboardGeometry
+        ) : (
+          <DetailContent
+            tab={tab}
+            points={points}
+            properties={properties}
+            inspector={inspector}
+          />
+        )}
       </div>
       {panel && <PanelResize side="details" panel={panel} />}
     </aside>

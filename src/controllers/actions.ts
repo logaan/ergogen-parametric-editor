@@ -62,6 +62,7 @@ type Inputs = {
   detailsVisible?: boolean
   onShowProperties?: () => void
   gridControls?: { toggleSnap: () => void; toggleControls: () => void }
+  exitKeyboard?: () => void
   keyboard?: {
     move: (delta: Vector) => void
     rotate: (degrees: number) => void
@@ -378,6 +379,7 @@ function workspaceActions(input: Inputs) {
 }
 
 function generalActions({
+  exitKeyboard,
   toggleLayers,
   layersVisible,
   toggleDetails,
@@ -404,7 +406,8 @@ function generalActions({
           vertices: tool.vertices.clear(),
         }),
       )
-    else if (tool.path[0] === 'keyboard') handlers.tools.choose(['points'])
+    else if (tool.path[0] === 'keyboard') handlers.selectLayers(List(), [])
+    else if (exitKeyboard && !tool.selection.size && !tool.focus.length) exitKeyboard()
     else if (tool.selection.isEmpty() && tool.focus.length)
       handlers.selectMany(List<Path>(), ascend(tool.focus))
     else handlers.selectMany(List<Path>())

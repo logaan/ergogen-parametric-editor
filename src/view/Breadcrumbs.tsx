@@ -6,21 +6,42 @@ import './breadcrumbs.css'
 export function Breadcrumbs({
   tool,
   handlers,
+  keyboard,
+  onExit,
+  showZones = true,
 }: {
+  keyboard?: string
+  onExit?: () => void
+  showZones?: boolean
   tool: Tool
   handlers: ReturnType<typeof hierarchyHandlers>
 }) {
   const { focus } = tool
   return (
     <div role="group" className="crumbs" aria-label="Editing level">
-      <button
-        title="Show zones"
-        data-level="[]"
-        onClick={handlers.level}
-        aria-pressed={focus.length < 3}
-      >
-        Zones
-      </button>
+      {keyboard && (
+        <>
+          <button
+            title="Exit keyboard (Esc when nothing is selected)"
+            onClick={onExit}
+          >
+            Keyboards
+          </button>
+          <ChevronRight />
+          <strong>{keyboard}</strong>
+          {showZones && <ChevronRight />}
+        </>
+      )}
+      {showZones && (
+        <button
+          title="Show zones"
+          data-level="[]"
+          onClick={handlers.level}
+          aria-pressed={focus.length < 3}
+        >
+          Zones
+        </button>
+      )}
       {focus.length >= 3 && (
         <>
           <ChevronRight />

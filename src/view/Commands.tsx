@@ -89,6 +89,12 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
       <section className="command-pointer-help" aria-label="Canvas selection">
         <h2>Canvas selection</h2>
         <p>
+          With several keyboards open, click a keyboard to select it and
+          double-click to enter it. Drag a selected keyboard to move it, or drag
+          the round handle to rotate it. Hold <kbd>Shift</kbd> while rotating to
+          snap to 15° steps. Placement only affects the canvas.
+        </p>
+        <p>
           Click to select a zone. Double-click the zone to work with columns,
           then double-click a column to select individual keys. Click empty
           space or a faded item to clear the selection and return to zones.

@@ -562,3 +562,21 @@
     min-width: 38px;
   }
 }
+
+main[data-comparing] .canvas-board[data-active-board] .canvas-keys {
+  opacity: 0.72;
+}
+
+main[data-comparing] .canvas-board[data-active-board] .key-shell {
+  stroke: #aa431f;
+  stroke-width: 0.4;
+}
+
+main[data-comparing] .canvas-companion .key-shell {
+  stroke: #286c77;
+  stroke-width: 0.5;
+}
+
+main[data-comparing] .canvas-board[data-active-board] .canvas-scene {
+  opacity: 0.7;
+}

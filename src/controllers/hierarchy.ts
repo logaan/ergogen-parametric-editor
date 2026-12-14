@@ -26,6 +26,7 @@ export function hierarchyHandlers(
   editor: ReturnType<typeof editorHandlers>,
   viewport: Viewport,
   hidden = Set<string>(),
+  leaveBoard?: () => void,
 ) {
   const { tools, selectMany } = editor
   const { board, tool, path } = tools
@@ -39,6 +40,7 @@ export function hierarchyHandlers(
     selectMany(List(), parent)
   }
   function reset() {
+    if (leaveBoard) return leaveBoard()
     if (!points) return editor.selectLayers(List())
     selectMany(List(), [])
   }

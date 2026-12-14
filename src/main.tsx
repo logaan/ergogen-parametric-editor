@@ -52,7 +52,20 @@ import {
 } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
-import { treeHandlers, startTree, openTree } from './controllers/layerTree'
+import {
+  boardCapture,
+  keyboardWorkspace,
+  startKeyboards,
+  syncKeyboards,
+} from './controllers/keyboards'
+import {
+  initialArrangement,
+  syncArrangement,
+  placementHandlers,
+} from './controllers/arrangement'
+import { boardPose, toWorkspace } from './models/arrangement'
+import { KeyboardOverlay, KeyboardGeometry } from './view/KeyboardPlacement'
+import { makeTool } from './controllers/tools'
 import { pointPaintOrder } from './models/layerTree'
 import { initialGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
@@ -78,20 +91,111 @@ function editorDisplay(state: Editor, confirming: boolean) {
   }
 }
 
+type Work = ReturnType<typeof keyboardWorkspace>
+type Placement = import('./models/arrangement').Placement
+
+function comparison(
+  work: Work,
+  state: Editor,
+  placement: Placement | undefined,
+  viewport: typeof initialViewport,
+  keyboard: ReturnType<typeof placementHandlers>,
+) {
+  const root = state.tool.path[0] === 'keyboard'
+  const comparing = work.comparing
+  const controls =
+    root && placement ? { placement, handlers: keyboard } : undefined
+  return {
+    comparing,
+    root,
+    pose: placement && boardPose(placement),
+    overlay:
+      controls && viewport.mode === 'select' ? (
+        <KeyboardOverlay {...controls} />
+      ) : null,
+    geometry: controls ? <KeyboardGeometry {...controls} /> : null,
+    transforms: root ? keyboard : undefined,
+    identity: work.multiple && root ? work.active?.name : undefined,
+  }
+}
+
+function toolbarTools(
+  comparing: boolean,
+  root: boolean,
+  workspace: React.ComponentProps<typeof WorkspaceTools>,
+) {
+  if (!comparing) return <WorkspaceTools {...workspace} />
+  return (
+    <div className="workspace-tools">
+      <span>
+        {root
+          ? 'Drag to move · Drag the handle to rotate · Double-click to enter'
+          : 'Click a keyboard to select it · Double-click to enter'}
+      </span>
+    </div>
+  )
+}
+
+function breadcrumbs(
+  work: Work,
+  show: boolean,
+  state: Editor,
+  hierarchy: ReturnType<typeof hierarchyHandlers>,
+) {
+  if (work.multiple && !work.entered)
+    return <div className="crumbs">Keyboards</div>
+  if (!show && !work.multiple) return null
+  return (
+    <Breadcrumbs
+      tool={state.tool}
+      handlers={hierarchy}
+      keyboard={work.multiple ? work.active?.name : undefined}
+      onExit={work.exit}
+      showZones={show}
+    />
+  )
+}
+
+function displayGrid(
+  root: boolean,
+  placement: Placement | undefined,
+  origin: import('./models/transform').Vector,
+  angle: number,
+) {
+  if (root) return { gridAngle: 0, gridOrigin: { x: 0, y: 0 } }
+  return {
+    gridAngle: angle + (placement?.angle ?? 0),
+    gridOrigin: toWorkspace(origin, placement),
+  }
+}
+
+function dragging(
+  tool: ReturnType<typeof makeTool>,
+  arrangement: typeof initialArrangement,
+) {
+  return Boolean(tool.drag || tool.marquee || arrangement.drag)
+}
+
 function App() {
   const [details, setDetails] = useState(initialDetails)
   const panels = detailHandlers(details, setDetails)
-  const [tree, setTree] = useState(startTree)
+  const [keyboards, setKeyboards] = useState(startKeyboards)
+  const [arrangement, setArrangement] = useState(initialArrangement)
   const [sizes, setSizes] = useState(startPanels)
   useEffect(() => watchPanels(setSizes), [])
-  const resize = panelResize(sizes, setSizes, tree.visible, details.visible)
+  const resize = panelResize(
+    sizes,
+    setSizes,
+    keyboards.visible,
+    details.visible,
+  )
   const [query, setCommands] = useState(initialCommands)
   const [clips, setClips] = useState(List<Clip>())
   const [session, setSession] = useState(startSession)
   const { editor: state, screen, id } = session
   useEffect(
     () => cancelPanelResize(setSizes),
-    [screen, tree.visible, details.visible],
+    [screen, keyboards.visible, details.visible],
   )
   const pages = navigation(session, setSession)
   const { update } = pages
@@ -106,13 +210,17 @@ function App() {
     setViewport((prev) => initialViewport.set('grid', prev.grid))
   useEffect(
     () => syncPage(session, setSession, resetViewport),
-    [screen, id, session.opened],
+    [screen, id, session.opened, session.adding, session.ids],
   )
+  useLayoutEffect(() => syncKeyboards(session, setKeyboards), [session.ids])
   useLayoutEffect(() => {
-    setTree((previous) =>
-      openTree(previous, state.current.config, state.current.board),
+    if (screen === 'editor')
+      syncArrangement(session.ids, arrangement, setArrangement, setViewport)
+  }, [session.ids, screen, id, state.current])
+  useEffect(() => {
+    setDetails((previous) =>
+      previous.set('tab', state.draft !== null ? 'yaml' : 'properties'),
     )
-    setDetails((previous) => previous.set('tab', 'properties'))
   }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
   useEffect(() => renderBoard(state.pending, update), [state.pending])
@@ -121,6 +229,7 @@ function App() {
     update,
     resetViewport,
     pages.requestDiscard,
+    session.adding,
   )
   const {
     selected,
@@ -139,7 +248,41 @@ function App() {
     [config, board],
   )
   const zones = board.keys.map((k) => k.zone).toSet().size
-  const layers = treeHandlers(handlers, tree, setTree)
+  const work = keyboardWorkspace(
+    session,
+    pages,
+    handlers,
+    keyboards,
+    setKeyboards,
+  )
+  const { layers, tree } = work
+  const placement = arrangement.layout.get(id)
+  const companions = work.boards
+    .filter((item) => !item.active)
+    .map((item) => {
+      const { config, board } = item.editor.current
+      const slot = arrangement.layout.get(item.id)
+      const tools = { ...item.commands.tools, path: [], tool: makeTool() }
+      return {
+        id: item.id,
+        name: item.name,
+        board,
+        hidden: item.tree.hidden,
+        frame: slot?.frame,
+        offset: slot ? boardPose(slot) : { x: 0, y: 0 },
+        orderedKeys: pointPaintOrder(config, board),
+        scene: (
+          <Scene
+            {...tools}
+            hidden={item.tree.hidden}
+            editing={false}
+            flipped={viewport.flipped}
+            shapes={shapeHandlers(tools)}
+            pcb={pcbHandlers(tools)}
+          />
+        ),
+      }
+    })
   const { tool } = handlers.tools
   const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
@@ -149,7 +292,12 @@ function App() {
     pivot,
   )
   const area = tool.path[0]
-  const hierarchy = hierarchyHandlers(handlers, viewport, tree.hidden)
+  const hierarchy = hierarchyHandlers(
+    handlers,
+    viewport,
+    tree.hidden,
+    work.leave,
+  )
   const canvas = canvasHandlers(
     board,
     viewport,
@@ -158,8 +306,16 @@ function App() {
     handlers.transform,
     area === 'points' ? hierarchy.select : undefined,
     settings,
-    Boolean(tool.drag || tool.marquee),
+    dragging(tool, arrangement),
   )
+  const keyboard = placementHandlers(
+    id,
+    arrangement,
+    setArrangement,
+    grid,
+    canvas.freezeFrame,
+  )
+  const display = comparison(work, state, placement, viewport, keyboard)
   const tools = { ...handlers.tools, settings, freezeFrame: canvas.freezeFrame }
   const active = pointTools(tools, layers.selection)
   const workspace = {
@@ -176,11 +332,13 @@ function App() {
     editing: viewport.mode === 'select',
   }
   const shortcuts = actionsFor({
+    keyboard: display.transforms,
+    exitKeyboard: work.leave,
     hidden: tree.hidden,
     activePath: active.path,
     gridControls,
     toggleLayers: layers.togglePanel,
-    layersVisible: tree.visible,
+    layersVisible: keyboards.visible,
     detailsVisible: details.visible,
     toggleDetails: panels.toggle,
     onShowProperties: panels.showProperties,
@@ -197,11 +355,15 @@ function App() {
   })
   useEffect(() =>
     session.proceed
-      ? listenForCancel(pages.cancel)
+      ? listenForCancel(work.cancel)
       : listen(screen, pages.back, shortcuts),
   )
   const confirmation = session.proceed && (
-    <Discard onDiscard={pages.discard} onCancel={pages.cancel} />
+    <Discard
+      closing={keyboards.closing}
+      onDiscard={pages.discard}
+      onCancel={work.cancel}
+    />
   )
   const commandPage = commandHandlers(
     commands,
@@ -215,6 +377,7 @@ function App() {
       <Gallery
         {...handlers}
         confirmation={confirmation}
+        adding={session.adding}
         hasBoard={!!id}
         pending={pending}
         error={state.error}
@@ -241,24 +404,28 @@ function App() {
           disabled={disableDownload}
         />
       )}
-      {tree.visible && (
+      {keyboards.visible && (
         <div
           id="layer-pane"
           className="layer-pane"
           style={{ width: resize.layers.width }}
           inert={busy}
         >
-          <LayerTree rows={layers.rows} handlers={layers} />
+          <LayerTree
+            boards={work.boards}
+            onAdd={pages.addAnother}
+            onClose={work.close}
+          />
           <PanelResize side="layers" panel={resize.layers} />
         </div>
       )}
-      <main inert={busy}>
+      <main inert={busy} data-comparing={display.comparing || undefined}>
         <Toolbar
           toggleLayers={layers.togglePanel}
-          layersVisible={tree.visible}
+          layersVisible={keyboards.visible}
           detailsVisible={details.visible}
           toggleDetails={panels.toggle}
-          tools={<WorkspaceTools {...workspace} />}
+          tools={toolbarTools(display.comparing, display.root, workspace)}
           handlers={handlers}
           undo={!!state.past.size}
           redo={!!state.future.size}
@@ -266,23 +433,33 @@ function App() {
         />
         <WorkspaceToolDetails {...workspace} />
         <Canvas
-          crumbs={
-            showCrumbs ? (
-              <Breadcrumbs tool={state.tool} handlers={hierarchy} />
-            ) : null
-          }
+          crumbs={breadcrumbs(work, showCrumbs, state, hierarchy)}
           orderedKeys={orderedKeys}
           toolActive={!!tool.action}
           hidden={tree.hidden}
           scene={<Scene {...scene} />}
-          capture={hierarchy.capture}
+          activeBoardId={id}
+          pose={display.pose}
+          companions={companions}
+          keyboardOverlay={display.overlay}
+          capture={boardCapture(
+            work,
+            keyboards,
+            setKeyboards,
+            viewport,
+            hierarchy,
+          )}
           focus={tools.tool.focus}
           selection={tools.tool.selection}
           area={area}
           grid={grid}
           gridControls={gridControls}
-          gridAngle={settings.angle}
-          gridOrigin={settings.origin}
+          {...displayGrid(
+            display.root,
+            placement,
+            settings.origin,
+            settings.angle,
+          )}
           board={board}
           selected={canvasSelection}
           viewport={viewport}
@@ -295,11 +472,14 @@ function App() {
       </main>
       {details.visible && (
         <Details
+          keyboardGeometry={display.geometry}
           panel={resize.details}
           tab={details.tab}
           onTab={panels.onTab}
           onTabKeyDown={panels.onTabKeyDown}
-          identity={selectionIdentity(layers.selection, selected)}
+          identity={
+            display.identity ?? selectionIdentity(layers.selection, selected)
+          }
           properties={{
             ...active,
             handlers: workspace.properties,
