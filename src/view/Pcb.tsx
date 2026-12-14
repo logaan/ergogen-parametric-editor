@@ -4,36 +4,14 @@ import { canPlaceFootprint, pcbDrag, type pcbHandlers } from '../controllers/pcb
 import type { ToolProps } from '../controllers/tools'
 import {
   groupPath, isFootprintPath, pcbOutlinePath, placeFootprintAction, previewFootprint, visiblePcbLayer,
-  type Pcb as PcbBoard, type PcbFootprint, type PcbPad, type PcbPose, type PcbText,
+  type Pcb as PcbBoard, type PcbArtwork as Art, type PcbFootprint, type PcbPose,
 } from '../models/pcb'
 import { isHidden } from '../models/visibility'
+import { hasArtwork, PcbArtwork, PcbGraphic, visibleArtwork } from './PcbArtwork'
 import type { Path } from '../models/tree'
 import './pcb.css'
 
 type Props = ToolProps & { handlers: ReturnType<typeof pcbHandlers> }
-
-function Pad({ pad }: { pad: PcbPad }) {
-  return <g transform={`translate(${pad.x} ${pad.y}) rotate(${pad.r})`}
-    data-pcb-back={pad.layers.includes('B.Cu') && !pad.layers.includes('F.Cu')}
-    data-pcb-plated={pad.plated}>
-    <rect className="pcb-pad" x={-pad.width / 2} y={-pad.height / 2}
-      width={pad.width} height={pad.height} rx={pad.radius} />
-    {pad.drill && <rect className="pcb-drill"
-      x={pad.drill.x - pad.drill.width / 2} y={pad.drill.y - pad.drill.height / 2}
-      width={pad.drill.width} height={pad.drill.height}
-      rx={Math.min(pad.drill.width, pad.drill.height) / 2} />}
-  </g>
-}
-
-function FootprintText({ text }: { text: PcbText }) {
-  return <text className="pcb-text" fontSize={text.size} data-layer={text.layer}
-    transform={`translate(${text.x} ${text.y}) rotate(${text.r}) scale(${text.mirrored ? -1 : 1} 1)`}
-    textAnchor="middle" dominantBaseline="central">{text.value}</text>
-}
-
-function hasFootprintArt(footprint: PcbFootprint) {
-  return footprint.pads.length + footprint.shapes.length + footprint.texts.length > 0
-}
 
 function pcbAppearance(path: Path, faded: Set<string>, outlined: Set<string>) {
   const outline = isHidden(outlined, path)
@@ -54,11 +32,9 @@ function Footprint({ footprint, path, layer, flipped, selected, artwork, handles
   delta?: PcbPose
 }>) {
   const { x, y, r } = previewFootprint(footprint, delta)
-  const pads = footprint.pads.filter(pad => pad.layers.some(value => visiblePcbLayer(value, layer, flipped)))
-  const shapes = footprint.shapes.filter(shape => visiblePcbLayer(shape.layer, layer, flipped))
-  const texts = footprint.texts.filter(text => visiblePcbLayer(text.layer, layer, flipped))
-  const hasArt = pads.length || shapes.length || texts.length
-  const rotateOffset = Math.min(-9, ...pads.map(pad => pad.y - pad.height / 2 - 4))
+  const visible = visibleArtwork(footprint, layer, flipped)
+  const hasArt = hasArtwork(visible)
+  const rotateOffset = Math.min(-9, ...visible.pads.map(pad => pad.y - pad.height / 2 - 4))
   if (handles) return (
     <g transform={`translate(${x} ${-y}) rotate(${-r})`} className="pcb-turn"
       data-footprint-group={footprint.group} data-layer-path={JSON.stringify(path)}
@@ -69,7 +45,7 @@ function Footprint({ footprint, path, layer, flipped, selected, artwork, handles
       <circle className="pcb-turn-grip" cy={rotateOffset} r={1.2} />
     </g>
   )
-  const showEmpty = layer === 'all' && !hasFootprintArt(footprint)
+  const showEmpty = layer === 'all' && !hasArtwork(footprint)
   if (!hasArt && !selected && !showEmpty) return null
   return <g className="pcb-footprint" data-footprint-group={footprint.group}
     data-footprint-index={footprint.index} data-selected={selected} data-layer-path={JSON.stringify(path)}
@@ -78,11 +54,7 @@ function Footprint({ footprint, path, layer, flipped, selected, artwork, handles
     aria-label={`${footprint.group} placement ${footprint.index + 1}`}>
     <title>{footprint.group} placement {footprint.index + 1} · Select (Enter or Space)</title>
     <g {...artwork}>
-      {shapes.map((shape, index) => <path key={index} className="pcb-print"
-        d={shape.d} strokeWidth={Math.max(.12, shape.width)}
-        data-filled={shape.filled} data-layer={shape.layer} />)}
-      {pads.map((pad, index) => <Pad key={index} pad={pad} />)}
-      {texts.map((text, index) => <FootprintText key={index} text={text} />)}
+      <PcbArtwork art={visible} layer={layer} flipped={flipped} />
     </g>
     <circle className="pcb-center-target" r={3} />
     {(selected || !hasArt) && <path className="pcb-origin" d="M -2.4 0 H 2.4 M 0 -2.4 V 2.4" />}
@@ -91,6 +63,50 @@ function Footprint({ footprint, path, layer, flipped, selected, artwork, handles
 }
 
 type SceneProps = Props & { hidden: Set<string>; faded?: Set<string>; outlined?: Set<string>; editing: boolean; flipped: boolean }
+
+function visibleBoardLayer(pcb: PcbBoard | undefined, layer: string) {
+  return ['all', 'F', 'B'].includes(layer) || pcb?.layers?.includes(layer) ? layer : 'all'
+}
+
+function BoardOutline({ outline, target, layer, selected, appearance, flipped }: {
+  outline: PcbBoard['outlines'][number]
+  target: Path
+  layer: string
+  selected: boolean
+  appearance: ReturnType<typeof pcbAppearance>
+  flipped: boolean
+}) {
+  const shapes = outline.shapes?.filter(shape => visiblePcbLayer(shape.layer, layer, flipped))
+  const d = shapes ? shapes.map(shape => shape.d).join(' ') : outline.d
+  if (!d || (!shapes && !visiblePcbLayer(outline.layer, layer, flipped))) return null
+  return (
+    <g {...appearance}>
+      {shapes?.map((shape, index) => <PcbGraphic key={index} shape={shape} />)}
+      <path className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
+        data-layer-path={JSON.stringify(target)}
+        data-generated={Boolean(shapes) || undefined}
+        data-selected={selected}
+        d={d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`}>
+        <title>{`${outline.name}, ${outline.layer} · Select (Enter or Space)`}</title>
+      </path>
+    </g>
+  )
+}
+
+function BoardArtwork({ art, side, flipped, appearance }: {
+  art: Art
+  side: string
+  flipped: boolean
+  appearance: ReturnType<typeof pcbAppearance>
+}) {
+  const visible = visibleArtwork(art, side, flipped)
+  if (!hasArtwork(visible)) return null
+  return (
+    <g className="pcb-board-artwork" {...appearance}>
+      <PcbArtwork art={visible} layer={side} flipped={flipped} />
+    </g>
+  )
+}
 
 function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), outlined = Set<string>(), flipped, handles }: SceneProps & { pcb: PcbBoard; handles?: boolean }) {
   const { name } = pcb
@@ -101,19 +117,19 @@ function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), o
   const selected = tool.selection.filter(item => item[0] === 'pcbs' && item[1] === name)
   const selectedFootprints = selected.filter(isFootprintPath).map(item => String(item[3])).toSet()
   const selectedOutlines = selected.filter(item => item[2] === 'outlines').map(item => String(item[3])).toSet()
-  const side = active ? tool.pcbLayer : 'all'
+  const side = active ? visibleBoardLayer(pcb, tool.pcbLayer) : 'all'
   return (
     <g data-pcb-name={name}>
+      {!handles && pcb.artwork && (
+        <BoardArtwork art={pcb.artwork} side={side} flipped={flipped}
+          appearance={pcbAppearance(['pcbs', name], faded, outlined)} />
+      )}
       {!handles && pcb.outlines.slice().reverse().map(outline => {
         const target = pcbOutlinePath(config, name, outline.name)
-        if (!visiblePcbLayer(outline.layer, side, flipped) || isHidden(hidden, target)) return null
-        return <path key={outline.name} className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
-          data-layer-path={JSON.stringify(target)}
-          data-selected={selectedOutlines.has(outline.name)}
-          {...pcbAppearance(target, faded, outlined)}
-          d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`}>
-          <title>{outline.name}, {outline.layer} · Select (Enter or Space)</title>
-        </path>
+        if (isHidden(hidden, target)) return null
+        return <BoardOutline key={outline.name} outline={outline} target={target} layer={side}
+          selected={selectedOutlines.has(outline.name)} appearance={pcbAppearance(target, faded, outlined)}
+          flipped={flipped} />
       })}
       {pcb.footprints.slice().reverse().map(footprint => {
         const target = groupPath(config, name, footprint.group)
@@ -148,17 +164,23 @@ export function PcbPlacement({ tool, hidden, editing, handlers }: SceneProps) {
   </g>
 }
 
-export function PcbTools({ config, path, tool, handlers }: Props) {
+export function PcbTools({ board, config, path, tool, handlers }: Props) {
   if (path[0] !== 'pcbs' || path[1] === undefined) return null
+  const pcb = board.pcb.find(item => item.name === path[1])
   const footprint = isFootprintPath(path)
   const placing = tool.action === placeFootprintAction
   return <div className="pcb-tools" role="toolbar" aria-label="PCB canvas tools">
     <label className="pcb-layer">
       <Layers2 aria-hidden="true" />
-      <select aria-label="PCB layer" title="Show the facing silkscreen or inspect front or back layers on this PCB" value={tool.pcbLayer} onChange={handlers.onLayer}>
+      <select aria-label="PCB layer" title="Inspect the PCB by side or show a single generated layer" value={visibleBoardLayer(pcb, tool.pcbLayer)} onChange={handlers.onLayer}>
         <option value="all">Board view</option>
         <option value="F">Front</option>
         <option value="B">Back</option>
+        {!!pcb?.layers?.length && (
+          <optgroup label="Generated layers">
+            {pcb.layers.map(layer => <option key={layer}>{layer}</option>)}
+          </optgroup>
+        )}
       </select>
     </label>
     {footprint && <>

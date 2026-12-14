@@ -25,6 +25,11 @@
   outline: none;
 }
 
+.pcb-outline[data-generated]:not(:hover, :focus-visible, [data-selected='true']) {
+  stroke: transparent;
+  stroke-width: 5px;
+}
+
 .pcb-outline:hover,
 .pcb-outline[data-selected='true'],
 .pcb-outline:focus-visible {
@@ -124,8 +129,15 @@
   white-space: nowrap;
 }
 
+main:has(> .pcb-tools) {
+  grid-template-rows: 46px auto minmax(0, 1fr);
+}
+
 .pcb-tools {
-  padding-inline: 4px;
+  padding: 4px 14px;
+  border-bottom: 1px solid #e9e3da;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .pcb-tools button,
@@ -178,4 +190,62 @@
   stroke: var(--pcb-print-tone, var(--pcb-front));
   stroke-width: 0.08;
   stroke-linejoin: round;
+}
+
+.pcb-board-artwork {
+  pointer-events: none;
+}
+
+.pcb-print[data-layer='Edge.Cuts'] {
+  --pcb-print-tone: var(--pcb-outline);
+}
+
+.pcb-print[data-pcb-feature='track'] {
+  --pcb-print-tone: #32886d;
+}
+
+.pcb-print[data-pcb-feature='track'][data-layer='B.Cu'] {
+  --pcb-print-tone: #855b9b;
+}
+
+.pcb-print[data-pcb-feature='zone-boundary'],
+.pcb-print[data-pcb-feature='keepout'] {
+  opacity: 0.65;
+  stroke-dasharray: 0.7 0.5;
+}
+
+.pcb-print[data-pcb-feature='keepout'] {
+  --pcb-print-tone: #93683d;
+}
+
+.pcb-print[data-pcb-feature='zone-fill'] {
+  opacity: 0.22;
+  fill-rule: evenodd;
+}
+
+.pcb-pad-primitive {
+  fill: none;
+  stroke: var(--pcb-pads);
+}
+
+.pcb-pad-primitive[data-filled='true'] {
+  fill: var(--pcb-pads);
+}
+
+[data-pcb-back='true'] > .pcb-pad-primitive {
+  stroke: #b69cc9;
+}
+
+[data-pcb-back='true'] > .pcb-pad-primitive[data-filled='true'] {
+  fill: #b69cc9;
+}
+
+.pcb-via {
+  fill: #c9a461;
+  stroke: #886938;
+  stroke-width: 0.1px;
+}
+
+[data-outlined-pcb-art] :is(.pcb-pad-primitive, .pcb-via) {
+  fill: none;
 }

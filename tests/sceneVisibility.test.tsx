@@ -90,7 +90,7 @@ it('fades PCB branch, edge, or footprint artwork', () => {
   expect(branch.match(/data-faded-pcb-art="true"/g)).toHaveLength(3)
   const edge = scene([['pcbs', 'main', 'outlines', 'edge']])
   expect(edge.match(/data-faded-pcb-art="true"/g)).toHaveLength(1)
-  expect(edge).toMatch(/class="pcb-outline"[^>]*data-faded-pcb-art="true"/)
+  expect(edge).toMatch(/<g data-faded-pcb-art="true">.*class="pcb-outline"/)
   const hole = ['pcbs', 'main', 'footprints', 'hole']
   const footprint = scene([hole], [hole])
   expect(footprint.match(/data-faded-pcb-art="true"/g)).toHaveLength(1)

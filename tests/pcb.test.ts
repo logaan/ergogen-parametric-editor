@@ -58,7 +58,9 @@ async function preview(config: ReturnType<typeof read>) {
 describe('PCB geometry', () => {
   it('maps outlines, filtered footprints, and mirrored placements to their configuration groups', async () => {
     const [pcb] = await preview(read(board))
-    expect(pcb.outlines).toEqual([{ name: '0', layer: 'Edge.Cuts', d: expect.stringMatching(/^M/i) }])
+    expect(pcb.outlines).toMatchObject([{ name: '0', layer: 'Edge.Cuts', d: expect.stringMatching(/^M/i) }])
+    expect(pcb.outlines[0].shapes?.every(shape => shape.width === 0.15 && !shape.filled)).toBe(true)
+    expect(pcb.artwork?.shapes).toEqual([])
     expect(pcb.footprints).toHaveLength(2)
     expect(pcb.footprints.every(footprint => footprint.group === '0')).toBe(true)
     expect(pcb.footprints.map(footprint => footprint.r)).toEqual([30, -30])

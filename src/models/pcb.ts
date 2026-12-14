@@ -5,7 +5,17 @@ import { write, type Path } from './tree'
 import type { Vector } from './transform'
 
 export type PcbPose = Readonly<Vector & { r: number }>
-export type PcbShape = Readonly<{ d: string, layer: string, width: number, filled: boolean }>
+export type PcbShape = Readonly<{
+  d: string
+  layer: string
+  layers?: readonly string[]
+  width: number
+  filled: boolean
+  kind?: 'track' | 'zone-boundary' | 'zone-fill' | 'keepout'
+  style?: string
+  transform?: string
+  net?: string
+}>
 export type PcbPad = Readonly<{
   x: number
   y: number
@@ -13,6 +23,8 @@ export type PcbPad = Readonly<{
   width: number
   height: number
   radius: number
+  profile?: string
+  primitives?: readonly PcbShape[]
   layers: readonly string[]
   plated: boolean
   number?: string
@@ -27,20 +39,35 @@ export type PcbText = Readonly<{
   value: string
   layer: string
   mirrored: boolean
+  anchor?: 'start' | 'middle' | 'end'
+  baseline?: 'hanging' | 'central' | 'text-after-edge'
+  bold?: boolean
+  italic?: boolean
 }>
-export type PcbFootprint = Readonly<PcbPose & {
+export type PcbVia = Readonly<Vector & {
+  size: number
+  drill: number
+  layers: readonly string[]
+  net?: string
+}>
+export type PcbArtwork = Readonly<{
+  shapes: readonly PcbShape[]
+  pads: readonly PcbPad[]
+  texts: readonly PcbText[]
+  vias?: readonly PcbVia[]
+}>
+export type PcbFootprint = Readonly<PcbPose & PcbArtwork & {
   group: string
   index: number
   what: string
   pointName?: string
-  shapes: readonly PcbShape[]
-  pads: readonly PcbPad[]
-  texts: readonly PcbText[]
 }>
 export type Pcb = Readonly<{
   name: string
-  outlines: readonly Readonly<{ name: string, d: string, layer: string }>[]
+  outlines: readonly Readonly<{ name: string, d: string, layer: string, shapes?: readonly PcbShape[] }>[]
   footprints: readonly PcbFootprint[]
+  artwork?: PcbArtwork
+  layers?: readonly string[]
 }>
 
 export const placeFootprintAction = 'place-footprint'
@@ -134,7 +161,34 @@ export function placeFootprint(config: Config, path: Path, point: Vector): Confi
   return write(config, [...path, 'where'], OrderedMap({ shift: List([round(point.x), round(point.y)]) }))
 }
 
+const pcbLayerAliases: Readonly<Record<string, string>> = {
+  'F.Silkscreen': 'F.SilkS', 'B.Silkscreen': 'B.SilkS',
+  'F.Adhesive': 'F.Adhes', 'B.Adhesive': 'B.Adhes',
+}
+
+function pcbLayerName(layer: string) {
+  return pcbLayerAliases[layer] ?? layer
+}
+
+function matchesLayer(layer: string, selected: string) {
+  const name = pcbLayerName(layer)
+  if (name.startsWith('*.')) return selected.endsWith(name.slice(1))
+  if (name.startsWith('F&B.')) return selected === 'F' + name.slice(3) || selected === 'B' + name.slice(3)
+  return name === selected
+}
+
+export function expandPcbLayers(layers: readonly string[], copper: readonly string[]) {
+  const expanded = layers.flatMap(layer => {
+    if (layer === '*.Cu') return copper.length ? copper : ['F.Cu', 'B.Cu']
+    if (/^(\*|F&B)\./.test(layer)) return ['F', 'B'].map(side => side + layer.slice(layer.indexOf('.')))
+    return layer ? [pcbLayerName(layer)] : []
+  })
+  return [...new Set(expanded)].sort()
+}
+
 export function visiblePcbLayer(layer: string, selected: string, flipped: boolean) {
-  if (selected !== 'all') return !/^[FB]\./.test(layer) || layer.startsWith(`${selected}.`)
-  return layer !== (flipped ? 'F.SilkS' : 'B.SilkS')
+  const name = pcbLayerName(layer)
+  if (selected === 'all') return name !== (flipped ? 'F.SilkS' : 'B.SilkS')
+  if (selected === 'F' || selected === 'B') return !/^[FB]\./.test(name) || name.startsWith(`${selected}.`)
+  return matchesLayer(name, pcbLayerName(selected))
 }

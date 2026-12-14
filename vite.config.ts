@@ -44,6 +44,7 @@ export default defineConfig({
     include: [
       'ergogen',
       'makerjs',
+      'ergogen/src/templates/index.js',
       ...[
         'anchor',
         'assert',
