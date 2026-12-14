@@ -11,6 +11,7 @@
     "lint": "eslint src && STRICT_COMPLEXITY=1 eslint src"
   },
   "dependencies": {
+    "@jscad/csg": "^0.7.0",
     "ergogen": "^4.3.0",
     "immutable": "^5.2.1",
     "lucide-react": "^1.91.0",

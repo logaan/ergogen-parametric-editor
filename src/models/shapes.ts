@@ -1,4 +1,5 @@
 import { List, OrderedMap } from 'immutable'
+import type { IModel } from 'makerjs'
 import type { Config } from './design'
 import { entries, ordered, write, type Path } from './tree'
 import type { Frame, Vector } from './transform'
@@ -39,6 +40,7 @@ export type CasePart = Readonly<{
 export type ShapeGeometry = Readonly<{
   outlines: readonly OutlinePart[]
   cases: readonly CasePart[]
+  caseOutlines?: Readonly<Record<string, IModel>>
 }>
 export type Handle = 'move' | 'rotate' | 'scale' | 'vertex' | 'height'
 type DragBase = Readonly<{
