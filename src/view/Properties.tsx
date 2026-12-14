@@ -11,7 +11,7 @@ import {
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, missing, options } from '../models/fields'
-import { groups, items, type Workspace } from '../models/objects'
+import { items } from '../models/objects'
 import { entries, type Path } from '../models/tree'
 import './properties.css'
 
@@ -219,55 +219,6 @@ function omit(field: Path, key: string | number) {
   )
 }
 
-function Navigation({ config, path, handlers }: Props) {
-  const area = path[0] as Workspace
-  const parents = groups(config, area)
-  const base = path.slice(0, area === 'points' ? 3 : 2)
-  const children = items(config, path)
-  const selected = children.some((c) => encode(c.path) === encode(path))
-  return (
-    <div className="object-nav">
-      {parents.length > 0 && (
-        <select
-          aria-label="Object"
-          title="Choose an object to inspect"
-          value={encode(base)}
-          onChange={handlers.navigate}
-        >
-          {area === 'points' && <option value='["points"]'>All points</option>}
-          {parents.map((p) => (
-            <option value={encode(p.path)} key={p.label}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      )}
-      {base.length > 1 && (
-        <select
-          aria-label="Part"
-          title="Choose a part of this object to inspect"
-          value={encode(path)}
-          onChange={handlers.navigate}
-        >
-          <option value={encode(base)}>
-            Whole {area === 'points' ? 'zone' : 'object'}
-          </option>
-          {!selected && path.length > base.length && (
-            <option value={encode(path)}>
-              {path.slice(base.length).join(' / ')}
-            </option>
-          )}
-          {children.map((p) => (
-            <option key={encode(p.path)} value={encode(p.path)}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      )}
-    </div>
-  )
-}
-
 function ObjectActions({ config, path, handlers }: Props) {
   const last = path.at(-1)!
   const index = entries(config.getIn(path.slice(0, -1))).findIndex(
@@ -382,7 +333,6 @@ export function Properties(props: Props & { error: string; busy: boolean }) {
           <Settings2 />
           Properties
         </strong>
-        {!keyboard && <Navigation {...props} />}
       </div>
       <div className="property-scroll" key={encode(path)}>
         {!keyboard && <ObjectActions {...props} />}

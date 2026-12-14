@@ -68,9 +68,6 @@ export function propertiesHandlers(props: ToolProps) {
     applyChange(() => create(config, board, path, kind))
   }
   return {
-    navigate(event: ChangeEvent<HTMLSelectElement>) {
-      choose(parsePath(event.currentTarget.value))
-    },
     selectObject(event: Click) {
       choose(target(event))
     },
