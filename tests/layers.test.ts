@@ -1,7 +1,12 @@
 import { List, OrderedMap, Set } from 'immutable'
 import { describe, expect, it } from 'vitest'
 import { generate } from '../src/controllers/engine'
-import { expandSelection, initialTree } from '../src/controllers/layerTree'
+import { editorHandlers, initialEditor } from '../src/controllers/editor'
+import {
+  expandSelection,
+  initialTree,
+  treeHandlers,
+} from '../src/controllers/layerTree'
 import { read, type Board } from '../src/models/design'
 import {
   ancestorIds,
@@ -11,6 +16,7 @@ import {
   treeRows,
 } from '../src/models/layerTree'
 import type { Path } from '../src/models/tree'
+import { isHidden, keyHidden, visibleHits } from '../src/models/visibility'
 
 const points = ['points']
 const zone = ['points', 'zones', 'matrix']
@@ -216,5 +222,113 @@ describe('Layers', () => {
     expect(treeChoice(start, edge, 'replace').toArray()).toEqual([edge])
     expect(treeChoice(start, home, 'add').toArray()).toEqual([top, home])
     expect(treeChoice(start, top, 'remove').toArray()).toEqual([home])
+  })
+})
+
+describe('Layer visibility', () => {
+  it('keeps all canvas workspaces available on an empty board', () => {
+    const rows = treeRows(
+      OrderedMap(),
+      initialEditor.current.board,
+      List(),
+      Set(),
+    )
+    expect(rows.map((row) => [row.label, row.branch]).toArray()).toEqual([
+      ['Points', false],
+      ['Outlines', false],
+      ['PCBs', false],
+      ['Cases', false],
+    ])
+  })
+
+  it('retains child visibility settings when showing a hidden parent again', async () => {
+    const board = await layout()
+    const selection = List<Path>([top, home])
+    const expanded = ancestorIds(selection)
+    const child = JSON.stringify(home)
+    const parent = JSON.stringify(zone)
+    const hidden = Set([child, parent])
+    const rows = treeRows(source, board, List(), expanded, hidden)
+    expect(rows.find((row) => row.label === 'top')).toMatchObject({
+      hidden: true,
+      hiddenHere: false,
+    })
+    expect(isHidden(hidden.remove(parent), top)).toBe(false)
+    expect(isHidden(hidden.remove(parent), home)).toBe(true)
+  })
+
+  it('hides semantic rows across columns and hides only mirrored copies via a mirror layer', async () => {
+    const board = await layout()
+    const row = Set([JSON.stringify([...zone, 'rows', 'home'])])
+    const mirror = Set([JSON.stringify([...points, 'mirror'])])
+    const original = board.keys.find((key) => key.name === 'matrix_main_home')!
+    const reflected = board.keys.find(
+      (key) => key.name === 'mirror_matrix_main_home',
+    )!
+    expect(keyHidden(row, original, board)).toBe(true)
+    expect(keyHidden(row, reflected, board)).toBe(true)
+    expect(keyHidden(mirror, original, board)).toBe(false)
+    expect(keyHidden(mirror, reflected, board)).toBe(true)
+    expect(
+      keyHidden(mirror, reflected, {
+        ...board,
+        mirrors: board.mirrors.set('matrix', 50),
+      }),
+    ).toBe(false)
+    expect(
+      visibleHits(
+        board,
+        List<Path>([home, top, ['keys', reflected.name]]),
+        row,
+      ).toArray(),
+    ).toEqual([top])
+  })
+
+  it('clears a hidden selection and keeps its workspace active', async () => {
+    const board = await layout()
+    const selection = List<Path>([top, home])
+    let state = initialEditor.merge({
+      current: { ...initialEditor.current, config: source, board },
+      tool: initialEditor.tool.merge({ path: home, selection }),
+    })
+    let tree = initialTree
+    const editor = editorHandlers(
+      state,
+      (next) => {
+        state = typeof next === 'function' ? next(state) : next
+      },
+      () => {},
+    )
+    const handlers = treeHandlers(editor, tree, (next) => {
+      tree = typeof next === 'function' ? next(tree) : next
+    })
+    handlers.toggleVisibility({
+      currentTarget: { dataset: { path: JSON.stringify(zone) } },
+    } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
+    expect(state.tool.selection.isEmpty()).toBe(true)
+    expect(state.tool.path).toEqual(points)
+    expect(tree.hidden.toArray()).toEqual([JSON.stringify(zone)])
+    expect(initialTree.hidden.isEmpty()).toBe(true)
+  })
+
+  it('leaves a hidden drill-down scope even when the canvas selection is empty', async () => {
+    const board = await layout()
+    let state = initialEditor.merge({
+      current: { ...initialEditor.current, config: source, board },
+      tool: initialEditor.tool.set('focus', column),
+    })
+    const editor = editorHandlers(
+      state,
+      (next) => {
+        state = typeof next === 'function' ? next(state) : next
+      },
+      () => {},
+    )
+    const handlers = treeHandlers(editor, initialTree, () => {})
+    handlers.toggleVisibility({
+      currentTarget: { dataset: { path: JSON.stringify(zone) } },
+    } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
+    expect(state.tool.focus).toEqual([])
+    expect(state.tool.selection.isEmpty()).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-import { List } from 'immutable'
+import { List, Set } from 'immutable'
 import type { PointerEvent } from 'react'
 import type { Viewport } from './canvas'
 import type { Path, ToolProps } from './tools'
@@ -12,8 +12,8 @@ import {
   type MarqueeDrag,
   type SelectionMode,
 } from '../models/marquee'
-import { groupPath } from '../models/pcb'
 import type { Vector } from '../models/transform'
+import { visibleHits } from '../models/visibility'
 
 type SvgPointer = PointerEvent<SVGSVGElement>
 type Area = 'keys' | 'points' | 'outlines' | 'cases' | 'pcbs'
@@ -49,19 +49,6 @@ function worldPosition(event: SvgPointer): Vector | undefined {
   return { x: point.x, y: -point.y }
 }
 
-function pcbPath(dataset: DOMStringMap, props: ToolProps): Path | undefined {
-  const name = props.path[1]
-  if (typeof name !== 'string') return
-  if (dataset.footprintGroup !== undefined)
-    return groupPath(props.config, name, dataset.footprintGroup)
-  if (dataset.pcbEdge === undefined) return
-  const parent = ['pcbs', name, 'outlines']
-  const part = List.isList(props.config.getIn(parent))
-    ? Number(dataset.pcbEdge)
-    : dataset.pcbEdge
-  return [...parent, part]
-}
-
 function objectPath(
   area: Area,
   dataset: DOMStringMap,
@@ -74,8 +61,7 @@ function objectPath(
     if (key) return area === 'keys' ? ['keys', key.name] : keyPath(key)
     return
   }
-  if (area === 'pcbs') return pcbPath(dataset, props)
-  return props.board.shapes[area][Number(dataset.shapeIndex)]?.path
+  if (dataset.layerPath) return JSON.parse(dataset.layerPath) as Path
 }
 
 function hitDataset(area: Area, target: Element) {
@@ -84,6 +70,17 @@ function hitDataset(area: Area, target: Element) {
   if (area === 'pcbs')
     return target.closest<SVGElement>(candidates.pcbs)?.dataset
   return target.closest<SVGElement>(candidates[area])?.dataset
+}
+
+function visiblePointerHit(
+  area: Area,
+  target: Element,
+  props: ToolProps,
+  hidden: Set<string>,
+) {
+  const picked = hitDataset(area, target)
+  const hit = picked && objectPath(area, picked, props)
+  if (hit) return visibleHits(props.board, List([hit]), hidden).first()
 }
 
 function pathsWithin(
@@ -99,7 +96,10 @@ function pathsWithin(
       area === 'keys' ? ['keys', key.name] : keyPath(key),
     )
   }
-  const rectangle = bounds(drag.screen, { x: event.clientX, y: event.clientY })
+  const rectangle = bounds(drag.screen, {
+    x: event.clientX,
+    y: event.clientY,
+  })
   return Array.from(
     event.currentTarget.querySelectorAll<SVGElement>(candidates[area]),
   ).flatMap((element) => {
@@ -130,19 +130,22 @@ export function marqueeHandlers(
   props: ToolProps,
   viewport: Viewport,
   select: MarqueeSelect,
+  hidden = Set<string>(),
 ) {
   const { path, tool, setTool } = props
   const area = activeArea(path)
 
   function selectPaths(paths: List<Path>, mode: SelectionMode) {
-    select(reviseSelection(tool.selection, paths, mode), mode, paths)
+    const hits = visibleHits(props.board, paths, hidden)
+    select(reviseSelection(tool.selection, hits, mode), mode, hits)
   }
 
   function onPointerDownCapture(event: SvgPointer, outside = false) {
     if (!area || !canStart(event, viewport, props)) return
     const target = event.target as Element
-    const picked = outside ? undefined : hitDataset(area, target)
-    const hit = picked && objectPath(area, picked, props)
+    const hit = outside
+      ? undefined
+      : visiblePointerHit(area, target, props, hidden)
     const mode = selectionMode(event)
     if (hit) {
       if (mode === 'replace') return

@@ -9,15 +9,19 @@ import type {
 import {
   ancestorIds,
   layerNavigation,
+  layerPath,
   layerSelection,
   treeChoice,
   treeRows,
 } from '../models/layerTree'
+import { ascend } from '../models/hierarchy'
 import type { Path } from '../models/tree'
+import { isHidden, visibleHits } from '../models/visibility'
 import type { editorHandlers } from './editor'
 
 const tree = Record({
   visible: true,
+  hidden: Set<string>(),
   expanded: Set(['["points"]']),
   previous: '',
   focused: '',
@@ -68,15 +72,34 @@ const navigationKeys = Set([
   'End',
 ])
 
+function visibleFocus(hidden: Set<string>, focus: Path): Path {
+  return isHidden(hidden, focus) ? visibleFocus(hidden, ascend(focus)) : focus
+}
+
+function visibleParent(hidden: Set<string>, path: Path): Path {
+  if (path.length <= 1 || !isHidden(hidden, path)) return path
+  return visibleParent(hidden, layerPath(path.slice(0, -1)))
+}
+
 export function treeHandlers(
   editor: ReturnType<typeof editorHandlers>,
   state: Tree,
   update: Update,
 ) {
   const { tool, config, board } = editor.tools
-  const selection = layerSelection(board, tool.selection, tool.focus)
+  const selection = layerSelection(
+    board,
+    visibleHits(board, tool.selection, state.hidden),
+    tool.focus,
+  )
   const current = expandSelection(state, selection)
-  const rows = treeRows(config, board, selection, current.expanded)
+  const rows = treeRows(
+    config,
+    board,
+    selection,
+    current.expanded,
+    current.hidden,
+  )
   const focused = rows.some(
     (row) => JSON.stringify(row.path) === current.focused,
   )
@@ -98,7 +121,38 @@ export function treeHandlers(
     })
   }
 
+  function changeVisibility(path: Path) {
+    const id = JSON.stringify(path)
+    const hidden = current.hidden.has(id)
+      ? current.hidden.remove(id)
+      : current.hidden.add(id)
+    const remaining = visibleHits(board, tool.selection, hidden)
+    const focus = visibleFocus(hidden, tool.focus)
+    const selectedLayer = layerPath(tool.path)
+    const active = visibleParent(hidden, selectedLayer)
+    const apply = () => update((previous) => previous.set('hidden', hidden))
+    if (
+      remaining.size === tool.selection.size &&
+      focus === tool.focus &&
+      active === selectedLayer
+    )
+      apply()
+    else if (tool.path.length) editor.selectLayers(remaining, active, apply)
+    else editor.selectMany(remaining, focus, apply)
+  }
+
+  function visibilityKey(event: KeyboardEvent<HTMLButtonElement>) {
+    const shortcut = event.shiftKey && event.key.toLowerCase() === 'h'
+    const activate = event.key === ' ' || event.key === 'Enter'
+    if (!shortcut && !activate) return
+    event.stopPropagation()
+    if (!shortcut) return
+    event.preventDefault()
+    if (!event.repeat) changeVisibility(rowPath(event.currentTarget))
+  }
+
   function keyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    visibilityKey(event)
     if (!navigationKeys.has(event.key)) return
     event.preventDefault()
     event.stopPropagation()
@@ -117,9 +171,15 @@ export function treeHandlers(
 
   function select(event: MouseEvent<HTMLButtonElement>) {
     const path = rowPath(event.currentTarget)
+    if (isHidden(current.hidden, path)) {
+      if (path.length === 1) editor.selectLayers(tool.selection.clear(), path)
+      return
+    }
     const mode = event.altKey ? 'remove' : event.shiftKey ? 'add' : 'replace'
     if (event.detail) event.currentTarget.blur()
-    editor.selectLayers(treeChoice(selection, path, mode))
+    editor.selectLayers(
+      visibleHits(board, treeChoice(selection, path, mode), current.hidden),
+    )
   }
 
   return {
@@ -129,6 +189,9 @@ export function treeHandlers(
     select,
     keyDown,
     onFocus,
+    visibilityKey,
+    toggleVisibility: (event: MouseEvent<HTMLButtonElement>) =>
+      changeVisibility(rowPath(event.currentTarget)),
     reveal,
     track,
     toggle: (event: MouseEvent<HTMLButtonElement>) =>

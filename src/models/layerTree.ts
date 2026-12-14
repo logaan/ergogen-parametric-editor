@@ -5,6 +5,7 @@ import { depth, groupSelection } from './hierarchy'
 import { entries, write, type Path } from './tree'
 import { samePath } from './shapes'
 import { reviseSelection, type SelectionMode } from './marquee'
+import { isHidden } from './visibility'
 
 export type TreeRow = Readonly<{
   path: Path
@@ -16,6 +17,8 @@ export type TreeRow = Readonly<{
   selected: boolean
   active: boolean
   inherited: boolean
+  hidden: boolean
+  hiddenHere: boolean
 }>
 
 function pointPath(path: Path): Path {
@@ -140,9 +143,10 @@ function pointLayers(config: Config, path: Path): Layer[] {
 function layers(config: Config, path: Path): Layer[] {
   const area = path[0] as Workspace
   if (!area)
-    return (['points', 'outlines', 'pcbs', 'cases'] as const)
-      .filter((a) => config.has(a))
-      .map((a) => ({ path: [a], label: workspaces[a] }))
+    return (['points', 'outlines', 'pcbs', 'cases'] as const).map((a) => ({
+      path: [a],
+      label: workspaces[a],
+    }))
   if (path.length === 1) {
     const children = groups(config, area)
     if (area === 'points' && config.hasIn(['points', 'mirror']))
@@ -166,6 +170,7 @@ export function treeRows(
   board: Board,
   selection: List<Path>,
   expanded: Set<string>,
+  hidden = Set<string>(),
 ) {
   const marked = Set(selection.map((p) => JSON.stringify(p)))
   const active = selection.last()
@@ -184,7 +189,9 @@ export function treeRows(
         expanded: branch && expanded.has(id),
         selected: marked.has(id),
         active: active !== undefined && samePath(active, path),
-        inherited: !config.hasIn(path),
+        inherited: depth > 0 && !config.hasIn(path),
+        hidden: isHidden(hidden, path),
+        hiddenHere: hidden.has(id),
       }
       return row.expanded ? [row, ...visit(nodes, depth + 1)] : [row]
     })

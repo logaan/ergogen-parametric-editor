@@ -6,6 +6,8 @@ import {
   CircuitBoard,
   Columns3,
   Cpu,
+  Eye,
+  EyeOff,
   FileText,
   Grid3X3,
   Keyboard,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { List } from 'immutable'
 import type { CSSProperties } from 'react'
+import { workspaceShortcuts } from '../controllers/actions'
 import type { treeHandlers } from '../controllers/layerTree'
 import type { TreeRow } from '../models/layerTree'
 import './layerTree.css'
@@ -66,7 +69,7 @@ const branchIcons: Record<string, (path: TreeRow['path']) => LucideIcon> = {
   points: pointGlyph,
 }
 
-function glyph({ path }: TreeRow): LucideIcon | undefined {
+function glyph({ path }: TreeRow): LucideIcon {
   const section = String(path[0])
   if (path.length === 1) return sectionIcons[section] ?? FileText
   return (
@@ -80,7 +83,7 @@ function TreeToggle({
   handlers,
 }: Readonly<{ row: TreeRow; handlers: Props['handlers'] }>) {
   const Chevron = row.expanded ? ChevronDown : ChevronRight
-  const title = `${row.expanded ? 'Collapse' : 'Expand'} ${row.label}`
+  const title = `${row.expanded ? 'Collapse' : 'Expand'} ${row.label} (${row.expanded ? '←' : '→'})`
   return (
     <button
       type="button"
@@ -102,9 +105,18 @@ type RowProps = Readonly<{
   tabStop: boolean
 }>
 
+function workspaceShortcut(row: TreeRow) {
+  return row.depth === 0
+    ? `${workspaceShortcuts[row.path[0] as keyof typeof workspaceShortcuts]} or `
+    : ''
+}
+
 function TreeButton({ row, handlers, tabStop }: RowProps) {
   const Icon = glyph(row)
-  const title = [row.label, row.detail].filter(Boolean).join(' · ')
+  const shortcut = workspaceShortcut(row)
+  const unavailable = row.hidden && row.depth > 0
+  const label = [row.label, row.detail].filter(Boolean).join(' · ')
+  const title = `${label} (${unavailable ? 'hidden' : shortcut + 'Enter'})`
   return (
     <button
       type="button"
@@ -114,6 +126,7 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
       tabIndex={tabStop ? 0 : -1}
       aria-level={row.depth + 1}
       aria-selected={row.selected}
+      aria-disabled={unavailable}
       aria-expanded={row.branch ? row.expanded : undefined}
       aria-description={row.inherited ? 'Inherited value' : undefined}
       ref={row.active ? handlers.reveal : undefined}
@@ -122,13 +135,33 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
       onFocus={handlers.onFocus}
       title={title}
     >
-      {Icon ? (
-        <Icon className="layer-tree-symbol" aria-hidden="true" />
-      ) : (
-        <span className="layer-tree-leaf" aria-hidden="true" />
-      )}
+      <Icon className="layer-tree-symbol" aria-hidden="true" />
       <span className="layer-tree-label">{row.label}</span>
       {row.detail && <span className="layer-tree-detail">{row.detail}</span>}
+    </button>
+  )
+}
+
+function VisibilityButton({
+  row,
+  handlers,
+}: Pick<RowProps, 'row' | 'handlers'>) {
+  const Icon = row.hidden ? EyeOff : Eye
+  const action = row.hiddenHere ? 'Show' : 'Hide'
+  const label = `${action} ${row.label}`
+  const inherited = row.hidden && !row.hiddenHere ? ' · Parent hidden' : ''
+  return (
+    <button
+      type="button"
+      className="layer-tree-visibility"
+      data-path={JSON.stringify(row.path)}
+      aria-label={label}
+      aria-keyshortcuts="Shift+H"
+      title={`${label} (Shift+H)${inherited}`}
+      onClick={handlers.toggleVisibility}
+      onKeyDown={handlers.visibilityKey}
+    >
+      <Icon aria-hidden="true" />
     </button>
   )
 }
@@ -145,9 +178,12 @@ function TreeItem(props: RowProps) {
       data-selected={row.selected}
       data-active={row.active}
       data-inherited={row.inherited}
+      data-hidden={row.hidden}
+      data-hidden-here={row.hiddenHere}
     >
       {row.branch && <TreeToggle row={row} handlers={handlers} />}
       <TreeButton {...props} />
+      <VisibilityButton row={row} handlers={handlers} />
     </div>
   )
 }
@@ -161,7 +197,7 @@ export function LayerTree({ rows, handlers }: Props) {
         <button
           type="button"
           aria-label="Hide layers"
-          title="Hide layers"
+          title="Hide layers (L)"
           onClick={handlers.collapse}
         >
           <PanelLeftClose aria-hidden="true" />

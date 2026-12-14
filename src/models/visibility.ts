@@ -1,0 +1,52 @@
+import type { List, Set } from 'immutable'
+import { keyPath, type Board, type Key } from './design'
+import type { Path } from './tree'
+
+function hiddenAncestor(hidden: Set<string>, path: Path) {
+  return path.some((_, index) =>
+    hidden.has(JSON.stringify(path.slice(0, index + 1))),
+  )
+}
+
+function sourceKey(key: Key, board?: Board) {
+  if (!key.mirrored || !board) return key
+  const name = key.name.slice('mirror_'.length)
+  return board.keys.find((candidate) => candidate.name === name) ?? key
+}
+
+function mirrorHidden(hidden: Set<string>, zone: Path, board?: Board) {
+  const local = hidden.has(JSON.stringify([...zone, 'mirror']))
+  const global = hidden.has(JSON.stringify(['points', 'mirror']))
+  if (!board) return local || global
+  return board.mirrors.has(String(zone[2])) ? local : global
+}
+
+export function keyHidden(hidden: Set<string>, key: Key, board?: Board) {
+  if (hidden.isEmpty()) return false
+  const path = keyPath(sourceKey(key, board))
+  if (isHidden(hidden, path)) return true
+  return key.mirrored && mirrorHidden(hidden, path.slice(0, 3), board)
+}
+
+export function isHidden(hidden: Set<string>, path: Path) {
+  if (hidden.isEmpty()) return false
+  if (hiddenAncestor(hidden, path)) return true
+  return (
+    path[0] === 'points' &&
+    path[5] === 'rows' &&
+    hiddenAncestor(hidden, [...path.slice(0, 3), 'rows', path[6]])
+  )
+}
+
+export function visibleHits(
+  board: Board,
+  paths: List<Path>,
+  hidden: Set<string>,
+) {
+  if (hidden.isEmpty()) return paths
+  return paths.filterNot((path) => {
+    if (path[0] !== 'keys') return isHidden(hidden, path)
+    const key = board.keys.find((key) => key.name === path[1])
+    return key !== undefined && keyHidden(hidden, key, board)
+  })
+}

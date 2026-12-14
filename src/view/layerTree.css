@@ -75,6 +75,8 @@
   --tree-indent: calc(var(--tree-step) * var(--tree-depth));
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
   min-width: 0;
   min-height: 26px;
   border-radius: 5px;
@@ -201,6 +203,36 @@
   background: #edddcf;
 }
 
+.layer-tree-visibility {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #797064;
+  border-radius: 4px;
+}
+
+.layer-tree-visibility svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+}
+
+.layer-tree-row[data-hidden='true'] .layer-tree-item {
+  color: var(--tree-muted);
+}
+
+.layer-tree-row[data-hidden='true'][data-hidden-here='false']
+  .layer-tree-visibility {
+  opacity: 0.55;
+}
+
+.layer-tree-visibility:hover {
+  color: #8e3012;
+  background: #edddcf;
+}
+
 .layer-tree button:focus-visible {
   outline: 2px solid #bc4219;
   outline-offset: -2px;
@@ -227,10 +259,9 @@
 
 @media (max-width: 700px) {
   #root:has(.layer-pane) {
-    grid-template-rows: 54px clamp(180px, 32dvh, 260px) 56dvh minmax(
-        620px,
-        76dvh
-      ) 32px;
+    grid-template-rows:
+      54px clamp(180px, 32dvh, 260px) 56dvh minmax(620px, 76dvh)
+      32px;
   }
 
   .layer-pane {
