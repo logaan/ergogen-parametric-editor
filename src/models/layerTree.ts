@@ -22,6 +22,8 @@ export type TreeRow = Readonly<{
   inherited: boolean
   hidden: boolean
   hiddenHere: boolean
+  faded: boolean
+  fadedHere: boolean
 }>
 
 function columnLayerPath(path: Path): Path {
@@ -230,6 +232,7 @@ export function treeRows(
   selection: List<Path>,
   expanded: Set<string>,
   hidden = Set<string>(),
+  faded = Set<string>(),
 ) {
   const marked = Set(selection.map((p) => JSON.stringify(p)))
   const helpers = board.keys
@@ -258,6 +261,8 @@ export function treeRows(
         inherited,
         hidden: isHidden(hidden, path),
         hiddenHere: hidden.has(id),
+        faded: isHidden(faded, path),
+        fadedHere: faded.has(id),
       }
       return row.expanded ? [row, ...visit(nodes, depth + 1)] : [row]
     })

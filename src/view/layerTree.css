@@ -300,3 +300,11 @@
     grid-template-rows: 54px clamp(150px, 32dvh, 260px) minmax(0, 1fr) 32px;
   }
 }
+
+.layer-tree-row[data-faded='true'][data-hidden='false'] .layer-tree-visibility {
+  color: #ac502d;
+}
+
+.layer-tree-row[data-faded='true'][data-faded-here='false'] .layer-tree-visibility {
+  opacity: 0.65;
+}

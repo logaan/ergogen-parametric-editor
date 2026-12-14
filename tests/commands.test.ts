@@ -217,6 +217,17 @@ describe('editor keyboard bindings', () => {
     expect(keyboard.reset).toHaveBeenCalledOnce()
   })
 
+  it('cycles layer visibility from the canvas shortcut and the action finder', () => {
+    const cycleVisibility = vi.fn()
+    const controller = editorController({ cycleVisibility })
+    const shortcut = { key: 'T', shiftKey: true } as KeyboardEvent
+    expect(keyboardAction(shortcut, controller.actions)?.id).toBe('visibility')
+    const action = searchActions(controller.actions, 'visibility')[0]
+    controller.execute(action.id)
+    expect(cycleVisibility).toHaveBeenCalledOnce()
+    expect(editorActions().find(item => item.id === 'visibility')?.disabled).toBe(true)
+  })
+
   it('protects the keyboard root from clipboard and deletion actions', () => {
     const keyboard = { move: vi.fn(), rotate: vi.fn(), reset: vi.fn() }
     const state = initialEditor.set('tool', initialEditor.tool.merge({

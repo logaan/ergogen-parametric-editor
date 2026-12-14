@@ -1,4 +1,5 @@
 import {
+  Blend,
   Box,
   Braces,
   ChevronDown,
@@ -164,17 +165,28 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
   )
 }
 
+function visibilityAction(row: TreeRow, name: string) {
+  if (row.hiddenHere) return 'Show ' + name
+  if (row.fadedHere) return 'Hide ' + name
+  return 'Show ' + name + ' at 50% opacity'
+}
+
+function inheritedVisibility(row: TreeRow) {
+  if (row.hidden && !row.hiddenHere) return ' · Parent hidden'
+  if (row.faded && !row.fadedHere) return ' · Parent at 50% opacity'
+  return ''
+}
+
 function VisibilityButton({
   row,
   handlers,
 }: Pick<RowProps, 'row' | 'handlers'>) {
-  const Icon = row.hidden ? EyeOff : Eye
-  const action = row.hiddenHere ? 'Show' : 'Hide'
+  const Icon = row.hidden ? EyeOff : row.faded ? Blend : Eye
   const target = isKeyDefaults(row.path)
     ? 'points using ' + row.path.join('.')
     : row.label
-  const label = `${action} ${target}`
-  const inherited = row.hidden && !row.hiddenHere ? ' · Parent hidden' : ''
+  const label = visibilityAction(row, target)
+  const inherited = inheritedVisibility(row)
   return (
     <button
       type="button"
@@ -182,7 +194,7 @@ function VisibilityButton({
       data-path={JSON.stringify(row.path)}
       aria-label={label}
       aria-keyshortcuts="Shift+H"
-      title={`${label} (Shift+H)${inherited}`}
+      title={`${label} (Shift+H) · Double-click to hide${inherited}`}
       onClick={handlers.toggleVisibility}
       onKeyDown={handlers.visibilityKey}
     >
@@ -222,6 +234,8 @@ function TreeItem(props: RowProps & { close?: CloseControl }) {
       data-selected={row.selected}
       data-active={row.active}
       data-inherited={row.inherited}
+      data-faded={row.faded}
+      data-faded-here={row.fadedHere}
       data-hidden={row.hidden}
       data-hidden-here={row.hiddenHere}
     >
@@ -233,6 +247,11 @@ function TreeItem(props: RowProps & { close?: CloseControl }) {
       )}
     </div>
   )
+}
+
+function boardStatus(row: TreeRow) {
+  if (row.hidden) return 'Hidden'
+  return row.faded ? '50%' : ''
 }
 
 function BoardTree({
@@ -248,7 +267,7 @@ function BoardTree({
       role="tree"
       aria-label={label}
       aria-multiselectable="true"
-      ref={handlers.track}
+      ref={active ? undefined : handlers.track}
     >
       {handlers.rows.map((row) => {
         const path = JSON.stringify(row.path)
@@ -260,6 +279,7 @@ function BoardTree({
             row={{
               ...row,
               label: close ? name : row.label,
+              detail: path === keyboardId ? boardStatus(row) : row.detail,
               active: active && row.active,
               selected: active && row.selected,
             }}

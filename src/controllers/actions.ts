@@ -40,6 +40,7 @@ export const workspaceShortcuts: Readonly<
   meta: 'M',
 }
 export const flipShortcut = 'Shift+F'
+export const transparencyShortcut = 'Shift+T'
 const keyboardTurns = [['[', 1], [']', -1], ['Shift+[', 15], ['Shift+]', -15]] as const
 export const keyboardRotationShortcuts = keyboardTurns.map(([shortcut]) => shortcut)
 type Inputs = {
@@ -57,6 +58,7 @@ type Inputs = {
     ReturnType<typeof import('./navigation').navigation>,
     'search' | 'help' | 'onHome' | 'onOpen'
   >
+  cycleVisibility?: () => void
   toggleLayers: () => void
   layersVisible?: boolean
   toggleDetails?: () => void
@@ -408,6 +410,7 @@ function fileActions({
 }
 
 function generalActions({
+  cycleVisibility,
   exitKeyboard,
   toggleLayers,
   layersVisible,
@@ -466,6 +469,13 @@ function generalActions({
       const el = document.querySelector('.board-canvas')
       if (el) canvas.fit(el)
     }),
+    view(
+      'visibility',
+      'Cycle selection visibility',
+      transparencyShortcut,
+      cycleVisibility ?? (() => {}),
+      !cycleVisibility,
+    ),
     view('flip', 'Flip board view', flipShortcut, canvas.onFlip),
     view(
       'layers',

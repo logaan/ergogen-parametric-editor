@@ -69,7 +69,7 @@ import {
 import { boardPose, toWorkspace, workspaceFrame, type Layout } from './models/arrangement'
 import { KeyboardOverlay, KeyboardGeometry } from './view/KeyboardPlacement'
 import { makeTool } from './controllers/tools'
-import { pointPaintOrder } from './models/layerTree'
+import { keyboardId, pointPaintOrder } from './models/layerTree'
 import { initialGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
@@ -179,6 +179,10 @@ function dragging(
   arrangement: typeof initialArrangement,
 ) {
   return Boolean(tool.drag || tool.marquee || arrangement.drag)
+}
+
+function canvasEditing(work: Work, viewport: typeof initialViewport) {
+  return viewport.mode === 'select' && !work.tree.hidden.has(keyboardId)
 }
 
 function constructionLabels(
@@ -305,13 +309,15 @@ function App() {
         name: item.name,
         board,
         hidden: item.tree.hidden,
+        faded: item.tree.faded,
         frame: slot?.frame,
         offset: slot ? boardPose(slot) : { x: 0, y: 0 },
         orderedKeys: pointPaintOrder(config, board),
         scene: (
           <Scene
             {...tools}
-            hidden={item.tree.hidden}
+            hidden={item.tree.hidden.delete(keyboardId)}
+            faded={item.tree.faded}
             editing={false}
             flipped={viewport.flipped}
             shapes={shapeHandlers(tools)}
@@ -365,11 +371,13 @@ function App() {
   const scene = {
     ...workspace,
     flipped: viewport.flipped,
-    hidden: tree.hidden,
-    editing: viewport.mode === 'select',
+    hidden: tree.hidden.delete(keyboardId),
+    faded: tree.faded,
+    editing: canvasEditing(work, viewport),
   }
   const shortcuts = actionsFor({
     keyboard: display.transforms,
+    cycleVisibility: layers.visibility?.run,
     exitKeyboard: work.leave,
     hidden: tree.hidden,
     activePath: active.path,
@@ -461,7 +469,7 @@ function App() {
           <PanelResize side="layers" panel={resize.layers} />
         </div>
       )}
-      <main inert={busy} data-keyboard-entered={work.entered || undefined}>
+      <main ref={layers.track} inert={busy} data-keyboard-entered={work.entered || undefined}>
         <Toolbar
           toggleLayers={layers.togglePanel}
           layersVisible={keyboards.visible}
@@ -479,6 +487,8 @@ function App() {
           orderedKeys={orderedKeys}
           toolActive={!!tool.action}
           hidden={tree.hidden}
+          faded={tree.faded}
+          visibility={layers.visibility}
           scene={<Scene {...scene} />}
           activeBoardId={id}
           pose={display.pose}
