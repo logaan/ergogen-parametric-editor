@@ -8,12 +8,13 @@ import {
   openTree,
   treeHandlers,
 } from '../src/controllers/layerTree'
-import { read, type Board } from '../src/models/design'
+import { keyPath, read, type Board } from '../src/models/design'
 import {
   ancestorIds,
   keyboardId,
   keyboardPath,
   layerNavigation,
+  layerPath,
   layerSelection,
   pointPaintOrder,
   treeChoice,
@@ -78,9 +79,12 @@ async function layout(): Promise<Board> {
 describe('Layers', () => {
   it('paints the first zone, column and row last even when engine order differs', async () => {
     const config = read(`
+points.key.width: 18
 points.zones:
   first:
+    key.height: 17
     columns:
+      a.key.height: 19
       a.rows.lower: {}
       b: {}
     rows:
@@ -100,6 +104,53 @@ points.zones:
       'first_a_upper',
     ])
     expect(board.keys).toBe(keys)
+  })
+
+  it('shows selectable YAML key defaults only where declared', async () => {
+    const config = read(`
+points:
+  key:
+    width: 18
+  zones:
+    matrix:
+      key.height: 17
+      columns:
+        main.key.stagger: 2
+        outer: {}
+    marker: {}
+`)
+    const { keys } = await generate(config.toJS())
+    const board = { ...initialEditor.current.board, keys: List(keys) }
+    const defaults: Path[] = [
+      [...points, 'key'],
+      [...zone, 'key'],
+      [...column, 'key'],
+    ]
+    const selection = layerSelection(
+      board,
+      List<Path>([
+        [...defaults[0], 'width'],
+        [...defaults[1], 'height'],
+        [...defaults[2], 'stagger'],
+      ]),
+      [],
+    )
+    expect(selection.toArray()).toEqual(defaults)
+    const expanded = ancestorIds(selection.concat(board.keys.map(keyPath)))
+    const rows = treeRows(config, board, selection, expanded)
+    const settings = rows.filter((row) => row.label === 'key')
+    expect(settings.map((row) => row.path).toArray()).toEqual(defaults)
+    expect(settings.map((row) => row.depth).toArray()).toEqual([2, 3, 4])
+    for (const row of settings) {
+      expect(row).toMatchObject({
+        detail: 'Defaults',
+        branch: false,
+        inherited: false,
+        selected: true,
+      })
+      expect(layerPath(row.path)).toEqual(row.path)
+    }
+    expect(settings.last()?.active).toBe(true)
   })
 
   it('lists helper points as helpers and keeps mirrors with their source layers', async () => {
@@ -153,8 +204,13 @@ points.zones:
       inherited: true,
       active: true,
       selected: true,
+      detail: 'Inherited',
     })
-    expect(keys.get(1)).toMatchObject({ path: home, inherited: false })
+    expect(keys.get(1)).toMatchObject({
+      path: home,
+      inherited: false,
+      detail: 'Key',
+    })
     expect(keys.last()).toMatchObject({ inherited: true, detail: 'Skipped' })
   })
 
@@ -175,6 +231,7 @@ points.zones:
       path,
       inherited: true,
       branch: false,
+      detail: 'Generated',
     })
     expect(source.hasIn(path)).toBe(false)
   })

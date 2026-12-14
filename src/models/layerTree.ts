@@ -24,15 +24,19 @@ export type TreeRow = Readonly<{
   hiddenHere: boolean
 }>
 
+function columnLayerPath(path: Path): Path {
+  if (path[5] === 'key') return path.slice(0, 6)
+  if (path[5] === 'rows' && path.length >= 7) return path.slice(0, 7)
+  return path.slice(0, 5)
+}
+
 function pointPath(path: Path): Path {
-  if (path[1] === 'mirror') return path.slice(0, 2)
+  if (['key', 'mirror'].includes(String(path[1]))) return path.slice(0, 2)
   if (path[1] !== 'zones' || path.length < 3) return ['points']
-  if (path[3] === 'mirror') return path.slice(0, 4)
-  if (path[3] === 'columns' && path[5] === 'rows' && path.length >= 7)
-    return path.slice(0, 7)
-  if (['rows', 'columns'].includes(String(path[3])) && path.length >= 5)
-    return path.slice(0, 5)
-  return path.slice(0, 3)
+  if (['key', 'mirror'].includes(String(path[3]))) return path.slice(0, 4)
+  if (path.length < 5) return path.slice(0, 3)
+  if (path[3] === 'columns') return columnLayerPath(path)
+  return path.slice(0, path[3] === 'rows' ? 5 : 3)
 }
 
 export function layerPath(path: Path): Path {
@@ -106,10 +110,17 @@ function withInherited(config: Config, board: Board) {
 }
 
 type Layer = Item & { detail?: string }
+
+function keyDefaults(config: Config, parent: Path): Layer[] {
+  const path = [...parent, 'key']
+  return config.hasIn(path) ? [{ path, label: 'key', detail: 'Defaults' }] : []
+}
+
 function pointZone(config: Config, path: Path): Layer[] {
   const children = items(config, path).filter((item) => item.path.length === 5)
   const mirror = [...path, 'mirror']
   return [
+    ...keyDefaults(config, path),
     ...children.map((item) => ({
       ...item,
       label: String(item.path[4]),
@@ -125,7 +136,7 @@ function pointColumn(config: Config, path: Path): Layer[] {
     ...entries(config.getIn([...zone, 'rows'])),
     ...entries(config.getIn([...path, 'rows'])),
   ]
-  return OrderedSet(rows.map(([row]) => row))
+  const members = OrderedSet(rows.map(([row]) => row))
     .map((row) => {
       const target = [...path, 'rows', row]
       const skipped = config.getIn(
@@ -139,9 +150,18 @@ function pointColumn(config: Config, path: Path): Layer[] {
       }
     })
     .toArray()
+  return [...keyDefaults(config, path), ...members]
 }
 
 function pointLayers(config: Config, path: Path): Layer[] {
+  if (path.length === 1) {
+    const mirror = ['points', 'mirror']
+    return [
+      ...keyDefaults(config, path),
+      ...groups(config, 'points'),
+      ...(config.hasIn(mirror) ? [{ path: mirror, label: 'Mirror' }] : []),
+    ]
+  }
   if (path[1] !== 'zones') return []
   if (path.length === 3) return pointZone(config, path)
   if (path[3] === 'columns' && path.length === 5)
@@ -157,13 +177,8 @@ function layers(config: Config, path: Path): Layer[] {
       path: [a],
       label: workspaces[a],
     }))
-  if (path.length === 1) {
-    const children = groups(config, area)
-    if (area === 'points' && config.hasIn(['points', 'mirror']))
-      return [...children, { path: ['points', 'mirror'], label: 'Mirror' }]
-    return children
-  }
   if (area === 'points') return pointLayers(config, path)
+  if (path.length === 1) return groups(config, area)
   if (path.length !== 2) return []
   return items(config, path).map((item) => {
     if (area === 'cases') return { ...item, detail: 'Extrusion' }
@@ -201,6 +216,14 @@ export function underscoreLayerIds(config: Config, board: Board) {
   return Set(visit([]))
 }
 
+function pointRowDetail(config: Config, path: Path, inherited: boolean) {
+  if (path[0] !== 'points' || path.length !== 7) return ''
+  if (!inherited) return 'Key'
+  return config.hasIn([...path.slice(0, 3), 'rows', path[6]])
+    ? 'Inherited'
+    : 'Generated'
+}
+
 export function treeRows(
   config: Config,
   board: Board,
@@ -213,23 +236,26 @@ export function treeRows(
     .filter((key) => key.helper)
     .map((key) => JSON.stringify(keyPath(key)))
     .toSet()
-  const active = selection.last()
+  const active = JSON.stringify(selection.last())
   const effective = withInherited(config, board)
   function visit(children: Layer[], depth: number): TreeRow[] {
     return children.flatMap(({ path, label, detail = '' }) => {
       const id = JSON.stringify(path)
       const nodes = layers(effective, path)
       const branch = nodes.length > 0
+      const inherited = path.length > 1 && !config.hasIn(path)
       const row = {
         path,
         label,
-        detail: helpers.has(id) ? 'Helper' : detail,
+        detail: helpers.has(id)
+          ? 'Helper'
+          : detail || pointRowDetail(config, path, inherited),
         depth,
         branch,
         expanded: branch && expanded.has(id),
         selected: marked.has(id),
-        active: active !== undefined && samePath(active, path),
-        inherited: path.length > 1 && !config.hasIn(path),
+        active: id === active,
+        inherited,
         hidden: isHidden(hidden, path),
         hiddenHere: hidden.has(id),
       }
