@@ -1,5 +1,9 @@
 import type { Key } from './design'
 
+export function isKeySwitch(what: string) {
+  return what === 'ceoloide/switch_choc_v1_v2' || what === 'ceoloide/switch_mx'
+}
+
 type Axis = 'width' | 'height'
 type Dimensions = Readonly<Partial<Pick<Key, Axis>>>
 

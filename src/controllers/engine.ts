@@ -3,8 +3,10 @@ import { shapeGeometry } from './shapesEngine'
 import { pcbGeometry } from './pcbEngine'
 import engine from 'ergogen'
 import maker from 'makerjs'
-import type { Key } from '../models/design'
+import { keyLegend, type Key } from '../models/design'
 import { keycapDimensions } from '../models/keycapDimensions'
+import { keyLabels, pointNetLabels } from '../models/keyLabels'
+import type { Pcb } from '../models/pcb'
 import { keycapSizes } from './keycapEngine'
 
 const parts = import.meta.glob('../../vendor/ceoloide/*.js', {
@@ -23,7 +25,8 @@ function hasHelperTag(tags: unknown): boolean {
 
 type Generated = Awaited<ReturnType<typeof engine.process>>
 
-function renderedKeys(result: Generated): Key[] {
+function renderedKeys(result: Generated, pcb: readonly Pcb[]): Key[] {
+  const labels = pointNetLabels(result.points).merge(keyLabels(pcb))
   const footprints = keycapSizes(result)
   const points: Key[] = Object.entries(result.points).map(
     ([name, { x, y, r, meta }]) => ({
@@ -40,9 +43,11 @@ function renderedKeys(result: Generated): Key[] {
       ...(hasHelperTag(meta.tags) ? { helper: true } : {}),
     }),
   )
-  return points.map((key) => {
+  return points.map((point) => {
+    if (point.helper) return point
+    const key = { ...point, legend: labels.get(point.name) ?? keyLegend(point) }
     const footprint = footprints.get(key.name)
-    if (key.helper || !footprint) return key
+    if (!footprint) return key
     const source =
       key.mirrored && result.points[key.name.replace(/^mirror_/, '')]
     const origin = source
@@ -60,7 +65,8 @@ function renderedKeys(result: Generated): Key[] {
 
 export async function generate(config: object) {
   const result = await engine.process(config, { debug: true })
-  const keys = renderedKeys(result)
+  const pcb = pcbGeometry(result)
+  const keys = renderedKeys(result, pcb)
   const outlines = Object.entries(result.outlines).map(
     ([name, outline]) =>
       [
@@ -75,7 +81,7 @@ export async function generate(config: object) {
     mirrors: pointMirrors(result),
     rotations: pointRotations(result),
     shapes: shapeGeometry(result),
-    pcb: pcbGeometry(result),
+    pcb,
     outlines,
     pcbs: Object.keys(result.pcbs),
     cases: Object.keys(result.cases),

@@ -92,3 +92,32 @@ describe('Switch net labels', () => {
     expect(keyLabels(result.pcb).get(name)).toBe(label)
   })
 })
+
+it.each([
+  ['Tiny20', 'matrix_pinky_bottom', 'P21'],
+  ['Wubbo', 'alphas_pinky_home', 'P102'],
+  ['Corney Island', 'thumbfan_c6_r0', 'c6_r0'],
+  ['Absolem', 'matrix_index_home', 'index_home'],
+  ['A. Dux', 'matrix_pinky_top', 'pinky_top'],
+])(
+  'automatically assigns the keycap legend for %s',
+  async (example, name, legend) => {
+    const { keys } = await generate(read(templates.get(example)!).toJS())
+    expect(keys.find((key) => key.name === name)?.legend).toBe(legend)
+    expect(keys.filter((key) => key.helper).every((key) => !key.legend)).toBe(
+      true,
+    )
+  },
+)
+
+it('avoids shared or ground metadata as a label', async () => {
+  const { keys } = await generate(
+    read(`
+points.zones.main.columns:
+  one.key.key_net: GND
+  two.key.key_net: shared
+  three.key.key_net: shared
+`).toJS(),
+  )
+  expect(keys.map((key) => key.legend)).toEqual(['one', 'two', 'three'])
+})

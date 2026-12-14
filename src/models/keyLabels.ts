@@ -13,6 +13,16 @@ function labelNet(name?: string) {
   return !ground.test(name) && !placeholder.test(name) && !name.includes('{{')
 }
 
+export function pointNetLabels(
+  points: Readonly<Record<string, { meta: { key_net?: unknown } }>>,
+) {
+  const nets = Map(points).map(({ meta }) =>
+    typeof meta.key_net === 'string' ? meta.key_net.trim() : '',
+  )
+  const counts = nets.countBy((net) => net)
+  return nets.filter((net) => labelNet(net) && counts.get(net) === 1)
+}
+
 function switchNets(footprint: PcbFootprint) {
   return Set(
     footprint.pads

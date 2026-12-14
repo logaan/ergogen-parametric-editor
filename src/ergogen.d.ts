@@ -8,6 +8,7 @@ declare module 'ergogen' {
       zone: { name: string }
       col: { name: string }
       row: string
+      key_net?: unknown
       mirrored?: boolean
       tags?: unknown
       width: number

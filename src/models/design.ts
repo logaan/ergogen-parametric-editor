@@ -9,6 +9,7 @@ export type Key = Readonly<{
   row: string
   mirrored: boolean
   helper?: boolean
+  legend?: string
   x: number
   y: number
   r: number
@@ -74,6 +75,11 @@ export function print(config: unknown) {
     nullStr: '',
     collectionStyle: 'block',
   })
+}
+
+export function keyLegend(key: Key) {
+  const parts = [key.column, key.row].filter((part) => part !== 'default')
+  return key.legend ?? (parts.join('_') || key.name)
 }
 
 export function keyPath(key: Key) {

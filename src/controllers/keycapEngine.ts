@@ -5,6 +5,7 @@ import prepare from 'ergogen/src/prepare.js'
 import type Point from 'ergogen/src/point.js'
 import utils from 'ergogen/src/utils.js'
 import { OrderedMap } from 'immutable'
+import { isKeySwitch } from '../models/keycapDimensions'
 
 type Size = Readonly<{ width?: number; height?: number }>
 type Sizes = OrderedMap<string, Size>
@@ -22,8 +23,6 @@ type DebugResult = Readonly<{
   points: Record<string, Point>
   units: Units
 }>
-
-const switches = new Set(['ceoloide/switch_choc_v1_v2', 'ceoloide/switch_mx'])
 
 function dimension(raw: unknown, meta: Point['meta'], units: Units) {
   try {
@@ -61,7 +60,7 @@ function applyFootprint(
   name: string,
   config: Footprint,
 ): Sizes {
-  if (!switches.has(config.what)) return sizes
+  if (!isKeySwitch(config.what)) return sizes
   if (!hasDimensions(config.params) && !hasDimensions(config.params?.mirror)) return sizes
   const { points, units } = result
   try {
