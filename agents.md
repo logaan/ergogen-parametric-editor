@@ -1,0 +1,9 @@
+1. Don't write comments in code.
+1. Don't write documentation unless explicitly asked to.
+1. Commit as you work.
+
+Use TypeScript and functional React components for this client-only SPA. Keep application data in Immutable.js. App is the only stateful component and owns all mutable state. Tests may use mutation.
+
+Keep models in src/models pure and independent of React, browser events, and UI concerns. Keep src/view a pure projection of data into UI. Views may use models and bind supplied controller handlers directly to events. Never invoke controllers during rendering or wrap them in view callbacks. Put side effects, event interpretation and state transitions in src/controllers.
+
+Use standard Ergogen configuration and the stock engine. Persist designs only through explicit config file upload and download. Keep every stable example covered by tests. Run npm test and npm run build before pushing. Cyclomatic complexity above 7 warns and above 12 fails the build.
