@@ -90,6 +90,19 @@ describe('selection-local axes', () => {
     expect(selectionAxes(board, selected(keys.last()!), 0).r).toBe(127)
   })
 
+  it('keeps a whole zone’s axes when the lead key moves to another column', () => {
+    const selection = board.keys.map<Path>((key) => ['keys', key.name])
+    const frame = keysFrame(board.keys)!
+    const axes = { x: frame.x, y: frame.y, r: 45 }
+    expect(selectionAxes(board, selection, 0, ['points'])).toEqual(axes)
+    expect(selectionAxes(board, selection.reverse(), 0, ['points'])).toEqual(axes)
+    const moved = { ...board, keys: board.keys.map((key) => ({ ...key, x: key.x + 3.4, y: key.y - 6.2 })) }
+    const after = selectionAxes(moved, selection, 0, ['points'])
+    expect(after.x).toBeCloseTo(axes.x + 3.4)
+    expect(after.y).toBeCloseTo(axes.y - 6.2)
+    expect(after.r).toBe(axes.r)
+  })
+
   it('centers a zone row on its rendered members and follows their direction', () => {
     const row = [...zone, 'rows', 'top']
     const members = board.keys.filter((key) => key.row === 'top')
@@ -119,8 +132,8 @@ describe('selection-local axes', () => {
 })
 
 describe('keyboard movement', () => {
-  function controller(path: Path, instance = 0) {
-    const tool = makeTool({ path, instance, selection: selected(path) })
+  function controller(path: Path, instance = 0, selection = selected(path), focus: Path = []) {
+    const tool = makeTool({ path, instance, selection, focus })
     const state = initialEditor.merge({ current: { config, board, name: 'Axes fixture' }, tool })
     const noop = () => {}
     const freezeFrame = vi.fn()
@@ -155,5 +168,12 @@ describe('keyboard movement', () => {
     execute('nudgeArrowRighttrue')
     const { r } = board.pcb[0].footprints[1]
     expect(move).toHaveBeenCalledExactlyOnceWith(rotate({ x: 1, y: 0 }, r))
+  })
+
+  it('moves a Keys zone along its anchor axis rather than the last column’s splay', () => {
+    const keys = board.keys.map<Path>((key) => ['keys', key.name])
+    const { execute, move } = controller([], 0, keys, ['points'])
+    execute('nudgeArrowUptrue')
+    expect(move).toHaveBeenCalledExactlyOnceWith(rotate({ x: 0, y: 1 }, 45))
   })
 })

@@ -141,7 +141,7 @@ function movementActions({ handlers, canvas, dirty, state }: Inputs) {
       path.length === 3 ||
       isFootprintPath(path))
   const action = bind('Movement')
-  const axes = selectionAxes(board, tool.selection, tool.instance)
+  const axes = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   function move(key: string, big: boolean) {
     const settings = canvas.settings
     const anchor = add(axes, state.pending?.movement ?? { x: 0, y: 0 })
