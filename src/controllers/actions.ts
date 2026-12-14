@@ -12,7 +12,8 @@ import { ascend, scopedHits } from '../models/hierarchy'
 import { allItems } from '../models/selection'
 import { increment, directions } from '../models/nudge'
 import { selectionAxes } from '../models/axes'
-import { rotate } from '../models/shapes'
+import { snappedStep } from '../models/grid'
+import { add, rotate } from '../models/shapes'
 import { footprintDefaults, isFootprintPath } from '../models/pcb'
 import { pointActions, type pointsHandlers } from './points'
 import type { shapeHandlers } from './shapes'
@@ -45,6 +46,7 @@ type Inputs = {
     'search' | 'help' | 'onNew'
   >
   toggleLayers: () => void
+  gridControls?: { toggleSnap: () => void; toggleControls: () => void }
   dirty: boolean
 }
 
@@ -124,7 +126,13 @@ function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
   ]
 }
 
-function movementActions({ handlers, canvas, dirty }: Inputs) {
+function movementLabel(key: string, big: boolean, snap: boolean) {
+  const direction = 'Move ' + key.slice(5).toLowerCase()
+  if (snap) return direction + (big ? ' to next major grid line' : ' to next minor grid line')
+  return direction + (big ? ' 1 mm' : ' 0.1 mm')
+}
+
+function movementActions({ handlers, canvas, dirty, state }: Inputs) {
   const { board, path, tool } = handlers.tools
   const enabled =
     tool.selection.size > 0 &&
@@ -135,7 +143,11 @@ function movementActions({ handlers, canvas, dirty }: Inputs) {
   const action = bind('Movement')
   const axes = selectionAxes(board, tool.selection, tool.instance)
   function move(key: string, big: boolean) {
-    const delta = rotate(increment(key, big), axes.r)
+    const settings = canvas.settings
+    const anchor = add(axes, state.pending?.movement ?? { x: 0, y: 0 })
+    const delta = settings?.grid.snap
+      ? snappedStep(anchor, directions[key], big, settings)
+      : rotate(increment(key, big), axes.r)
     canvas.freezeFrame()
     handlers.move(delta)
   }
@@ -143,17 +155,22 @@ function movementActions({ handlers, canvas, dirty }: Inputs) {
     [false, true].map((big) =>
       action(
         'nudge' + key + big,
-        'Move ' +
-          key.slice(5).toLowerCase() +
-          ' ' +
-          (big ? '1' : '0.1') +
-          ' mm',
+        movementLabel(key, big, !!canvas.settings?.grid.snap),
         (big ? 'Shift+' : '') + key,
         () => move(key, big),
         !enabled || dirty,
       ),
     ),
   )
+}
+
+function gridActions({ gridControls }: Inputs) {
+  if (!gridControls) return []
+  const action = bind('Canvas')
+  return [
+    action('snap-grid', 'Toggle snap to grid', 'S', gridControls.toggleSnap),
+    action('grid-controls', 'Toggle grid controls', undefined, gridControls.toggleControls),
+  ]
 }
 
 function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
@@ -318,6 +335,7 @@ function generalActions({
 export function actionsFor(input: Inputs) {
   const actions = [
     ...generalActions(input),
+    ...gridActions(input),
     ...clipboardActions(input),
     ...movementActions(input),
     ...workspaceActions(input),

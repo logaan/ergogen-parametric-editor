@@ -67,3 +67,20 @@ export function snapDelta(
   )
   return { x: end.x - anchor.x, y: end.y - anchor.y }
 }
+
+function lineStep(value: number, spacing: number, direction: number) {
+  const ratio = value / spacing
+  const nearest = Math.round(ratio)
+  const tolerance = Math.min(spacing / 4, 0.00025)
+  const aligned = Math.abs(value - nearest * spacing) <= tolerance
+  const next = aligned ? nearest + direction : direction > 0 ? Math.ceil(ratio) : Math.floor(ratio)
+  return next * spacing - value
+}
+
+export function snappedStep(anchor: Vector, direction: Vector, major: boolean, { grid, angle }: SnapGrid): Vector {
+  const local = rotate(anchor, -angle)
+  const spacing = major ? { x: grid.width, y: grid.height } : minorSpacing(grid)
+  const axis = direction.x ? 'x' : 'y'
+  const distance = lineStep(local[axis], spacing[axis], direction[axis])
+  return rotate(axis === 'x' ? { x: distance, y: 0 } : { x: 0, y: distance }, angle)
+}

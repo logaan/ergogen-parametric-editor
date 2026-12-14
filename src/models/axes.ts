@@ -3,6 +3,7 @@ import type { Board, Key } from './design'
 import { isFootprintPath } from './pcb'
 import { anchorPose, groupKeys, pointGroup } from './points'
 import { rotate, samePath } from './shapes'
+import { caseGuides } from './shapesCase'
 import { keysFrame } from './transform'
 import type { Path } from './tree'
 
@@ -72,7 +73,7 @@ function pcbAxes(board: Board, path: Path, index: number): Axes {
 function caseAxes(board: Board, path: Path): Axes {
   const part = board.shapes.cases.find((item) => samePath(item.path, path))
   if (!part) return zero
-  return { x: part.frame.x + part.shift[0], y: part.frame.y + part.shift[1], r: part.rotate[2] }
+  return { ...caseGuides(part).center, r: part.rotate[2] }
 }
 
 export function selectionAxes(board: Board, selection: List<Path>, instance: number): Axes {

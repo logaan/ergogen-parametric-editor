@@ -111,7 +111,7 @@ describe('selection-local axes', () => {
     const { x, y, r } = board.pcb[0].footprints[1]
     expect(selectionAxes(board, selected(footprint), 1)).toEqual({ x, y, r })
     expect(selectionAxes(board, selected(part.path), 0)).toEqual({
-      x: part.frame.x + 5, y: part.frame.y + 7, r: 36,
+      x: part.frame.x + 5 - 0.42 * 2, y: part.frame.y + 7 + 0.7 * 2, r: 36,
     })
     expect(selectionAxes(board, selected(column, footprint), 1)).toEqual({ x, y, r })
     expect(selectionAxes(board, selected(footprint, column), 1).r).toBeCloseTo(90)

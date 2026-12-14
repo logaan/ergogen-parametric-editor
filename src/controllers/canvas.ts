@@ -8,6 +8,8 @@ import type {
   SetStateAction,
 } from 'react'
 import { editableKeys, type Board, type Key } from '../models/design'
+import { snapDelta, type SnapGrid } from '../models/grid'
+import { add, rotate } from '../models/shapes'
 import {
   corners,
   keysFrame,
@@ -114,15 +116,30 @@ function keyDrag(
 function dragGeometry(
   drag: KeyDrag,
   delta: Vector,
+  settings?: SnapGrid,
 ): GeometryChange | undefined {
   if (Math.hypot(delta.x, delta.y) * drag.origin.scale < 2) return
-  if (drag.kind === 'resize') return resizeKey(drag.key, delta, drag.corner)
-  if (drag.kind === 'move') return moveKey(drag.key, delta)
+  if (drag.kind === 'resize') {
+    const { key, corner } = drag
+    const sign = corners[corner]
+    const offset = rotate({ x: sign.x * key.width / 2, y: sign.y * key.height / 2 }, key.r)
+    const movement = snappedMovement(add(key, offset), delta, settings)
+    return movement && resizeKey(key, movement, corner)
+  }
+  if (drag.kind === 'move') {
+    const movement = snappedMovement(drag.key, delta, settings)
+    return movement && moveKey(drag.key, movement)
+  }
   const start = drag.origin.world
   return rotateKey(drag.key, start, {
     x: start.x + delta.x,
     y: start.y + delta.y,
   })
+}
+
+function snappedMovement(anchor: Vector, delta: Vector, settings?: SnapGrid) {
+  const movement = snapDelta(anchor, delta, settings)
+  if (!settings?.grid.snap || Math.hypot(movement.x, movement.y) >= 0.00005) return movement
 }
 
 function zoomViewport(
@@ -163,6 +180,7 @@ export function canvasHandlers(
   select: (key: Key | undefined) => void,
   transform: (key: Key, change: GeometryChange) => void,
   pick?: (key: Key) => void,
+  settings?: SnapGrid,
 ) {
   const editable = editableKeys(board.keys)
 
@@ -211,7 +229,7 @@ export function canvasHandlers(
       setViewport((state) => state.set('offset', panOffset(drag, delta)))
       return
     }
-    const preview = dragGeometry(drag, delta)
+    const preview = dragGeometry(drag, delta, settings)
     setViewport((state) => state.set('drag', { ...drag, preview }))
   }
 
@@ -226,7 +244,7 @@ export function canvasHandlers(
       return
     }
     setViewport((state) => state.set('drag', undefined))
-    const change = dragGeometry(drag, delta)
+    const change = dragGeometry(drag, delta, settings)
     if (change) transform(drag.key, change)
   }
 
@@ -313,6 +331,7 @@ export function canvasHandlers(
   }
 
   return {
+    settings,
     mode: (mode: 'select' | 'pan') =>
       setViewport((state) => state.set('mode', mode)),
     zoom: (factor: number) =>
