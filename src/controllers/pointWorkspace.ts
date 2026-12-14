@@ -1,5 +1,6 @@
+import { layerFocus, pointKeyPaths, selectionLevel } from '../models/hierarchy'
 import type { List } from 'immutable'
-import { pointGroup, pointSelectionKeys } from '../models/points'
+import { pointGroup } from '../models/points'
 import { samePath } from '../models/shapes'
 import type { Path } from '../models/tree'
 import type { Editor } from './editor'
@@ -12,34 +13,29 @@ function geometric(path: Path) {
   )
 }
 
-function parent(path: Path): Path {
-  if (path.length === 7) return path.slice(0, 5)
-  return path.length === 5 ? path.slice(0, 3) : []
-}
-
 function selectionFocus(tool: Editor['tool']) {
   if (tool.selection.isEmpty() && samePath(tool.focus, tool.path))
     return tool.focus
-  return parent(tool.path)
+  return layerFocus(tool.path)
+}
+
+function sameLevel(path: Path, focus: Path) {
+  return path.length > 1 && geometric(path) && samePath(layerFocus(path), focus)
 }
 
 export function pointWorkspace(state: Editor) {
   const { tool, current } = state
   const { path, selection } = tool
-  if (!geometric(path) || !selection.every((item) => item.length > 1 && geometric(item))) return state
+  if (!geometric(path)) return state
   const focus = selectionFocus(tool)
-  if (!selection.every((item) => samePath(parent(item), focus))) return state
-  const keys = selection.size
-    ? pointSelectionKeys(current.board, path, selection)
-    : current.board.keys.clear()
-  if (!keys.size && path.length > 1) return state
-  const members = keys.map<Path>((key) => ['keys', key.name])
-  const scope =
-    path.length === 7 ? 'key' : path.length === 5 ? 'column' : 'zone'
+  if (!selection.every((item) => sameLevel(item, focus))) return state
+  const members = pointKeyPaths(current.board, path, selection)
+  const last = members.last()
+  if (!last && path.length > 1) return state
   return state.merge({
     tool: tool.merge({ path: [], focus, selection: members }),
-    selected: keys.last()?.name ?? '',
-    scope: keys.size ? scope : 'config',
+    selected: last ? String(last[1]) : '',
+    scope: last ? selectionLevel(focus, path) : 'config',
   })
 }
 

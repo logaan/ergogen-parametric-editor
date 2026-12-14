@@ -1,6 +1,6 @@
 import type { ChangeEvent, FocusEvent, KeyboardEvent, UIEvent } from 'react'
 import type { Path } from '../models/tree'
-import { depth } from '../models/hierarchy'
+import { selectionLevel } from '../models/hierarchy'
 import type { Vector } from '../models/transform'
 import type { Key } from '../models/design'
 
@@ -35,13 +35,6 @@ function syncEditorScroll(event: UIEvent<HTMLTextAreaElement>) {
   style?.setProperty('--inspector-scroll-y', -editor.scrollTop + 'px')
 }
 
-function selectionLevel(focus: Path, layer?: Path): 'key' | 'zone' | 'column' {
-  const size = layer?.length ?? depth(focus)
-  if (size === 3) return 'zone'
-  if (size === 5) return 'column'
-  return 'key'
-}
-
 export function inspectionTarget(
   focus: Path,
   layer: Path | undefined,
@@ -49,6 +42,12 @@ export function inspectionTarget(
 ) {
   const level = selectionLevel(focus, layer)
   return { level, center: level === 'key' ? undefined : { x, y } } as const
+}
+
+function geometryValue(selected: Key, field: string, value: number, center?: Vector) {
+  if (center && (field === 'x' || field === 'y'))
+    return selected[field] + value - center[field]
+  return value
 }
 
 export function inspectorHandlers(
@@ -73,11 +72,7 @@ export function inspectorHandlers(
       }
       if (!selected) return
       const field = input.name
-      const target =
-        center && (field === 'x' || field === 'y')
-          ? selected[field] + value - center[field]
-          : value
-      transform(selected, { [field]: target })
+      transform(selected, { [field]: geometryValue(selected, field, value, center) })
     },
     geometryKeyDown: editGeometry,
     resetDraft,

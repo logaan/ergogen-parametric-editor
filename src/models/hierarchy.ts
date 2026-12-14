@@ -1,6 +1,7 @@
 import { List } from 'immutable'
 import { editableKeys, keyPath, type Board, type Key } from './design'
-import type { Path } from './tree'
+import { pointGroup, pointSelectionKeys } from './points'
+import { isKeyDefaults, type Path } from './tree'
 import { reviseSelection, type SelectionMode } from './marquee'
 import { samePath } from './shapes'
 
@@ -15,6 +16,35 @@ export function depth(focus: Path) {
 
 export function canonicalFocus(focus: Path): Path {
   return focus.length < 3 ? [] : focus
+}
+
+export function selectionLevel(focus: Path, layer?: Path): 'key' | 'zone' | 'column' {
+  const size = layer?.length ?? depth(focus)
+  if (size === 3) return 'zone'
+  if (size === 5) return 'column'
+  return 'key'
+}
+
+export function layerFocus(path: Path): Path {
+  if (isKeyDefaults(path)) return canonicalFocus(path.slice(0, -1))
+  const { scope, path: group } = pointGroup(path)
+  if (scope === 'key') return group.slice(0, 5)
+  if (scope === 'column' || scope === 'row') return group.slice(0, 3)
+  return []
+}
+
+export function pointsFocus(path: Path, selection: List<Path>): Path {
+  if (path[0] !== 'points') return []
+  const focus = layerFocus(path)
+  const points = selection.filter(item => item[0] === 'points')
+  const depth = [5, 3].find(size => size <= focus.length &&
+    points.every(item => samePath(layerFocus(item).slice(0, size), focus.slice(0, size))))
+  return focus.slice(0, depth ?? 0)
+}
+
+export function pointKeyPaths(board: Board, path: Path, selection: List<Path>) {
+  if (selection.isEmpty()) return List<Path>()
+  return pointSelectionKeys(board, path, selection).map<Path>(key => ['keys', key.name])
 }
 
 export function keyGroup(board: Board, key: Key, focus: Path) {
