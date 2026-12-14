@@ -3,24 +3,31 @@ import {
   Grid3X3,
   Hand,
   Layers2,
+  Magnet,
   Minus,
   MousePointer2,
   Plus,
+  Settings2,
 } from 'lucide-react'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
+import type { gridHandlers } from '../controllers/grid'
 import { editableKeys, type Board, type Key } from '../models/design'
+import { minorSpacing, type Grid } from '../models/grid'
 import {
   corners,
   keysFrame,
   padFrame,
   viewFrame,
   type Frame,
+  type Vector,
 } from '../models/transform'
 import { inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
+import { rotate } from '../models/shapes'
 import type { List } from 'immutable'
 import type { Path } from '../models/tree'
+import { GridControls } from './GridControls'
 import './canvas.css'
 
 type Props = Readonly<{
@@ -29,6 +36,8 @@ type Props = Readonly<{
   selection: List<Path>
   area?: string | number
   gridAngle: number
+  grid: Grid
+  gridControls: ReturnType<typeof gridHandlers>
   children?: React.ReactNode
   board: Board
   selected: Key | undefined
@@ -141,60 +150,86 @@ function CanvasTools({
   board,
   viewport,
   handlers,
-}: Pick<Props, 'board' | 'viewport' | 'handlers'>) {
+  grid,
+  gridControls,
+}: Pick<Props, 'board' | 'viewport' | 'handlers' | 'grid' | 'gridControls'>) {
   const outline = board.outlines.has(viewport.outline)
     ? viewport.outline
     : board.outlines.keySeq().first()
   return (
     <>
-      <div className="canvas-tools" role="toolbar" aria-label="Canvas tools">
-        <button
-          type="button"
-          aria-label="Select and move keys"
-          title="Select and move keys"
-          aria-pressed={viewport.mode === 'select'}
-          data-mode="select"
-          onClick={handlers.onMode}
-        >
-          <MousePointer2 />
-        </button>
-        <button
-          type="button"
-          aria-label="Pan canvas"
-          title="Pan canvas"
-          aria-pressed={viewport.mode === 'pan'}
-          data-mode="pan"
-          onClick={handlers.onMode}
-        >
-          <Hand />
-        </button>
-        <span className="canvas-tool-divider" />
-        <button
-          type="button"
-          aria-label="Fit board"
-          title="Fit board"
-          onClick={handlers.onFit}
-        >
-          <Focus />
-        </button>
-        <button
-          type="button"
-          aria-label="Show grid"
-          title="Show grid"
-          aria-pressed={viewport.grid}
-          onClick={handlers.onGrid}
-        >
-          <Grid3X3 />
-        </button>
-        <button
-          type="button"
-          aria-label="Show outlines"
-          title="Show outlines"
-          aria-pressed={viewport.showOutlines}
-          onClick={handlers.onOutlines}
-        >
-          <Layers2 />
-        </button>
+      <div className="canvas-tool-dock">
+        <div className="canvas-tools" role="toolbar" aria-label="Canvas tools">
+          <button
+            type="button"
+            aria-label="Select and move keys"
+            title="Select and move keys"
+            aria-pressed={viewport.mode === 'select'}
+            data-mode="select"
+            onClick={handlers.onMode}
+          >
+            <MousePointer2 />
+          </button>
+          <button
+            type="button"
+            aria-label="Pan canvas"
+            title="Pan canvas"
+            aria-pressed={viewport.mode === 'pan'}
+            data-mode="pan"
+            onClick={handlers.onMode}
+          >
+            <Hand />
+          </button>
+          <span className="canvas-tool-divider" />
+          <button
+            type="button"
+            aria-label="Fit board"
+            title="Fit board"
+            onClick={handlers.onFit}
+          >
+            <Focus />
+          </button>
+          <button
+            type="button"
+            aria-label="Show grid"
+            title="Show grid"
+            aria-pressed={viewport.grid}
+            onClick={handlers.onGrid}
+          >
+            <Grid3X3 />
+          </button>
+          <button
+            type="button"
+            aria-label="Grid settings"
+            title="Grid settings"
+            aria-expanded={grid.expanded}
+            aria-controls={grid.expanded ? 'canvas-grid-settings' : undefined}
+            onClick={gridControls.toggleControls}
+          >
+            <Settings2 />
+          </button>
+          {!grid.expanded && (
+            <button
+              type="button"
+              aria-label="Snap to grid"
+              title="Snap to grid (S)"
+              aria-keyshortcuts="S"
+              aria-pressed={grid.snap}
+              onClick={gridControls.toggleSnap}
+            >
+              <Magnet />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Show outlines"
+            title="Show outlines"
+            aria-pressed={viewport.showOutlines}
+            onClick={handlers.onOutlines}
+          >
+            <Layers2 />
+          </button>
+        </div>
       </div>
       {viewport.showOutlines && (
         <div className="canvas-layer">
@@ -308,34 +343,145 @@ function BoardKeys({
   )
 }
 
+function readableSpacing(spacing: Vector, minimum: number): Vector {
+  return {
+    x: spacing.x * Math.max(1, Math.ceil(minimum / spacing.x)),
+    y: spacing.y * Math.max(1, Math.ceil(minimum / spacing.y)),
+  }
+}
+
+function gridMarks(center: number, reach: number, spacing: number) {
+  const start = Math.ceil((center - reach) / spacing)
+  const count = Math.max(0, Math.floor((center + reach) / spacing) - start + 1)
+  return Array.from({ length: count }, (_, index) => (start + index) * spacing)
+}
+
+function boardGridLines(
+  center: Vector,
+  reach: number,
+  spacing: Partial<Vector>,
+) {
+  const { x, y } = spacing
+  const vertical = x
+    ? gridMarks(center.x, reach, x).map(
+        (x) => `M${x} ${center.y - reach}v${reach * 2}`,
+      )
+    : []
+  const horizontal = y
+    ? gridMarks(center.y, reach, y).map(
+        (y) => `M${center.x - reach} ${y}h${reach * 2}`,
+      )
+    : []
+  return [...vertical, ...horizontal].join('')
+}
+
+function majorGridTile(spacing: Vector, maximum: number) {
+  const largeX = spacing.x > maximum
+  const largeY = spacing.y > maximum
+  const width = largeX ? 1 : spacing.x
+  const height = largeY ? 1 : spacing.y
+  const vertical = largeX ? '' : `M0 0V${height}M${width} 0V${height}`
+  const horizontal = largeY ? '' : `M0 0H${width}M0 ${height}H${width}`
+  return { largeX, largeY, width, height, path: vertical + horizontal }
+}
+
+function MajorGrid({
+  frame,
+  extent,
+  angle,
+  transform,
+  coverage,
+  spacing,
+}: Readonly<{
+  frame: Frame
+  extent: number
+  angle: number
+  transform: string
+  coverage: Frame
+  spacing: Vector
+}>) {
+  const tile = majorGridTile(spacing, extent * 2)
+  const center = rotate({ x: frame.x, y: -frame.y }, angle)
+  const sparse = {
+    x: tile.largeX ? spacing.x : undefined,
+    y: tile.largeY ? spacing.y : undefined,
+  }
+  return (
+    <>
+      {tile.path && (
+        <>
+          <defs>
+            <pattern
+              id="board-grid-major"
+              patternUnits="userSpaceOnUse"
+              width={tile.width}
+              height={tile.height}
+              patternTransform={transform}
+            >
+              <path className="board-grid-line" d={tile.path} />
+            </pattern>
+          </defs>
+          <rect {...coverage} fill="url(#board-grid-major)" />
+        </>
+      )}
+      {(sparse.x || sparse.y) && (
+        <path
+          className="board-grid-line"
+          d={boardGridLines(center, extent * 6, sparse)}
+          transform={transform}
+        />
+      )}
+    </>
+  )
+}
+
 function BoardGrid({
   frame,
   angle,
   zoom,
-}: Readonly<{ frame: Frame; angle: number; zoom: number }>) {
-  const interval = 5
-  const reach = Math.max(frame.width, frame.height) * 32
+  grid,
+}: Readonly<{ frame: Frame; angle: number; zoom: number; grid: Grid }>) {
+  const extent = Math.max(frame.width, frame.height)
+  const reach = extent * 32
+  const major = readableSpacing({ x: grid.width, y: grid.height }, extent / 140)
+  const minor = readableSpacing(minorSpacing(grid), extent / 380)
+  const rect = {
+    x: frame.x - reach,
+    y: -frame.y - reach,
+    width: reach * 2,
+    height: reach * 2,
+  }
+  const transform = `rotate(${-angle})`
+  const minorTile = Math.max(minor.x, minor.y) <= extent * 2
   return (
     <g className="board-grid" aria-hidden="true">
       <defs>
-        <pattern
-          id="board-grid-dots"
-          patternUnits="userSpaceOnUse"
-          x={-interval / 2}
-          y={-interval / 2}
-          width={interval}
-          height={interval}
-          patternTransform={`rotate(${-angle})`}
-        >
-          <circle cx={interval / 2} cy={interval / 2} r={0.19 / zoom} />
-        </pattern>
+        {minorTile && (
+          <pattern
+            id="board-grid-dots"
+            patternUnits="userSpaceOnUse"
+            x={-minor.x / 2}
+            y={-minor.y / 2}
+            width={minor.x}
+            height={minor.y}
+            patternTransform={transform}
+          >
+            <circle
+              cx={minor.x / 2}
+              cy={minor.y / 2}
+              r={Math.min(0.19 / zoom, minor.x / 5, minor.y / 5)}
+            />
+          </pattern>
+        )}
       </defs>
-      <rect
-        x={frame.x - reach}
-        y={-frame.y - reach}
-        width={reach * 2}
-        height={reach * 2}
-        fill="url(#board-grid-dots)"
+      {minorTile && <rect {...rect} fill="url(#board-grid-dots)" />}
+      <MajorGrid
+        frame={frame}
+        extent={extent}
+        angle={angle}
+        transform={transform}
+        coverage={rect}
+        spacing={major}
       />
     </g>
   )
@@ -347,6 +493,8 @@ export function Canvas({
   selection,
   area,
   gridAngle,
+  grid,
+  gridControls,
   children,
   board,
   selected,
@@ -364,52 +512,67 @@ export function Canvas({
       data-area={area}
       className="board-canvas"
       data-grid={viewport.grid}
+      data-grid-settings={grid.expanded}
       data-mode={viewport.mode}
       data-drag={viewport.drag?.kind}
       aria-label="Board canvas"
     >
-      <svg
-        {...capture}
-        className="board-drawing"
-        aria-label="Keyboard layout"
-        role="group"
-        viewBox={viewBox}
-        ref={handlers.wheelRef}
-        onPointerDown={handlers.onPointerDown}
-        onPointerMove={handlers.onPointerMove}
-        onPointerUp={handlers.onPointerUp}
-        onPointerCancel={handlers.onPointerCancel}
-        onLostPointerCapture={handlers.onPointerCancel}
-        onKeyDown={handlers.onKeyDown}
-      >
-        <defs>
-          <linearGradient id="key-shell-tone" x2="0" y2="1">
-            <stop stopColor="#fffefa" />
-            <stop offset="1" stopColor="#dcd8cf" />
-          </linearGradient>
-          <linearGradient id="key-surface-tone" x2="0" y2="1">
-            <stop stopColor="#fffefa" />
-            <stop offset="1" stopColor="#f3f0ea" />
-          </linearGradient>
-        </defs>
-        {viewport.grid && (
-          <BoardGrid frame={frame} angle={gridAngle} zoom={viewport.zoom} />
+      <GridControls grid={grid} handlers={gridControls} />
+      <div className="canvas-stage">
+        <svg
+          {...capture}
+          className="board-drawing"
+          aria-label="Keyboard layout"
+          role="group"
+          viewBox={viewBox}
+          ref={handlers.wheelRef}
+          onPointerDown={handlers.onPointerDown}
+          onPointerMove={handlers.onPointerMove}
+          onPointerUp={handlers.onPointerUp}
+          onPointerCancel={handlers.onPointerCancel}
+          onLostPointerCapture={handlers.onPointerCancel}
+          onKeyDown={handlers.onKeyDown}
+        >
+          <defs>
+            <linearGradient id="key-shell-tone" x2="0" y2="1">
+              <stop stopColor="#fffefa" />
+              <stop offset="1" stopColor="#dcd8cf" />
+            </linearGradient>
+            <linearGradient id="key-surface-tone" x2="0" y2="1">
+              <stop stopColor="#fffefa" />
+              <stop offset="1" stopColor="#f3f0ea" />
+            </linearGradient>
+          </defs>
+          {viewport.grid && (
+            <BoardGrid
+              frame={frame}
+              angle={gridAngle}
+              zoom={viewport.zoom}
+              grid={grid}
+            />
+          )}
+          <Outline board={board} viewport={viewport} />
+          <BoardKeys
+            focus={focus}
+            area={area}
+            selection={selection}
+            board={board}
+            selected={area ? undefined : selected}
+            viewport={viewport}
+          />
+          <g className="overlay">{children}</g>
+        </svg>
+        {board.keys.isEmpty() && board.outlines.isEmpty() && (
+          <p className="canvas-empty">No keys in this configuration</p>
         )}
-        <Outline board={board} viewport={viewport} />
-        <BoardKeys
-          focus={focus}
-          area={area}
-          selection={selection}
+        <CanvasTools
           board={board}
-          selected={area ? undefined : selected}
           viewport={viewport}
+          handlers={handlers}
+          grid={grid}
+          gridControls={gridControls}
         />
-        <g className="overlay">{children}</g>
-      </svg>
-      {board.keys.isEmpty() && board.outlines.isEmpty() && (
-        <p className="canvas-empty">No keys in this configuration</p>
-      )}
-      <CanvasTools board={board} viewport={viewport} handlers={handlers} />
+      </div>
     </section>
   )
 }

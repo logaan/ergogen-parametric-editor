@@ -1,5 +1,7 @@
 .board-canvas {
-  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  container-type: inline-size;
   min-width: 0;
   min-height: 0;
   width: 100%;
@@ -9,12 +11,30 @@
   color: #494843;
 }
 
+.board-canvas[data-grid-settings='true'] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.canvas-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .board-grid {
   pointer-events: none;
 }
 
 .board-grid circle {
   fill: #d3d2cc;
+}
+
+.board-grid-line {
+  fill: none;
+  stroke: #a8a59966;
+  stroke-width: 0.75px;
+  vector-effect: non-scaling-stroke;
 }
 
 .board-drawing {
@@ -127,29 +147,49 @@
   pointer-events: none;
 }
 
+.canvas-tool-dock {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  bottom: 18px;
+  display: flex;
+  align-items: flex-start;
+  max-width: calc(100% - 32px);
+  gap: 8px;
+  pointer-events: none;
+}
+
+.canvas-tool-dock > * {
+  pointer-events: auto;
+}
+
 .canvas-tools,
 .canvas-zoom,
 .canvas-layer {
-  position: absolute;
   display: flex;
   align-items: center;
   padding: 4px;
   border: 1px solid #e7e5df;
   border-radius: 9px;
   background: #fff;
-  box-shadow: 0 2px 4px #32312808, 0 6px 16px #3231280c;
+  box-shadow:
+    0 2px 4px #32312808,
+    0 6px 16px #3231280c;
 }
 
 .canvas-tools {
-  top: 18px;
-  left: 16px;
+  max-height: 100%;
+  flex: none;
   flex-direction: column;
   gap: 3px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .canvas-tools button,
 .canvas-zoom button {
   display: grid;
+  flex: none;
   min-width: 32px;
   height: 32px;
   padding: 0;
@@ -166,7 +206,8 @@
   background: #f3f2ed;
 }
 
-.canvas-tools button[aria-pressed='true'] {
+.canvas-tools button[aria-pressed='true'],
+.canvas-tools button[aria-expanded='true'] {
   background: #fff0e8;
   color: #c64117;
 }
@@ -189,6 +230,224 @@
   height: 1px;
   margin: 2px 0;
   background: #efede7;
+}
+
+.canvas-grid-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  min-width: 0;
+  max-height: min(170px, 31dvh);
+  padding: 8px 14px 9px;
+  gap: 7px 12px;
+  border-bottom: 1px solid #e7e3d9;
+  background: #fffefa;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 12px;
+}
+
+.canvas-grid-panel h2 {
+  align-self: center;
+  margin: 0 5px 0 0;
+  color: #35342f;
+  font-size: 13px;
+  font-weight: 660;
+}
+
+.canvas-grid-snap {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: none;
+  min-height: 30px;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid #e2dfd6;
+  border-radius: 5px;
+  background-color: #fffefa;
+  color: #545149;
+  white-space: nowrap;
+}
+
+.canvas-grid-snap:hover,
+.canvas-grid-snap[aria-pressed='true'] {
+  border-color: #efd6c8;
+  background: #fff0e8;
+  color: #a63815;
+}
+
+.canvas-grid-snap:focus-visible {
+  outline: 2px solid #d7542a;
+  outline-offset: 1px;
+}
+
+.canvas-grid-snap svg {
+  width: 14px;
+  height: 14px;
+}
+
+.canvas-grid-field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #5e5b53;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.canvas-grid-field select,
+.canvas-grid-input {
+  min-width: 0;
+  height: 31px;
+  border: 1px solid #dedbd4;
+  border-radius: 5px;
+  background-color: #fffefa;
+  color: #38362f;
+  font-size: 12px;
+}
+
+.canvas-grid-field select {
+  width: 100%;
+  min-width: 108px;
+  padding: 0 6px;
+}
+
+.canvas-grid-field select:focus-visible,
+.canvas-grid-input:focus-within {
+  outline: 1px solid #d7542a;
+  outline-offset: 1px;
+}
+
+.canvas-grid-fields {
+  display: grid;
+  width: 170px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.canvas-grid-input {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px 0 7px;
+  white-space: nowrap;
+}
+
+.canvas-grid-input:has(input:disabled) {
+  background-color: #f4f3ef;
+  color: #67645c;
+}
+
+.canvas-grid-input:has(input:invalid) {
+  border-color: #ac482a;
+}
+
+.canvas-grid-input input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  appearance: textfield;
+  background: transparent;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-grid-input input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.canvas-grid-input span {
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.canvas-grid-error {
+  display: none;
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  color: #a83919;
+  font-size: 11px;
+}
+
+.canvas-grid-fields:has(input:invalid) + .canvas-grid-error {
+  display: block;
+}
+
+.canvas-grid-divisions {
+  min-width: 0;
+  width: 121px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.canvas-grid-divisions legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: #5e5b53;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.canvas-grid-divisions > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #ebe7dd;
+  border-radius: 6px;
+  background: #f4f2eb;
+}
+
+.canvas-grid-divisions label {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 25px;
+  place-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-grid-divisions label:has(input:checked) {
+  background-color: #fff9f4;
+  color: #a63815;
+  box-shadow: 0 0 0 1px #f1d7c7;
+  font-weight: 650;
+}
+
+.canvas-grid-divisions label:has(input:focus-visible) {
+  outline: 2px solid #d7542a;
+}
+
+.canvas-grid-divisions input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.canvas-grid-panel output {
+  align-self: flex-end;
+  margin-bottom: 8px;
+  color: #6a665c;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-layer,
+.canvas-zoom {
+  position: absolute;
 }
 
 .canvas-layer {
@@ -234,4 +493,51 @@
   text-align: center;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+@container (max-width: 560px) {
+  .canvas-grid-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 10px;
+  }
+
+  .canvas-grid-error {
+    grid-column: 1 / -1;
+  }
+
+  .canvas-grid-snap {
+    justify-self: end;
+  }
+
+  .canvas-grid-fields,
+  .canvas-grid-divisions {
+    width: auto;
+  }
+
+  .canvas-tool-dock {
+    top: 10px;
+    right: 10px;
+    bottom: auto;
+    left: 10px;
+    max-width: none;
+  }
+
+  .canvas-tools {
+    flex: 0 1 auto;
+    flex-direction: row;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .canvas-tool-divider {
+    width: 1px;
+    height: 21px;
+    margin: 0 2px;
+  }
+
+  .canvas-layer {
+    top: 56px;
+    right: 10px;
+  }
 }
