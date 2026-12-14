@@ -21,6 +21,11 @@ export function placementHandlers(
     update(write(config, path, value))
   }
   return {
+    onUseResolved(event: Click) {
+      const path = fieldPath(event)
+      const value = board.resolved?.getIn(path)
+      if (value !== undefined) edit(path, value)
+    },
     onKind(event: Input) {
       const path = fieldPath(event)
       const value = initialPlacement(event.currentTarget.value, first)

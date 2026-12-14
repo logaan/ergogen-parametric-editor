@@ -19,6 +19,7 @@ type Props = {
   handlers: PlacementHandlers
   preview?: MatchPreview
   activePick?: Path | null
+  inherited?: boolean
 }
 
 type FilterProps = Pick<Props, 'handlers' | 'field'> & { value: unknown; depth: number }
@@ -163,15 +164,23 @@ function WhereBuilder({ value, ...props }: Props & { value: unknown }) {
 export function PlacementField(props: Props) {
   const { config, field, handlers, preview } = props
   const value = config.getIn(field)
+  const inherited = props.inherited && value === undefined
   const choices = new Set([...filterFields, ...(preview?.fields ?? [])])
   return (
     <section className="placement-field" aria-label="Placement">
       <label className="placement-heading">
         Where
         <select value={placementKind(value)} data-path={pathData(field)} title="Choose how to place this part" onChange={handlers.onKind}>
-          {Object.entries(whereTypes).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+          {Object.entries(whereTypes).map(([kind, label]) => (
+            <option key={kind} value={kind}>{kind === 'default' && inherited ? 'Inherited placement' : label}</option>
+          ))}
         </select>
       </label>
+      {inherited && (
+        <button type="button" data-path={pathData(field)} title="Copy the resolved placement to this part so you can edit it" onClick={handlers.onUseResolved}>
+          Edit inherited placement
+        </button>
+      )}
       <WhereBuilder {...props} value={value} />
       <datalist id="placement-filter-fields">
         {[...choices].map((name) => <option key={name} value={name} />)}

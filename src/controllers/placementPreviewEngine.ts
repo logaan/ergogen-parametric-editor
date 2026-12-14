@@ -1,5 +1,6 @@
 import assert from 'ergogen/src/assert.js'
 import filters from 'ergogen/src/filter.js'
+import outlines from 'ergogen/src/outlines.js'
 import points from 'ergogen/src/points.js'
 import prepare from 'ergogen/src/prepare.js'
 import units from 'ergogen/src/units.js'
@@ -15,6 +16,30 @@ function availableFields(value: unknown, prefix: string, depth: number): string[
   })
 }
 
+type OutlineSettings = {
+  what?: string
+  size?: unknown
+  radius?: unknown
+  corner?: unknown
+  bevel?: unknown
+}
+
+function shapeUnits(
+  path: Path,
+  part: OutlineSettings,
+  resolved: ReturnType<typeof points.parse>,
+  variables: ReturnType<typeof units.parse>,
+) {
+  if (path[0] !== 'outlines') return variables
+  const { what, size, radius, corner, bevel } = part
+  const label = path.join('.')
+  if (what === 'rectangle')
+    return outlines._whats.rectangle({ size, corner, bevel }, label, resolved, {}, variables)[1]
+  if (what === 'circle')
+    return outlines._whats.circle({ radius }, label, resolved, {}, variables)[1]
+  return variables
+}
+
 export function previewPlacements({ config, path }: PreviewInput) {
   const canonical = prepare.concat(prepare.parameterize(prepare.inherit(prepare.unnest(config))))
   const variables = units.parse(canonical)
@@ -23,10 +48,11 @@ export function previewPlacements({ config, path }: PreviewInput) {
     (data as Record<string | number, unknown> | undefined)?.[key], canonical)
   const fields = [...new Set(Object.values(resolved)
     .flatMap(({ meta }) => availableFields(meta, 'meta', 2)))].sort()
-  const { where, asym = 'source' } = (part as { where?: unknown; asym?: string }) ?? {}
+  const settings = (part as OutlineSettings & { where?: unknown; asym?: string }) ?? {}
   try {
-    const parsed = assert.asym(asym, path.join('.'))
-    const positions = filters.parse(where, path.join('.') + '.where', resolved, variables, parsed)
+    const parsed = assert.asym(settings.asym || 'source', path.join('.'))
+    const local = shapeUnits(path, settings, resolved, variables)
+    const positions = filters.parse(settings.where, path.join('.') + '.where', resolved, local, parsed)
       .map(({ x, y, r, meta }) => ({
         x, y, r,
         name: typeof meta.name === 'string' ? meta.name : undefined,

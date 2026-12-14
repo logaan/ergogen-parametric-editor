@@ -20,12 +20,19 @@ export function loadPlacementPreview(request: PreviewSource | null, set: Preview
 
 function schedulePreview(request: PreviewSource, set: PreviewUpdate) {
   let worker: Worker | undefined
+  let active = true
   function stop() {
+    active = false
     clearTimeout(delay)
     clearTimeout(timeout)
-    worker?.terminate()
+    if (worker) {
+      worker.onmessage = null
+      worker.onerror = null
+      worker.terminate()
+    }
   }
   function receive(reply: Reply) {
+    if (!active) return
     stop()
     set({
       request,

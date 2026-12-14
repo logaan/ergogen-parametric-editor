@@ -153,7 +153,7 @@ function Convert({ config, field, handlers }: FieldProps) {
   )
 }
 
-function PlacementControl({ config, field, handlers, tool, placementPreview }: FieldProps) {
+function PlacementControl({ appliedConfig, board, config, field, handlers, tool, placementPreview }: FieldProps) {
   return (
     <PlacementField
       config={config}
@@ -162,6 +162,7 @@ function PlacementControl({ config, field, handlers, tool, placementPreview }: F
       anchors={handlers.anchors}
       activePick={tool.anchorPick}
       preview={placementPreview}
+      inherited={board.resolved?.hasIn(field) && !appliedConfig?.hasIn(field)}
     />
   )
 }
