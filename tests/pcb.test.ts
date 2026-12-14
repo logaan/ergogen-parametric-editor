@@ -1,9 +1,11 @@
+import { List, OrderedMap } from 'immutable'
 import { describe, expect, it } from 'vitest'
-import { OrderedMap } from 'immutable'
 import engine from 'ergogen'
+import { canPlaceFootprint, pcbHandlers } from '../src/controllers/pcb'
+import { makeTool, type Path } from '../src/controllers/tools'
 import { pcbGeometry } from '../src/controllers/pcbEngine'
-import { read } from '../src/models/design'
-import { editFootprint, footprintDefaults, groupPath, localFootprintChange, placeFootprint, previewFootprint } from '../src/models/pcb'
+import { read, type Board, type Config } from '../src/models/design'
+import { editFootprint, footprintDefaults, groupPath, localFootprintChange, pcbGroupChanges, placeFootprint, previewFootprint } from '../src/models/pcb'
 import { templates } from '../src/models/templates'
 
 const parts = import.meta.glob('../vendor/ceoloide/*.js', { eager: true, import: 'default' })
@@ -78,12 +80,82 @@ describe('PCB geometry', () => {
     })
   })
 
+  it('translates selected footprint groups by the same world delta with different anchor angles', async () => {
+    const [pcb] = await preview(read(`
+points.zones.matrix: {}
+pcbs.example.footprints:
+  left:
+    what: ceoloide/mounting_hole_npth
+    where: {shift: [20, 40], rotate: 65}
+  right:
+    what: ceoloide/mounting_hole_npth
+    where: {shift: [30, 40], rotate: -50}
+`))
+    const changes = pcbGroupChanges(pcb.footprints, pcb.footprints[0], { x: 8, y: -1, r: 0 })
+    for (const footprint of pcb.footprints) {
+      const pose = previewFootprint(footprint, changes.get(footprint.group))
+      expect(pose.x).toBeCloseTo(footprint.x + 8, 3)
+      expect(pose.y).toBeCloseTo(footprint.y - 1, 3)
+      expect(pose.r).toBe(footprint.r)
+    }
+  })
+
+  it('rotates every selected footprint about the primary instance in one commit', async () => {
+    const config = read(`
+points.zones.matrix: {}
+pcbs.example.footprints:
+  left:
+    what: ceoloide/mounting_hole_npth
+    where: {shift: [20, 40], rotate: 30}
+  right:
+    what: ceoloide/mounting_hole_npth
+    where: {shift: [30, 40], rotate: -20}
+  other:
+    what: ceoloide/mounting_hole_npth
+    where: {shift: [80, 40]}
+`)
+    const board: Board = {
+      pcb: await preview(config), keys: List(), anchors: OrderedMap(), mirrors: OrderedMap(),
+      rotations: OrderedMap(), units: OrderedMap(), outlines: OrderedMap(), shapes: { outlines: [], cases: [] },
+    }
+    const left = groupPath(config, 'example', 'left')
+    const right = groupPath(config, 'example', 'right')
+    const selection = List<Path>([left, right])
+    const commits: Config[] = []
+    const handlers = pcbHandlers({
+      config, board, tool: makeTool({ path: left, selection }), path: left,
+      setTool() {}, choose() {}, commit(next) { commits.push(next) },
+    })
+    handlers.rotate(90)
+    expect(commits).toHaveLength(1)
+    const [pcb] = await preview(commits[0])
+    expect(pcb.footprints[0]).toMatchObject({ x: 20, y: 40, r: 120 })
+    expect(pcb.footprints[1].x).toBeCloseTo(20, 3)
+    expect(pcb.footprints[1].y).toBeCloseTo(50, 3)
+    expect(pcb.footprints[1].r).toBe(70)
+    expect(pcb.footprints[2]).toMatchObject({ x: 80, y: 40, r: 0 })
+  })
+
   it('places a new footprint at a world position using a standard Ergogen anchor', async () => {
     const config = read(board)
     const path = groupPath(config, 'example', '0')
     const placed = placeFootprint(config, path, { x: 12.3456, y: -45.6789 })
-    expect(placed.getIn([...path, 'where', 'shift', 0])).toBe(12.346)
-    expect(placed.getIn([...path, 'where', 'shift', 1])).toBe(-45.679)
+    expect(placed.getIn([...path, 'where', 'shift', 0])).toBe(12.3456)
+    expect(placed.getIn([...path, 'where', 'shift', 1])).toBe(-45.6789)
+  })
+
+  it('offers placement for single anchors while preserving filtered groups', () => {
+    const config = read(`
+pcbs.example.footprints:
+  preset:
+    what: ceoloide/mounting_hole_npth
+    where: {ref: matrix}
+  switches:
+    what: ceoloide/switch_mx
+    where: /matrix/
+`)
+    expect(canPlaceFootprint(config, groupPath(config, 'example', 'preset'))).toBe(true)
+    expect(canPlaceFootprint(config, groupPath(config, 'example', 'switches'))).toBe(false)
   })
 
   it('renders every available footprint preset through the stock PCB generator', async () => {

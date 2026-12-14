@@ -160,3 +160,7 @@
   color: #5f6057;
   font-size: 12px;
 }
+
+.board-canvas[data-mode='pan'] .pcb-overlay * {
+  pointer-events: none;
+}

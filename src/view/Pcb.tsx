@@ -66,17 +66,21 @@ export function Pcb({ board, path, tool, handlers }: Props) {
   const pcb = board.pcb.find(candidate => candidate.name === name)
   const group = isFootprintPath(path) ? String(path[3]) : undefined
   const drag = pcbDrag(tool)
+  const selected = tool.selection.filter(item => item[1] === name)
+  const selectedFootprints = selected.filter(isFootprintPath).map(item => String(item[3])).toSet()
+  const selectedOutlines = selected.filter(item => item[2] === 'outlines').map(item => String(item[3])).toSet()
   return <g className="pcb-overlay" onPointerDown={handlers.onPointerDown} onPointerMove={handlers.onPointerMove}
-    onPointerUp={handlers.onPointerUp} onPointerCancel={handlers.onPointerCancel} onKeyDown={handlers.onKeyDown}>
+    onPointerUp={handlers.onPointerUp} onPointerCancel={handlers.onPointerCancel}
+    onLostPointerCapture={handlers.onPointerCancel} onKeyDown={handlers.onKeyDown}>
     <g data-tool-bounds="true">
       {pcb?.outlines.filter(outline => visiblePcbLayer(outline.layer, tool.pcbLayer)).map(outline =>
         <path key={outline.name} className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
-          data-selected={path[2] === 'outlines' && String(path[3]) === outline.name}
+          data-selected={selectedOutlines.has(outline.name) || path[2] === 'outlines' && String(path[3]) === outline.name}
           d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`} />)}
       {pcb?.footprints.map(footprint => <Footprint key={`${footprint.group}:${footprint.index}`}
-        footprint={footprint} layer={tool.pcbLayer} selected={footprint.group === group}
+        footprint={footprint} layer={tool.pcbLayer} selected={footprint.group === group || selectedFootprints.has(footprint.group)}
         focused={footprint.group === group && footprint.index === tool.instance}
-        delta={drag?.footprint.group === footprint.group ? drag?.preview : undefined} />)}
+        delta={drag?.preview?.get(footprint.group)} />)}
     </g>
     {tool.action === placeFootprintAction && <rect className="pcb-placement-target"
       x={-1000000} y={-1000000} width={2000000} height={2000000} />}

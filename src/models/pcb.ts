@@ -67,7 +67,7 @@ export function isFootprintPath(path: Path) {
 }
 
 function round(value: number) {
-  return Math.round(value * 1000) / 1000
+  return Math.round(value * 100000) / 100000
 }
 
 function rotate({ x, y }: Vector, degrees: number): Vector {
@@ -86,6 +86,17 @@ export function previewFootprint(pose: PcbPose, local?: PcbPose): PcbPose {
   if (!local) return pose
   const world = rotate(local, pose.r)
   return { x: pose.x + world.x, y: pose.y + world.y, r: pose.r + local.r }
+}
+
+export function pcbGroupChanges(
+  footprints: Iterable<PcbFootprint>, pivot: Vector, movement: PcbPose,
+): OrderedMap<string, PcbPose> {
+  return OrderedMap(Array.from(footprints, footprint => {
+    const from = { x: footprint.x - pivot.x, y: footprint.y - pivot.y }
+    const to = rotate(from, movement.r)
+    const delta = { x: to.x - from.x + movement.x, y: to.y - from.y + movement.y, r: movement.r }
+    return [footprint.group, localFootprintChange(footprint, delta)] as const
+  }))
 }
 
 export function editFootprint(config: Config, path: Path, local: PcbPose): Config {

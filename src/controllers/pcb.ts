@@ -1,9 +1,10 @@
-import { OrderedMap } from 'immutable'
+import { List, OrderedMap } from 'immutable'
 import type { ChangeEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
-  editFootprint, groupPath, isFootprintPath, localFootprintChange,
+  editFootprint, groupPath, isFootprintPath, pcbGroupChanges,
   placeFootprint, placeFootprintAction, type PcbFootprint, type PcbPose,
 } from '../models/pcb'
+import { focused } from '../models/selection'
 import { type Vector } from '../models/transform'
 import type { Path, ToolProps } from './tools'
 
@@ -12,10 +13,11 @@ type PcbDrag = Readonly<{
   mode: 'move' | 'rotate'
   footprint: PcbFootprint
   path: Path
+  group: List<PcbFootprint>
   pointerId: number
   start: Vector
   scale: number
-  preview?: PcbPose
+  preview?: OrderedMap<string, PcbPose>
 }>
 
 export function pcbDrag(tool: ToolProps['tool']): PcbDrag | undefined {
@@ -37,12 +39,12 @@ function angularChange(center: Vector, start: Vector, end: Vector) {
   return ((to - from) * 180 / Math.PI + 540) % 360 - 180
 }
 
-function dragChange(drag: PcbDrag, point: Vector): PcbPose | undefined {
+function dragChange(drag: PcbDrag, point: Vector): OrderedMap<string, PcbPose> | undefined {
   const x = point.x - drag.start.x
   const y = point.y - drag.start.y
   if (Math.hypot(x, y) * drag.scale < 3) return
   const delta = drag.mode === 'move' ? { x, y, r: 0 } : { x: 0, y: 0, r: angularChange(drag.footprint, drag.start, point) }
-  return localFootprintChange(drag.footprint, delta)
+  return pcbGroupChanges(drag.group, drag.footprint, delta)
 }
 
 function footprintTarget(event: PcbPointerEvent | KeyboardEvent<SVGGElement>) {
@@ -57,7 +59,11 @@ export function canPlaceFootprint(config: ToolProps['config'], path: Path) {
   const group = path.slice(0, 4)
   if (!isFootprintPath(group) || !config.hasIn(group) || config.hasIn([...group, 'adjust'])) return false
   const where = config.getIn([...group, 'where'])
-  return where === undefined || (OrderedMap.isOrderedMap(where) && where.size === 1 && where.has('shift'))
+  if (where === undefined) return true
+  if (!OrderedMap.isOrderedMap(where) || where.size !== 1) return false
+  if (where.has('shift')) return true
+  const asym = config.getIn([...group, 'asym'])
+  return typeof where.get('ref') === 'string' && (asym === undefined || asym === 'source')
 }
 
 export function pcbHandlers({ config, board, path, tool, setTool, commit, choose }: ToolProps) {
@@ -94,6 +100,22 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     commit(placeFootprint(config, target, point), target)
   }
 
+  function footprintsFor(primary: PcbFootprint, primaryPath: Path) {
+    const paths = focused(tool.selection, primaryPath)
+    const groups = paths
+      .filter(path => isFootprintPath(path) && path[1] === name)
+      .map(path => String(path[3]))
+      .toOrderedSet()
+    return groups.map(group => group === primary.group ? primary : pcb?.footprints.find(footprint => footprint.group === group))
+      .filter((footprint): footprint is PcbFootprint => !!footprint)
+      .toList()
+  }
+
+  function updateGroups(delta: OrderedMap<string, PcbPose>, destination: Path) {
+    const next = delta.reduce((current, change, group) => editFootprint(current, groupPath(current, name, group), change), config)
+    if (next !== config) commit(next, destination)
+  }
+
   function onPointerDown(event: PcbPointerEvent) {
     if (event.button !== 0) return
     const origin = pointer(event)
@@ -102,6 +124,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
       finishPlacement(event, origin.point)
       return
     }
+    if (event.shiftKey || event.ctrlKey || event.metaKey) return
     const selected = selectFootprint(event)
     if (!selected) {
       selectOutline(event)
@@ -113,9 +136,10 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     event.currentTarget.setPointerCapture(event.pointerId)
     const drag: PcbDrag = {
       mode: footprintTarget(event)?.rotateFootprint ? 'rotate' : 'move',
-      footprint, path: nextPath, pointerId: event.pointerId, start: origin.point, scale: origin.scale,
+      footprint, path: nextPath, group: footprintsFor(footprint, nextPath),
+      pointerId: event.pointerId, start: origin.point, scale: origin.scale,
     }
-    setTool(tool.merge({ action: 'drag-footprint', path: nextPath, instance: footprint.index, drag, error: '' }))
+    setTool(tool.merge({ action: 'drag-footprint', path: nextPath, selection: focused(tool.selection, nextPath), instance: footprint.index, drag, error: '' }))
   }
 
   function onPointerMove(event: PcbPointerEvent) {
@@ -134,7 +158,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     setTool(tool.merge({ action: '', drag: undefined }))
     const target = pointer(event)
     const delta = target && dragChange(drag, target.point)
-    if (delta) commit(editFootprint(config, drag.path, delta), drag.path)
+    if (delta) updateGroups(delta, drag.path)
   }
 
   function onPointerCancel(event: PcbPointerEvent) {
@@ -154,7 +178,8 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     event.preventDefault()
     event.stopPropagation()
     choose(selected.nextPath)
-    setTool(tool.merge({ instance: selected.footprint.index, path: selected.nextPath, action: '', drag: undefined }))
+    setTool(tool.merge({ instance: selected.footprint.index, path: selected.nextPath,
+      selection: focused(tool.selection, selected.nextPath), action: '', drag: undefined }))
   }
 
   function onLayer(event: ChangeEvent<HTMLSelectElement>) {
@@ -170,11 +195,18 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     setTool(tool.merge({ action: '', drag: undefined, error: '' }))
   }
 
-  function onRotate(event: MouseEvent<HTMLButtonElement>) {
-    if (!selectedGroup) return
-    const r = Number(event.currentTarget.dataset.pcbTurn)
-    commit(editFootprint(config, selectedGroup, { x: 0, y: 0, r }), selectedGroup)
+  function rotate(degrees: number) {
+    if (!selectedGroup || !Number.isFinite(degrees)) return
+    const group = pcb?.footprints.filter(footprint => footprint.group === String(selectedGroup[3]))
+    const primary = group?.find(footprint => footprint.index === tool.instance) ?? group?.[0]
+    if (!primary) return
+    const placements = footprintsFor(primary, selectedGroup)
+    updateGroups(pcbGroupChanges(placements, primary, { x: 0, y: 0, r: degrees }), selectedGroup)
   }
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, onLayer, onPlace, onCancel, onRotate }
+  function onRotate(event: MouseEvent<HTMLButtonElement>) {
+    rotate(Number(event.currentTarget.dataset.pcbTurn))
+  }
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, onLayer, onPlace, onCancel, onRotate, rotate }
 }
