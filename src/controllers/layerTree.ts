@@ -1,3 +1,4 @@
+import { initialLayerEdit, layerEdits } from './layerEdits'
 import { selectionMode } from './selectionInput'
 import { Record, Set, type List } from 'immutable'
 import type {
@@ -32,6 +33,7 @@ import type { editorHandlers } from './editor'
 
 const tree = Record({
   visible: true,
+  edit: initialLayerEdit,
   hidden: Set<string>(),
   faded: Set<string>(),
   outlined: Set<string>(),
@@ -341,6 +343,8 @@ export function treeHandlers(
 
   return {
     rows,
+    edit: layerEdits(editor, selection, current.edit, edit =>
+      update(previous => previous.set('edit', edit))),
     selection,
     focused,
     select,

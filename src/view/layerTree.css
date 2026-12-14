@@ -329,3 +329,37 @@
 .construction-toggle:hover {
   background: #ffebe0;
 }
+
+.layer-name {
+  min-width: 0;
+  margin-left: calc(var(--tree-indent) + 25px);
+}
+
+.layer-name input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 5px;
+  font-size: 12px;
+  border: 1px solid var(--tree-accent);
+  border-radius: 4px;
+  background: white;
+  color: var(--tree-ink);
+}
+
+.layer-name [role='alert'] {
+  font-size: 11px;
+  color: #a12f10;
+}
+
+.layer-tree-item[draggable='true'] {
+  cursor: grab;
+}
+
+.layer-tree-item[data-drop='before'] {
+  box-shadow: inset 0 2px var(--tree-accent);
+}
+
+.layer-tree-item[data-drop='after'] {
+  box-shadow: inset 0 -2px var(--tree-accent);
+}

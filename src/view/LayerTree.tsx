@@ -138,12 +138,31 @@ function treeTitle(row: TreeRow, unavailable: boolean) {
   const branch = row.expanded ? '← to collapse' : '→ to expand'
   const activate = shortcut + 'Enter' + (row.branch ? ', ' + branch : '')
   const title = `${label} (${unavailable ? 'hidden' : activate})`
-  return title + pointSource(row)
+  const edit = row.editable && !unavailable ? '\nDouble-click to rename · Drag to reorder siblings' : ''
+  return title + edit + pointSource(row)
+}
+
+function LayerName({ row, handlers }: RowProps) {
+  const name = row.path.at(-1)!
+  const value = typeof name === 'number' ? 'part' + (name + 1) : name
+  const { edit } = handlers
+  return (
+    <div className="layer-name">
+      <input autoFocus aria-label="Layer name" defaultValue={value}
+        data-path={JSON.stringify(row.path)} aria-invalid={!!edit.state.error}
+        title="Rename layer (Enter to save, Esc to cancel)"
+        onFocus={edit.focus} onBlur={edit.blur} onKeyDown={edit.keyDown} />
+      {edit.state.error && <span role="alert">{edit.state.error}</span>}
+    </div>
+  )
 }
 
 function TreeButton({ row, handlers, tabStop }: RowProps) {
   const Icon = glyph(row)
   const unavailable = row.hidden && row.path.length > 1
+  const editable = row.editable && !unavailable
+  const { edit } = handlers
+  const drop = edit.state.target === JSON.stringify(row.path)
   return (
     <button
       type="button"
@@ -158,6 +177,14 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
       aria-description={row.inherited ? 'Inherited value' : undefined}
       ref={row.active ? handlers.reveal : undefined}
       onClick={handlers.select}
+      onDoubleClick={editable ? edit.begin : undefined}
+      draggable={editable}
+      data-drop={drop ? (edit.state.after ? 'after' : 'before') : undefined}
+      onDragStart={edit.start}
+      onDragOver={edit.over}
+      onDragLeave={edit.leave}
+      onDragEnd={edit.reset}
+      onDrop={edit.drop}
       onKeyDown={handlers.keyDown}
       onFocus={handlers.onFocus}
       title={treeTitle(row, unavailable)}
@@ -249,7 +276,7 @@ function TreeItem(props: RowProps & { close?: CloseControl }) {
         data-hidden-here={row.hiddenHere}
       >
         {row.branch && <TreeToggle row={row} handlers={handlers} />}
-        <TreeButton {...props} />
+        {handlers.edit.state.editing === path ? <LayerName {...props} /> : <TreeButton {...props} />}
         {props.close && <CloseButton {...props.close} label={row.label} />}
         {row.path[0] !== 'keyboard' && (
           <VisibilityButton row={row} handlers={handlers} />

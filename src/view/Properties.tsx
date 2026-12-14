@@ -1,5 +1,5 @@
 import { List, OrderedMap } from 'immutable'
-import { Copy, ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
+import { Copy, Plus, X } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { footprintFlags, controllerPins, conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
@@ -356,66 +356,12 @@ function partObject(path: Path) {
   return (path[0] === 'outlines' || path[0] === 'cases') && path.length === 3
 }
 
-function ObjectActions({ config, path, handlers }: Props) {
-  const last = path.at(-1)!
-  const defaults = isKeyDefaults(path)
-  const index = entries(config.getIn(path.slice(0, -1))).findIndex(
-    ([name]) => name === last,
-  )
-  if (path.length === 1 || index === -1) return null
+function DuplicatePart({ path, handlers }: Props) {
+  if (!partObject(path)) return null
   return (
-    <div className="object-actions">
-      {!defaults && (typeof last === 'string' || partObject(path)) && (
-        <form
-          key={encode(path)}
-          data-path={encode(path)}
-          onSubmit={handlers.rename}
-        >
-          <input
-            aria-label="Object name"
-            title={typeof last === 'string' ? 'Edit the object name (Enter to rename)' : 'Name this part and give its siblings sequential names (Enter)'}
-            name="name"
-            required
-            placeholder="Part name"
-            defaultValue={typeof last === 'string' ? last : ''}
-          />
-          <button title="Rename object (Enter)">
-            <Check />
-          </button>
-        </form>
-      )}
-      {partObject(path) && (
-        <button type="button" aria-label="Duplicate part" title="Duplicate this part with its placement and settings at the end"
-          onClick={handlers.duplicatePart}><Copy /></button>
-      )}
-      {!defaults && (
-        <>
-          <button
-            title="Move earlier"
-            data-path={encode(path)}
-            data-step="-1"
-            onClick={handlers.move}
-          >
-            <ArrowUp />
-          </button>
-          <button
-            title="Move later"
-            data-path={encode(path)}
-            data-step="1"
-            onClick={handlers.move}
-          >
-            <ArrowDown />
-          </button>
-        </>
-      )}
-      <button
-        title={defaults ? 'Delete key defaults (Delete)' : 'Delete object (Delete)'}
-        data-path={encode(path)}
-        onClick={handlers.removeObject}
-      >
-        <Trash2 />
-      </button>
-    </div>
+    <button type="button" className="object-actions" aria-label="Duplicate part"
+      title="Duplicate this part with its placement and settings at the end"
+      onClick={handlers.duplicatePart}><Copy /></button>
   )
 }
 
@@ -813,7 +759,7 @@ export function Properties(
   return (
     <div className="properties" inert={busy}>
       <div className="property-scroll" key={encode(path)}>
-        {!keyboard && !geometry && <ObjectActions {...props} />}
+        {!keyboard && !geometry && <DuplicatePart {...props} />}
         {geometry ? <ObjectGeometry {...values} /> : <Contents {...values} />}
         {!geometry && <PreprocessReferences config={source} board={board} />}
         <datalist id="references">

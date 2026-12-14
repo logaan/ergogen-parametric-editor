@@ -126,20 +126,6 @@ describe('Layers selection', () => {
     expect(inspection(app.state)).toMatchObject({ path: home, source: '{}\n' })
   })
 
-  it('deletes a column defaults block and returns to the containing column', () => {
-    const column = home.slice(0, 5)
-    const block = [...column, 'key']
-    const base = write(config, block, { width: 15 })
-    const app = editor(base)
-    app.select(block)
-    const props = propertiesHandlers(app.handlers.tools)
-    props.removeObject({
-      currentTarget: { dataset: { path: JSON.stringify(block) } },
-    } as unknown as Parameters<typeof props.removeObject>[0])
-    expect(app.state.pending?.config).toEqual(base.deleteIn(block))
-    expect(app.state.pending?.next?.path).toEqual(column)
-  })
-
   it('opens a generated point directly and can write its first override', async () => {
     const app = editor()
     expect(config.hasIn(home)).toBe(false)

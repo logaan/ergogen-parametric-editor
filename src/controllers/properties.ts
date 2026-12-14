@@ -5,7 +5,6 @@ import {
   editable,
   labelAssignedPins,
   listAddition,
-  renameNode,
   scalar,
   writeProperty,
 } from '../models/fields'
@@ -13,10 +12,7 @@ import {
   appendPart,
   create,
   startOutline,
-  reorder,
-  workspacePath,
   type Change,
-  type Workspace,
 } from '../models/objects'
 import { bindingSides, layoutOrigin, onlyColumnRow } from '../models/points'
 import { isKeyDefaults, type Path } from '../models/tree'
@@ -60,10 +56,10 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   const { tool, board, path, config, commit, setTool, choose } = props
   const source = editable(tool.edits ?? config, path, board.resolved)
   const fail = (error: unknown) => setTool(tool.set('error', String(error)))
-  function applyChange(build: () => Change, kind?: 'rename') {
+  function applyChange(build: () => Change) {
     try {
       const change = build()
-      commit(change.config, change.path, kind)
+      commit(change.config, change.path)
     } catch (error) {
       fail(error)
     }
@@ -189,39 +185,8 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
       event.currentTarget.reset()
       if (values.has('value')) event.currentTarget.querySelector('input')?.focus()
     },
-    rename(event: FormEvent<HTMLFormElement>) {
-      const input = data(event)
-      const name = String(input.get('name')).trim()
-      const field = parsePath(event.currentTarget.dataset.path!)
-      applyChange(() => ({
-        config: renameNode(props.pendingFields ?? config, field, name),
-        path: [...field.slice(0, -1), name, ...path.slice(field.length)],
-      }), 'rename')
-    },
     duplicatePart() {
       applyChange(() => appendPart(config, path.slice(0, -1), config.getIn(path)))
-    },
-    move(event: Click) {
-      applyChange(() =>
-        reorder(
-          config,
-          target(event),
-          Number(event.currentTarget.dataset.step),
-        ),
-      )
-    },
-    removeObject(event: Click) {
-      const field = target(event)
-      const next = config.deleteIn(field)
-      const parent = field.slice(0, -1)
-      const fallback = workspacePath(next, path[0] as Workspace)
-      const group = path[0] === 'points' ? 3 : 2
-      applyChange(() => ({
-        config: next,
-        path: isKeyDefaults(field)
-          ? parent
-          : parent.length >= group ? path.slice(0, group) : fallback,
-      }))
     },
   }
 }

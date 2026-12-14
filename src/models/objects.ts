@@ -282,24 +282,3 @@ export function create(
   if (path[0] === 'pcbs') return pcbPart(config, board, path, kind)
   return newPart(config, board, path, kind)
 }
-
-export function reorder(config: Config, path: Path, direction: number) {
-  const parent = path.slice(0, -1)
-  const node = config.getIn(parent)
-  const pairs = List(entries(node))
-  const index = pairs.findIndex(([key]) => key === path.at(-1))
-  const next = index + direction
-  if (index < 0 || next < 0 || next >= pairs.size)
-    throw Error('Already at the edge')
-  const moved = pairs.delete(index).insert(next, pairs.get(index)!)
-  if (List.isList(node))
-    return {
-      config: write(
-        config,
-        parent,
-        moved.map(([, v]) => v),
-      ),
-      path: [...parent, next],
-    }
-  return { config: write(config, parent, OrderedMap(moved)), path }
-}

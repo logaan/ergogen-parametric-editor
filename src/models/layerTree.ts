@@ -1,3 +1,4 @@
+import { editableLayer } from './layerEdits'
 import { groups, items, workspaces, type Item, type Workspace } from './objects'
 import { List, Map, Set } from 'immutable'
 import { editableKeys, keyPath, type Board, type Config } from './design'
@@ -20,6 +21,7 @@ export type TreeRow = Readonly<{
   expanded: boolean
   selected: boolean
   active: boolean
+  editable: boolean
   inherited: boolean
   hidden: boolean
   hiddenHere: boolean
@@ -250,6 +252,7 @@ export function treeRows(
         expanded: branch && expanded.has(id),
         selected: marked.has(id),
         active: id === active,
+        editable: editableLayer(config, path),
         inherited,
         hidden: isHidden(hidden, path),
         hiddenHere: hidden.has(id),

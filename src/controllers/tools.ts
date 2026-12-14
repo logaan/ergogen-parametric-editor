@@ -12,7 +12,6 @@ export const makeTool = Record({
   action: '',
   pointFields: OrderedMap<string, string>(),
   edits: null as Config | null,
-  rename: '',
   instance: 0,
   pcbLayer: 'all',
   drag: undefined as unknown,
