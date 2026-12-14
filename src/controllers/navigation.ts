@@ -1,5 +1,5 @@
 import { Map, Record } from 'immutable'
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, MouseEvent, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type { Action } from './commands'
 import { pointWorkspace } from './pointWorkspace'
@@ -9,21 +9,21 @@ import { layerSelection } from '../models/layerTree'
 import { samePath } from '../models/shapes'
 
 const titles = {
-  new: 'New Board',
+  home: 'Home',
   editor: 'Editor',
   help: 'Keyboard shortcuts',
   search: 'Command search',
 }
 export type Screen = keyof typeof titles
 const hashes: { [K in Screen]: string } = {
-  new: '#new',
+  home: '#home',
   editor: '#editor',
   help: '#shortcuts',
   search: '#search',
 }
 type Proceed = () => void
 const session = Record({
-  screen: 'new' as Screen,
+  screen: 'home' as Screen,
   editor: initialEditor,
   id: '',
   saved: Map<string, Editor>(),
@@ -37,8 +37,8 @@ export function fromHash(hash: string, hasBoard: boolean): Screen {
   const screen = (Object.keys(hashes) as Screen[]).find(
     (key) => hashes[key] === hash,
   )
-  if (!hasBoard && screen !== 'help' && screen !== 'search') return 'new'
-  return screen ?? 'new'
+  if (!hasBoard && screen !== 'help' && screen !== 'search') return 'home'
+  return screen ?? 'home'
 }
 
 export function startSession() {
@@ -161,8 +161,17 @@ export function navigation(current: Session, set: SetSession) {
     set((value) => value.merge({ screen: target, proceed: undefined }))
     window.scrollTo(0, 0)
   }
+  function onHome(event?: MouseEvent<HTMLAnchorElement>) {
+    if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey) return
+    event?.preventDefault()
+    go('home')
+  }
+  function onOpen() {
+    flushSync(() => go('home'))
+    document.querySelector<HTMLInputElement>('.gallery-upload input')?.click()
+  }
   function back() {
-    const target = id ? 'editor' : 'new'
+    const target = id ? 'editor' : 'home'
     if (history.state?.from) history.back()
     else go(target, true)
   }
@@ -173,7 +182,7 @@ export function navigation(current: Session, set: SetSession) {
   function available(actions: Action[]) {
     if (id || screen !== 'search') return actions
     return actions.filter((action) =>
-      ['new', 'open', 'help'].includes(action.id),
+      ['home', 'open', 'help'].includes(action.id),
     )
   }
   function cancel() {
@@ -185,8 +194,8 @@ export function navigation(current: Session, set: SetSession) {
   }
   function run(execute: (id: string) => void) {
     return (action: string) => {
-      if (!['new', 'help', 'search'].includes(action))
-        flushSync(() => go(id ? 'editor' : 'new'))
+      if (!['home', 'open', 'help', 'search'].includes(action))
+        flushSync(() => go(id ? 'editor' : 'home'))
       execute(action)
     }
   }
@@ -204,7 +213,8 @@ export function navigation(current: Session, set: SetSession) {
     cancel,
     requestDiscard: (resume: Proceed) =>
       set((value) => value.set('proceed', resume)),
-    onNew: () => go('new'),
+    onHome,
+    onOpen,
     help: () => go('help'),
     search: () => go('search'),
   }

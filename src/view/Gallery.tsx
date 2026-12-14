@@ -151,7 +151,7 @@ export function Gallery({
       )}
       <main className="gallery-content" aria-labelledby="gallery-title">
         <section className="gallery-intro">
-          <h1 id="gallery-title">New Board</h1>
+          <h1 id="gallery-title">Home</h1>
           <p>
             Start from scratch, open a configuration, or choose a keyboard
             example.

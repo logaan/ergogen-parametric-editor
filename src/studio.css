@@ -20,6 +20,7 @@ header,
 footer,
 .toolbar,
 header strong,
+.studio-home,
 nav,
 header button,
 .open,
@@ -38,12 +39,14 @@ header {
   gap: 24px;
   border-bottom: 1px solid #dfdfda;
 }
-header strong {
+header strong,
+.studio-home {
   gap: 10px;
   font-size: 18px;
   letter-spacing: -0.65px;
 }
-header strong svg {
+header strong svg,
+.studio-home svg {
   width: 34px;
   height: 34px;
   padding: 5px;
@@ -51,7 +54,22 @@ header strong svg {
   color: white;
   background: #e95222;
 }
+.studio-home {
+  flex: 0 0 auto;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.studio-home:hover span {
+  text-decoration: underline;
+}
+.studio-home:focus-visible {
+  outline: 2px solid #e95222;
+  outline-offset: 4px;
+  border-radius: 7px;
+}
 .filename {
+  user-select: text;
   padding: 4px 0 4px 22px;
   border-left: 1px solid #deded9;
   min-width: 0;
@@ -197,7 +215,8 @@ footer span:last-child {
     height: auto;
     grid-template: 54px 56dvh minmax(620px, 76dvh) 32px / minmax(0, 1fr);
   }
-  header strong {
+  header strong,
+  .studio-home {
     font-size: 0;
     gap: 0;
   }

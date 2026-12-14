@@ -61,11 +61,12 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('page navigation', () => {
   it('guards the editor route while allowing standalone search and shortcuts', () => {
-    expect(fromHash('', false)).toBe('new')
-    expect(fromHash('#invalid', true)).toBe('new')
-    expect(fromHash('#editor', false)).toBe('new')
+    expect(fromHash('', false)).toBe('home')
+    expect(fromHash('#invalid', true)).toBe('home')
+    expect(fromHash('#new', true)).toBe('home')
+    expect(fromHash('#editor', false)).toBe('home')
     expect(fromHash('#editor', true)).toBe('editor')
-    expect(fromHash('#discard', false)).toBe('new')
+    expect(fromHash('#discard', false)).toBe('home')
     expect(fromHash('#search', false)).toBe('search')
     expect(fromHash('#shortcuts', false)).toBe('help')
   })
@@ -95,7 +96,7 @@ describe('page navigation', () => {
   })
 
   it('stores only routing data in browser history and starts without a board on reload', () => {
-    const mock = browser('#new')
+    const mock = browser('#home')
     let current = open(startSession(), 'board', 'Loaded')
     const set = (action: SetStateAction<Session>) => {
       current = typeof action === 'function' ? action(current) : action
@@ -103,24 +104,64 @@ describe('page navigation', () => {
     const reset = vi.fn()
     syncPage(current, set, reset)
     expect(reset).toHaveBeenCalledOnce()
-    expect(mock.history.state).toStrictEqual({ id: 'board', from: '#new' })
+    expect(mock.history.state).toStrictEqual({ id: 'board', from: '#home' })
     expect(mock.location.hash).toBe('#editor')
     expect(current.screen).toBe('editor')
 
     const reloaded = startSession()
-    expect(reloaded.screen).toBe('new')
+    expect(reloaded.screen).toBe('home')
     expect(reloaded.id).toBe('')
     expect(reloaded.saved.isEmpty()).toBe(true)
     expect(reloaded.editor.current.config.isEmpty()).toBe(true)
   })
 
-  it('routes search and help separately and filters search actions without a board', () => {
+  it('normalizes the legacy new route to Home and retains editor work through Home navigation', () => {
     const mock = browser('#new')
     let current = startSession()
     const set = (action: SetStateAction<Session>) => {
       current = typeof action === 'function' ? action(current) : action
     }
-    const actions: Action[] = ['new', 'open', 'help', 'outline'].map((id) => ({
+    const reset = vi.fn()
+    const cleanupHome = syncPage(current, set, reset)
+    expect(mock.location.hash).toBe('#home')
+    expect(mock.document.title).toBe('Home · Ergogen Studio')
+    cleanupHome?.()
+    current = open(current, 'board', 'Loaded')
+    syncPage(current, set, reset)
+    current = updateEditor(
+      current,
+      (editor) => editor.set('draft', 'meta.name: Preserved draft'),
+      current.id,
+    )
+    const editorState = mock.history.state
+    const cleanupEditor = syncPage(current, set, reset)
+    const pop = mock.window.addEventListener.mock.calls.at(-1)![1]
+    navigation(current, set).onHome()
+    const homeState = mock.history.state
+    expect(homeState).toEqual({ id: 'board', from: '#editor' })
+    expect(current.screen).toBe('home')
+    expect(mock.location.hash).toBe('#home')
+    mock.history.state = editorState
+    mock.location.hash = '#editor'
+    pop()
+    expect(current.screen).toBe('editor')
+    expect(current.editor.draft).toBe('meta.name: Preserved draft')
+    mock.history.state = homeState
+    mock.location.hash = '#home'
+    pop()
+    expect(current.screen).toBe('home')
+    expect(current.editor.draft).toBe('meta.name: Preserved draft')
+    expect(reset).toHaveBeenCalledOnce()
+    cleanupEditor?.()
+  })
+
+  it('routes search and help separately and filters search actions without a board', () => {
+    const mock = browser('#home')
+    let current = startSession()
+    const set = (action: SetStateAction<Session>) => {
+      current = typeof action === 'function' ? action(current) : action
+    }
+    const actions: Action[] = ['home', 'open', 'help', 'outline'].map((id) => ({
       id,
       label: id,
       group: 'Actions',
@@ -132,7 +173,7 @@ describe('page navigation', () => {
       navigation(current, set)
         .available(actions)
         .map((action) => action.id),
-    ).toEqual(['new', 'open', 'help'])
+    ).toEqual(['home', 'open', 'help'])
     navigation(current, set).help()
     expect(current.screen).toBe('help')
     expect(mock.location.hash).toBe('#shortcuts')
@@ -143,7 +184,7 @@ describe('page navigation', () => {
   })
 
   it('keeps confirmation inline and only continues when discarding is confirmed', () => {
-    const mock = browser('#new')
+    const mock = browser('#home')
     let current = startSession()
     const set = (action: SetStateAction<Session>) => {
       current = typeof action === 'function' ? action(current) : action
@@ -151,8 +192,8 @@ describe('page navigation', () => {
     const proceed = vi.fn()
     navigation(current, set).requestDiscard(proceed)
     expect(current.proceed).toBe(proceed)
-    expect(current.screen).toBe('new')
-    expect(mock.location.hash).toBe('#new')
+    expect(current.screen).toBe('home')
+    expect(mock.location.hash).toBe('#home')
     expect(mock.history.pushState).not.toHaveBeenCalled()
     navigation(current, set).cancel()
     expect(current.proceed).toBeUndefined()

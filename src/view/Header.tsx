@@ -1,20 +1,12 @@
-import {
-  Download,
-  FilePlus2,
-  Keyboard,
-  Upload,
-  Search,
-  CircleHelp,
-} from 'lucide-react'
-import type { ChangeEventHandler } from 'react'
+import { CircleHelp, Download, Keyboard, Search } from 'lucide-react'
+import type { MouseEventHandler } from 'react'
 
 type Props = Readonly<{
   help: () => void
   search: () => void
   name: string
   disabled: boolean
-  onNew: () => void
-  onUpload: ChangeEventHandler<HTMLInputElement>
+  onHome: MouseEventHandler<HTMLAnchorElement>
   onDownload: () => void
 }>
 
@@ -23,16 +15,22 @@ export function Header({
   search,
   name,
   disabled,
-  onNew,
-  onUpload,
+  onHome,
   onDownload,
 }: Props) {
   return (
     <header>
-      <strong>
-        <Keyboard />
-        Ergogen Studio
-      </strong>
+      <a
+        className="studio-home"
+        href="#home"
+        aria-label="Ergogen Studio Home"
+        aria-keyshortcuts="Home"
+        title="Go to Home (Home key)"
+        onClick={onHome}
+      >
+        <Keyboard aria-hidden="true" />
+        <span>Ergogen Studio</span>
+      </a>
       <span className="filename">{name}.yaml</span>
       <nav>
         <button
@@ -49,20 +47,6 @@ export function Header({
         >
           <CircleHelp />
         </button>
-        <button onClick={onNew} title="New board (N)">
-          <FilePlus2 />
-          New
-        </button>
-        <label className="open" title="Open configuration (Mod+O)">
-          <Upload />
-          Open
-          <input
-            type="file"
-            title="Open configuration (Mod+O)"
-            accept=".yaml,.yml,.json"
-            onChange={onUpload}
-          />
-        </label>
         <button
           disabled={disabled}
           className="primary"
