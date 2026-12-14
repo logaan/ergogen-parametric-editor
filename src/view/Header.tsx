@@ -3,12 +3,13 @@ import type { ChangeEventHandler } from 'react'
 
 type Props = Readonly<{
   name: string
+  disabled: boolean
   onNew: () => void
   onUpload: ChangeEventHandler<HTMLInputElement>
   onDownload: () => void
 }>
 
-export function Header({ name, onNew, onUpload, onDownload }: Props) {
+export function Header({ name, disabled, onNew, onUpload, onDownload }: Props) {
   return (
     <header>
       <strong>
@@ -26,7 +27,7 @@ export function Header({ name, onNew, onUpload, onDownload }: Props) {
           Open
           <input type="file" accept=".yaml,.yml,.json" onChange={onUpload} />
         </label>
-        <button className="primary" onClick={onDownload}>
+        <button disabled={disabled} className="primary" onClick={onDownload}>
           <Download />
           Download
         </button>

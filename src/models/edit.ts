@@ -14,13 +14,14 @@ export function section(config: Config, path: string[], key?: Key): Config {
 const rounded = (value: number) => Math.round(value * 10000) / 10000
 
 function adjustment(key: Key, change: Geometry) {
-  const dx = (change.x ?? key.x) - key.x
-  const dy = (change.y ?? key.y) - key.y
+  const next = { ...key, ...change }
+  const dx = next.x - key.x
+  const dy = next.y - key.y
   const angle = (key.r * Math.PI) / 180
   const sign = key.mirrored ? -1 : 1
   const x = rounded(sign * (dx * Math.cos(angle) + dy * Math.sin(angle)))
   const y = rounded(dy * Math.cos(angle) - dx * Math.sin(angle))
-  const rotate = rounded(sign * ((change.r ?? key.r) - key.r))
+  const rotate = rounded(sign * (next.r - key.r))
   return OrderedMap({
     ...(x || y ? { shift: List([x, y]) } : {}),
     ...(rotate ? { rotate } : {}),

@@ -80,13 +80,27 @@ export function renderBoard(doc: Document | null, update: Update) {
   }
 }
 
+function scopePath(scope: Scope, selected?: Key) {
+  if (scope === 'config') return []
+  const depths: Partial<{ [name in Scope]: number }> = {
+    key: 7,
+    column: 5,
+    zone: 3,
+  }
+  const depth = depths[scope]
+  if (depth && selected) return keyPath(selected).slice(0, depth)
+  return [scope]
+}
+
 export function inspection(state: Editor) {
   const selected = state.current.board.keys.find(
     (key) => key.name === state.selected,
   )
-  const scope = selected ? state.scope : 'config'
-  const depth = { key: 7, column: 5, zone: 3, config: 0 }[scope]
-  const path = selected ? keyPath(selected).slice(0, depth) : []
+  const scope =
+    !selected && ['key', 'column', 'zone'].includes(state.scope)
+      ? 'config'
+      : state.scope
+  const path = scopePath(scope, selected)
   const source = print(section(state.current.config, path, selected))
   return { selected, scope, path, source, draft: state.draft ?? source }
 }

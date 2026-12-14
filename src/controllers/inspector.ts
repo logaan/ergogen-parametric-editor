@@ -1,7 +1,17 @@
 import type { ChangeEvent, FocusEvent, KeyboardEvent, UIEvent } from 'react'
 import type { Key } from '../models/design'
 
-export type Scope = 'key' | 'column' | 'zone' | 'config'
+export type Scope =
+  | 'key'
+  | 'column'
+  | 'zone'
+  | 'config'
+  | 'units'
+  | 'points'
+  | 'outlines'
+  | 'pcbs'
+  | 'cases'
+  | 'meta'
 type Geometry = 'x' | 'y' | 'width' | 'height' | 'r'
 type Transform = (key: Key, change: Partial<Pick<Key, Geometry>>) => void
 
@@ -32,7 +42,11 @@ export function inspectorHandlers(
     geometryBlur(event: FocusEvent<HTMLInputElement>) {
       const input = event.currentTarget
       const value = input.valueAsNumber
-      if (!Number.isFinite(value) || !input.validity.valid || value === Number(input.defaultValue)) {
+      if (
+        !Number.isFinite(value) ||
+        !input.validity.valid ||
+        value === Number(input.defaultValue)
+      ) {
         input.value = input.defaultValue
         return
       }
