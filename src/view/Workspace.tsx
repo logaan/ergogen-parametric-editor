@@ -27,14 +27,19 @@ function OutlineActions({ config, properties, path }: Props) {
   const hasSource = previousGroups(config, path).length > 0
   return (
     <>
-      <button
-        title="Create an outline"
-        data-kind="new-outline"
-        onClick={properties.create}
-      >
-        <Plus />
-        New outline
-      </button>
+      <form className="outline-create" onSubmit={properties.newOutline}>
+        <input name="outline" aria-label="Outline name" placeholder="Outline name"
+          title="Name the new outline or leave blank for automatic numbering (Enter to create)" />
+        <select name="kind" aria-label="First outline part" title="Choose the first part of the new outline" defaultValue="keycaps">
+          {Object.entries(outlineParts).map(([kind, label]) => (
+            <option key={kind} value={kind} disabled={kind === 'outline' && !config.get('outlines')}>{label}</option>
+          ))}
+        </select>
+        <button title="Create an outline (Enter)">
+          <Plus />
+          New outline
+        </button>
+      </form>
       {path.length >= 2 && (
         <select
           value=""

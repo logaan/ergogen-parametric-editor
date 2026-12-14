@@ -202,9 +202,20 @@ export function additional(
   return raw
 }
 
+export function polygonVertices(config: Config, path: Path) {
+  if (path[0] !== 'outlines' || path.length !== 4 || path[3] !== 'points') return false
+  if (config.getIn([...path.slice(0, 3), 'what']) !== 'polygon') return false
+  const points = config.getIn(path)
+  return List.isList(points) && points.every(point =>
+    OrderedMap.isOrderedMap(point) && List.isList(point.get('shift')) &&
+    typeof point.get('ref', '') === 'string',
+  )
+}
+
 export function listAddition(config: Config, path: Path, board: Board) {
   const group = config.getIn(path)
   const previous = List.isList(group) ? group.last() : undefined
+  if (polygonVertices(config, path)) return { shift: [4, 2] }
   if (path.at(-1) === 'points') return outlineSegment(path)
     ? { shift: [4, 2] }
     : { ref: board.keys.first()!.name }

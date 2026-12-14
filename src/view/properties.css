@@ -407,3 +407,27 @@
   margin-block: 10px;
   font-weight: 600;
 }
+
+.outline-create {
+  display: flex;
+  gap: 5px;
+}
+.outline-create input {
+  width: 112px;
+  border: 1px solid #dcdad4;
+  border-radius: 5px;
+  padding: 4px 7px;
+}
+.vertices {
+  margin-block: 12px;
+}
+.vertices h2 {
+  font-size: 13px;
+}
+.vertex-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)) 25px;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}

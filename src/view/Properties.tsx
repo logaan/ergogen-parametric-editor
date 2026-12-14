@@ -2,7 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import { ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
-import { conversions, editable, isSvgPathText, missing, options } from '../models/fields'
+import { conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
 import { columnRows, layoutOrigin } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
@@ -186,13 +186,48 @@ function AnchorControl({ config, field, handlers, tool }: FieldProps) {
   )
 }
 
+function Vertices({ field, board, config, handlers }: FieldProps) {
+  const points = entries(config.getIn(field))
+  return (
+    <section className="vertices">
+      <h2>Polygon vertices</h2>
+      <div className="vertex-row"><span>From</span><span>Shift X</span><span>Shift Y</span></div>
+      {points.map(([index]) => {
+        const path = [...field, index]
+        const label = 'Vertex ' + (Number(index) + 1)
+        const ref = String(config.getIn([...path, 'ref']) ?? '')
+        return (
+          <div className="vertex-row" key={index}>
+            <select aria-label={label + ' reference'} title={label + ' starting point'}
+              data-path={encode(path)} value={ref} onChange={handlers.anchors.onReference}>
+              <option value="">{index ? 'Previous' : 'Placement'}</option>
+              {board.keys.map(key => <option key={key.name}>{key.name}</option>)}
+            </select>
+            {['X', 'Y'].map((axis, i) => (
+              <input key={axis} aria-label={label + ' shift ' + axis} title={label + ' shift ' + axis + ' in mm or units'}
+                data-path={encode([...path, 'shift', i])} value={String(config.getIn([...path, 'shift', i]) ?? '')}
+                onChange={handlers.change} />
+            ))}
+            <button type="button" disabled={points.length <= 3} title={'Remove ' + label}
+              data-path={encode(path)} onClick={handlers.remove}><X /></button>
+          </div>
+        )
+      })}
+      <button type="button" title="Append a relative polygon vertex" data-path={encode(field)}
+        onClick={handlers.append}><Plus />Add vertex</button>
+    </section>
+  )
+}
+
 function Field(props: FieldProps) {
+  if (polygonVertices(props.config, props.field))
+    return <><Vertices {...props} /><OrdinaryField {...props} collapsed /></>
   if (placementField(props.field)) return <PlacementControl {...props} />
   if (anchorField(props.field)) return <AnchorControl {...props} />
   return <OrdinaryField {...props} />
 }
 
-function OrdinaryField(props: FieldProps) {
+function OrdinaryField(props: FieldProps & { collapsed?: boolean }) {
   const { field, config, handlers, board } = props
   const leaf = field.at(-1)!
   const value = config.getIn(field)
@@ -211,7 +246,7 @@ function OrdinaryField(props: FieldProps) {
   )
   if (nested)
     return (
-      <details className="branch" open={field.length <= props.path.length + 1}>
+      <details className="branch" open={!props.collapsed && field.length <= props.path.length + 1}>
         <summary title={`Expand or collapse ${label}`}>
           <b>{label}</b>
           <small>{value.size}</small>

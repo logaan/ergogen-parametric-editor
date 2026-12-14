@@ -10,6 +10,7 @@ import {
 } from '../models/fields'
 import {
   create,
+  startOutline,
   reorder,
   workspacePath,
   type Change,
@@ -105,6 +106,13 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     },
     selectObject(event: Click) {
       choose(target(event))
+    },
+    newOutline(event: FormEvent<HTMLFormElement>) {
+      const values = data(event)
+      const name = String(values.get('outline')).trim()
+      const kind = String(values.get('kind'))
+      applyChange(() => startOutline(config, board, name, kind))
+      event.currentTarget.reset()
     },
     create(event: Click) {
       createPart(event.currentTarget.dataset.kind!)

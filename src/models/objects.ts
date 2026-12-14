@@ -259,6 +259,15 @@ function newPart(config: Config, board: Board, path: Path, kind: string) {
   })
 }
 
+export function startOutline(config: Config, board: Board, name: string, kind: string): Change {
+  const group = ['outlines', name || unique(config.get('outlines'), 'outline')]
+  if (name.includes('.') || config.hasIn(group)) throw Error('Choose a new outline name without dots.')
+  const base = write(config, group, [])
+  const part = newPart(base, board, group, kind)
+  if (kind !== 'polygon') return part
+  return { ...part, config: part.config.deleteIn([...part.path, 'where']) }
+}
+
 export function create(
   config: Config,
   board: Board,

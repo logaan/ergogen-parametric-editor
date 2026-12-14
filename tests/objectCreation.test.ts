@@ -4,9 +4,9 @@ import { createRequire } from 'node:module'
 import ergogen from 'ergogen'
 import { generate, type Result } from '../src/controllers/engine'
 import { print, read, type Board, type Config } from '../src/models/design'
-import { create } from '../src/models/objects'
+import { create, startOutline } from '../src/models/objects'
 import { libraryOutlines, stockFootprints } from '../src/models/catalog'
-import { additional, editable, missing, options, writeProperty } from '../src/models/fields'
+import { additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
 import { footprintDefaults } from '../src/models/pcb'
 import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
@@ -220,4 +220,16 @@ cases:
   expect((await roundtrip(outlined)).shapes.cases.at(-1)).toMatchObject({
     kind: 'outline', name: 'plate', operation: 'intersect', shift: [1, 0, 0],
   })
+})
+
+it('starts named outlines from polygons and references without placeholder rectangles', async () => {
+  const config = read('points.zones.matrix: {}')
+  const layout = board(await roundtrip(config))
+  const poly = startOutline(config, layout, 'body', 'polygon')
+  expect(polygonVertices(poly.config, [...poly.path, 'points'])).toBe(true)
+  expect(poly.config.hasIn([...poly.path, 'where'])).toBe(false)
+  const preview = startOutline(poly.config, layout, 'preview', 'outline')
+  expect(preview.config.getIn([...preview.path, 'name'])).toBe('body')
+  expect((await roundtrip(preview.config)).outlines).toHaveLength(2)
+  expect(() => startOutline(poly.config, layout, 'body', 'circle')).toThrow()
 })
