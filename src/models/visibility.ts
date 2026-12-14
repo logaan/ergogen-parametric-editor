@@ -3,6 +3,25 @@ import { keyPath, type Board, type Key } from './design'
 import type { Path } from './tree'
 import { groupKeys } from './points'
 
+export type Visibility = 'visible' | 'transparent' | 'hidden'
+
+export function visibilityState(
+  targets: Set<string>,
+  hidden: Set<string>,
+  faded: Set<string>,
+): Visibility {
+  if (targets.isSubset(hidden)) return 'hidden'
+  return targets.isSubset(hidden.union(faded)) ? 'transparent' : 'visible'
+}
+
+export function nextVisibility(
+  state: Visibility,
+  forceHidden: boolean,
+): Visibility {
+  if (forceHidden || state === 'transparent') return 'hidden'
+  return state === 'visible' ? 'transparent' : 'visible'
+}
+
 function hiddenAncestor(hidden: Set<string>, path: Path) {
   return path.some((_, index) =>
     hidden.has(JSON.stringify(path.slice(0, index + 1))),
@@ -41,7 +60,8 @@ function pointRowHidden(hidden: Set<string>, path: Path) {
 }
 
 export function isHidden(hidden: Set<string>, path: Path) {
-  if (hidden.isEmpty()) return false
+  if (hidden.isEmpty() || !path.length) return false
+  if (hidden.has('["keyboard"]')) return true
   return hiddenAncestor(hidden, path) || pointRowHidden(hidden, path)
 }
 
@@ -52,6 +72,7 @@ export function visibleHits(
 ) {
   if (hidden.isEmpty()) return paths
   return paths.filterNot((path) => {
+    if (path[0] === 'keyboard') return false
     if (path[0] !== 'keys') return isHidden(hidden, path)
     const key = board.keys.find((key) => key.name === path[1])
     return key !== undefined && keyHidden(hidden, key, board)

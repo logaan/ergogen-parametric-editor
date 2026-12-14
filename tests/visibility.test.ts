@@ -1,7 +1,8 @@
 import { List, Set } from 'immutable'
 import { describe, expect, it } from 'vitest'
-import { initialEditor } from '../src/controllers/editor'
+import { editorHandlers, initialEditor } from '../src/controllers/editor'
 import { generate } from '../src/controllers/engine'
+import { initialTree, treeHandlers } from '../src/controllers/layerTree'
 import { keyPath, read } from '../src/models/design'
 import type { Path } from '../src/models/tree'
 import { isHidden, keyHidden, visibleHits } from '../src/models/visibility'
@@ -70,5 +71,94 @@ describe('Key default visibility', () => {
         .filter((key) => !key.mirrored && !names.includes(key.name))
         .map(keyPath),
     ])
+  })
+})
+
+async function controls(path: Path) {
+  const keys = List((await generate(config.toJS())).keys)
+  const board = { ...initialEditor.current.board, keys }
+  let state = initialEditor.merge({
+    current: { ...initialEditor.current, config, board },
+    tool: initialEditor.tool.merge({ path, selection: List([path]) }),
+  })
+  let tree = initialTree
+  const handlers = () =>
+    treeHandlers(
+      editorHandlers(
+        state,
+        (next) => {
+          state = typeof next === 'function' ? next(state) : next
+        },
+        () => {},
+      ),
+      tree,
+      (next) => {
+        tree = typeof next === 'function' ? next(tree) : next
+      },
+    )
+  return {
+    handlers,
+    get tree() {
+      return tree
+    },
+    get selection() {
+      return state.tool.selection
+    },
+  }
+}
+
+describe('Visibility controls', () => {
+  it('cycles a selection through transparent, hidden and visible, remembering what to show', async () => {
+    const layer = await controls(zone)
+    const id = JSON.stringify(zone)
+    const click = (detail: number) =>
+      layer
+        .handlers()
+        .visibility!.toggle({ detail } as React.MouseEvent<HTMLButtonElement>)
+    click(1)
+    expect(layer.handlers().visibility?.state).toBe('transparent')
+    expect(layer.selection.toArray()).toEqual([zone])
+    expect(layer.tree.faded.has(id)).toBe(true)
+    click(2)
+    expect(layer.handlers().visibility?.state).toBe('hidden')
+    expect(layer.selection.isEmpty()).toBe(true)
+    expect(layer.tree.hidden.has(id)).toBe(true)
+    expect(layer.tree.faded.has(id)).toBe(false)
+    click(3)
+    expect(layer.tree.hidden.has(id)).toBe(false)
+    expect(layer.handlers().visibility).toBeUndefined()
+  })
+
+  it('can show a hidden keyboard by selecting its root again', async () => {
+    const keyboard = ['keyboard']
+    const layer = await controls(keyboard)
+    layer
+      .handlers()
+      .visibility!.toggle({ detail: 2 } as React.MouseEvent<HTMLButtonElement>)
+    expect(isHidden(layer.tree.hidden, zone)).toBe(true)
+    expect(isHidden(layer.tree.hidden, ['outlines', 'plate'])).toBe(true)
+    expect(layer.handlers().selection.toArray()).toEqual([keyboard])
+    layer.handlers().visibility!.run()
+    expect(layer.handlers().visibility?.state).toBe('visible')
+    expect(isHidden(layer.tree.hidden, zone)).toBe(false)
+  })
+
+  it('clears the remembered toolbar target after a different selection', async () => {
+    const layer = await controls(zone)
+    layer
+      .handlers()
+      .visibility!.toggle({ detail: 2 } as React.MouseEvent<HTMLButtonElement>)
+    layer.handlers().select({
+      currentTarget: { dataset: { path: JSON.stringify(marker) } },
+    } as unknown as React.MouseEvent<HTMLButtonElement>)
+    expect(layer.handlers().visibility?.state).toBe('visible')
+    layer.handlers().track({} as HTMLElement)
+    layer.handlers().select({
+      altKey: true,
+      currentTarget: { dataset: { path: JSON.stringify(marker) } },
+    } as unknown as React.MouseEvent<HTMLButtonElement>)
+    expect(layer.selection.isEmpty()).toBe(true)
+    expect(layer.handlers().visibility).toBeUndefined()
+    expect(isHidden(layer.tree.hidden, zone)).toBe(true)
   })
 })

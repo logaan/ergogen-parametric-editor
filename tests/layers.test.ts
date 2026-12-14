@@ -504,6 +504,7 @@ pcbs:
       tree = typeof next === 'function' ? next(tree) : next
     })
     handlers.toggleVisibility({
+      detail: 2,
       currentTarget: { dataset: { path: JSON.stringify(zone) } },
     } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
     expect(state.tool.selection.isEmpty()).toBe(true)
@@ -527,6 +528,7 @@ pcbs:
     )
     const handlers = treeHandlers(editor, initialTree, () => {})
     handlers.toggleVisibility({
+      detail: 2,
       currentTarget: { dataset: { path: JSON.stringify(zone) } },
     } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
     expect(state.tool.focus).toEqual([])
@@ -559,6 +561,7 @@ pcbs:
     ).toEqual([zone, ['points', 'zones', 'marker']])
     const handlers = treeHandlers(editor, initialTree, () => {})
     handlers.toggleVisibility({
+      detail: 2,
       currentTarget: { dataset: { path: JSON.stringify(home) } },
     } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
     expect(state.tool.selection.toArray()).toEqual([markerSelection])
