@@ -35,6 +35,7 @@ type Props = Readonly<{
 
 const sectionIcons: Record<string, LucideIcon> = {
   cases: Box,
+  keyboard: Keyboard,
   meta: FileText,
   outlines: PenTool,
   pcbs: CircuitBoard,
@@ -106,15 +107,15 @@ type RowProps = Readonly<{
 }>
 
 function workspaceShortcut(row: TreeRow) {
-  return row.depth === 0
-    ? `${workspaceShortcuts[row.path[0] as keyof typeof workspaceShortcuts]} or `
-    : ''
+  const shortcut =
+    workspaceShortcuts[row.path[0] as keyof typeof workspaceShortcuts]
+  return row.path.length === 1 && shortcut ? `${shortcut} or ` : ''
 }
 
 function TreeButton({ row, handlers, tabStop }: RowProps) {
   const Icon = glyph(row)
   const shortcut = workspaceShortcut(row)
-  const unavailable = row.hidden && row.depth > 0
+  const unavailable = row.hidden && row.path.length > 1
   const label = [row.label, row.detail].filter(Boolean).join(' · ')
   const title = `${label} (${unavailable ? 'hidden' : shortcut + 'Enter'})`
   return (
@@ -183,7 +184,9 @@ function TreeItem(props: RowProps) {
     >
       {row.branch && <TreeToggle row={row} handlers={handlers} />}
       <TreeButton {...props} />
-      <VisibilityButton row={row} handlers={handlers} />
+      {row.path[0] !== 'keyboard' && (
+        <VisibilityButton row={row} handlers={handlers} />
+      )}
     </div>
   )
 }

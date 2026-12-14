@@ -8,6 +8,7 @@ import type {
 } from 'react'
 import {
   ancestorIds,
+  keyboardId,
   layerNavigation,
   layerPath,
   layerSelection,
@@ -22,7 +23,7 @@ import type { editorHandlers } from './editor'
 const tree = Record({
   visible: true,
   hidden: Set<string>(),
-  expanded: Set(['["points"]']),
+  expanded: Set([keyboardId, '["points"]']),
   previous: '',
   focused: '',
 })
@@ -122,6 +123,7 @@ export function treeHandlers(
   }
 
   function changeVisibility(path: Path) {
+    if (path[0] === 'keyboard') return
     const id = JSON.stringify(path)
     const hidden = current.hidden.has(id)
       ? current.hidden.remove(id)

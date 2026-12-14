@@ -7,6 +7,9 @@ import { samePath } from './shapes'
 import { reviseSelection, type SelectionMode } from './marquee'
 import { isHidden } from './visibility'
 
+export const keyboardPath: Path = ['keyboard']
+export const keyboardId = JSON.stringify(keyboardPath)
+
 export type TreeRow = Readonly<{
   path: Path
   label: string
@@ -34,6 +37,8 @@ function pointPath(path: Path): Path {
 
 export function layerPath(path: Path): Path {
   switch (path[0]) {
+    case 'keyboard':
+      return keyboardPath
     case 'points':
       return pointPath(path)
     case 'pcbs':
@@ -78,15 +83,19 @@ export function treeChoice(
   mode: SelectionMode,
 ) {
   if (mode !== 'add') return reviseSelection(selection, [path], mode)
-  return selection.filterNot((p) => samePath(p, path)).push(path)
+  if (path[0] === 'keyboard') return List([path])
+  return selection
+    .filterNot((p) => p[0] === 'keyboard' || samePath(p, path))
+    .push(path)
 }
 
 export function ancestorIds(selection: List<Path>) {
+  const layers = selection.filterNot((path) => path[0] === 'keyboard')
   return Set(
-    selection.flatMap((p) =>
+    layers.flatMap((p) =>
       p.slice(1).map((_, i) => JSON.stringify(p.slice(0, i + 1))),
     ),
-  )
+  ).union(layers.isEmpty() ? [] : [keyboardId])
 }
 
 function withInherited(config: Config, board: Board) {
@@ -142,7 +151,8 @@ function pointLayers(config: Config, path: Path): Layer[] {
 
 function layers(config: Config, path: Path): Layer[] {
   const area = path[0] as Workspace
-  if (!area)
+  if (!area) return [{ path: keyboardPath, label: 'Keyboard' }]
+  if (path[0] === 'keyboard')
     return (['points', 'outlines', 'pcbs', 'cases'] as const).map((a) => ({
       path: [a],
       label: workspaces[a],
@@ -189,7 +199,7 @@ export function treeRows(
         expanded: branch && expanded.has(id),
         selected: marked.has(id),
         active: active !== undefined && samePath(active, path),
-        inherited: depth > 0 && !config.hasIn(path),
+        inherited: path.length > 1 && !config.hasIn(path),
         hidden: isHidden(hidden, path),
         hiddenHere: hidden.has(id),
       }

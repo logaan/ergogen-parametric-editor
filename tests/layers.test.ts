@@ -10,6 +10,8 @@ import {
 import { read, type Board } from '../src/models/design'
 import {
   ancestorIds,
+  keyboardId,
+  keyboardPath,
   layerNavigation,
   layerSelection,
   treeChoice,
@@ -75,7 +77,7 @@ describe('Layers', () => {
     const board = await layout()
     const selection = List<Path>([top])
     const rows = treeRows(source, board, selection, ancestorIds(selection))
-    const keys = rows.filter((row) => row.depth === 3)
+    const keys = rows.filter((row) => row.depth === 4)
     expect(keys.map((row) => row.label).toArray()).toEqual([
       'top',
       'home',
@@ -184,9 +186,13 @@ describe('Layers', () => {
       source,
       board,
       selection,
-      Set([JSON.stringify(points)]),
+      Set([keyboardId, JSON.stringify(points)]),
     )
-    expect(layerNavigation(expanded, points, 'ArrowUp')).toBeUndefined()
+    expect(layerNavigation(expanded, keyboardPath, 'ArrowUp')).toBeUndefined()
+    expect(layerNavigation(expanded, points, 'ArrowUp')).toEqual({
+      action: 'focus',
+      path: keyboardPath,
+    })
     expect(layerNavigation(expanded, top, 'ArrowLeft')).toEqual({
       action: 'focus',
       path: column,
@@ -209,7 +215,7 @@ describe('Layers', () => {
     })
     expect(layerNavigation(expanded, top, 'Home')).toEqual({
       action: 'focus',
-      path: points,
+      path: keyboardPath,
     })
     expect(layerNavigation(expanded, top, 'End')).toEqual({
       action: 'focus',
@@ -222,6 +228,12 @@ describe('Layers', () => {
     expect(treeChoice(start, edge, 'replace').toArray()).toEqual([edge])
     expect(treeChoice(start, home, 'add').toArray()).toEqual([top, home])
     expect(treeChoice(start, top, 'remove').toArray()).toEqual([home])
+    expect(treeChoice(start, keyboardPath, 'add').toArray()).toEqual([
+      keyboardPath,
+    ])
+    expect(treeChoice(List([keyboardPath]), home, 'add').toArray()).toEqual([
+      home,
+    ])
   })
 })
 
@@ -231,9 +243,10 @@ describe('Layer visibility', () => {
       OrderedMap(),
       initialEditor.current.board,
       List(),
-      Set(),
+      initialTree.expanded,
     )
     expect(rows.map((row) => [row.label, row.branch]).toArray()).toEqual([
+      ['Keyboard', true],
       ['Points', false],
       ['Outlines', false],
       ['PCBs', false],
