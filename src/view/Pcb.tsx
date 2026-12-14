@@ -1,4 +1,4 @@
-import type { Set } from 'immutable'
+import { Set } from 'immutable'
 import { Crosshair, Layers2, RotateCcw, RotateCw, X } from 'lucide-react'
 import { canPlaceFootprint, pcbDrag, type pcbHandlers } from '../controllers/pcb'
 import type { ToolProps } from '../controllers/tools'
@@ -35,12 +35,13 @@ function hasFootprintArt(footprint: PcbFootprint) {
   return footprint.pads.length + footprint.shapes.length + footprint.texts.length > 0
 }
 
-function Footprint({ footprint, path, layer, flipped, selected, handles, delta }: Readonly<{
+function Footprint({ footprint, path, layer, flipped, selected, faded, handles, delta }: Readonly<{
   footprint: PcbFootprint
   path: Path
   layer: string
   flipped: boolean
   selected: boolean
+  faded: boolean
   handles?: boolean
   delta?: PcbPose
 }>) {
@@ -68,20 +69,22 @@ function Footprint({ footprint, path, layer, flipped, selected, handles, delta }
     role="button" tabIndex={0} aria-pressed={selected}
     aria-label={`${footprint.group} placement ${footprint.index + 1}`}>
     <title>{footprint.group} placement {footprint.index + 1} · Select (Enter or Space)</title>
-    {shapes.map((shape, index) => <path key={index} className="pcb-print"
-      d={shape.d} strokeWidth={Math.max(.12, shape.width)}
-      data-filled={shape.filled} data-layer={shape.layer} />)}
-    {pads.map((pad, index) => <Pad key={index} pad={pad} />)}
-    {texts.map((text, index) => <FootprintText key={index} text={text} />)}
+    <g data-faded-pcb-art={faded || undefined}>
+      {shapes.map((shape, index) => <path key={index} className="pcb-print"
+        d={shape.d} strokeWidth={Math.max(.12, shape.width)}
+        data-filled={shape.filled} data-layer={shape.layer} />)}
+      {pads.map((pad, index) => <Pad key={index} pad={pad} />)}
+      {texts.map((text, index) => <FootprintText key={index} text={text} />)}
+    </g>
     <circle className="pcb-center-target" r={3} />
     {(selected || !hasArt) && <path className="pcb-origin" d="M -2.4 0 H 2.4 M 0 -2.4 V 2.4" />}
 
   </g>
 }
 
-type SceneProps = Props & { hidden: Set<string>; editing: boolean; flipped: boolean }
+type SceneProps = Props & { hidden: Set<string>; faded?: Set<string>; editing: boolean; flipped: boolean }
 
-function BoardLayers({ pcb, config, path, tool, hidden, flipped, handles }: SceneProps & { pcb: PcbBoard; handles?: boolean }) {
+function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), flipped, handles }: SceneProps & { pcb: PcbBoard; handles?: boolean }) {
   const { name } = pcb
   const active = path[0] === 'pcbs' && path[1] === name
   const group = active && isFootprintPath(path) ? String(path[3]) : undefined
@@ -99,6 +102,7 @@ function BoardLayers({ pcb, config, path, tool, hidden, flipped, handles }: Scen
         return <path key={outline.name} className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
           data-layer-path={JSON.stringify(target)}
           data-selected={selectedOutlines.has(outline.name)}
+          data-faded-pcb-art={isHidden(faded, target) || undefined}
           d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`}>
           <title>{outline.name}, {outline.layer} · Select (Enter or Space)</title>
         </path>
@@ -110,6 +114,7 @@ function BoardLayers({ pcb, config, path, tool, hidden, flipped, handles }: Scen
         return <Footprint key={`${footprint.group}:${footprint.index}`} path={target}
           footprint={footprint} layer={side} flipped={flipped}
           selected={footprint.group === group || selectedFootprints.has(footprint.group)}
+          faded={isHidden(faded, target)}
           handles={handles}
           delta={preview?.get(footprint.group)} />
       })}

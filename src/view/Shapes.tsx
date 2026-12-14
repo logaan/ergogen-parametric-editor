@@ -31,7 +31,7 @@ function Sketch({ tool }: Pick<Props, 'tool'>) {
   )
 }
 
-type SceneProps = Props & { hidden: Set<string>; editing: boolean }
+type SceneProps = Props & { hidden: Set<string>; faded?: Set<string>; editing: boolean }
 
 export function Shapes(props: SceneProps & { area: 'outlines' | 'cases'; handles?: boolean }) {
   const { handlers, area, handles, editing } = props

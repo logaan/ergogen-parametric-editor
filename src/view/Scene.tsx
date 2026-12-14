@@ -2,11 +2,13 @@ import type { Set } from 'immutable'
 import type { pcbHandlers } from '../controllers/pcb'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { ToolProps } from '../controllers/tools'
+import { keyboardId } from '../models/layerTree'
 import { Pcb, PcbPlacement } from './Pcb'
 import { Shapes, ShapeSketch } from './Shapes'
 
 type Props = ToolProps & {
   hidden: Set<string>
+  faded?: Set<string>
   editing: boolean
   flipped: boolean
   shapes: ReturnType<typeof shapeHandlers>
@@ -14,12 +16,13 @@ type Props = ToolProps & {
 }
 
 export function Scene(props: Props & { handles?: boolean }) {
-  const pcb = <Pcb {...props} handlers={props.pcb} />
+  const faded = props.faded?.has(keyboardId) ? undefined : props.faded
+  const pcb = <Pcb {...props} faded={faded} handlers={props.pcb} />
   return (
     <>
-      <Shapes {...props} handlers={props.shapes} area="cases" />
+      <Shapes {...props} faded={faded} handlers={props.shapes} area="cases" />
       {!props.flipped && pcb}
-      <Shapes {...props} handlers={props.shapes} area="outlines" />
+      <Shapes {...props} faded={faded} handlers={props.shapes} area="outlines" />
       {props.flipped && pcb}
     </>
   )

@@ -1,4 +1,4 @@
-import type { Set } from 'immutable'
+import { Set } from 'immutable'
 import { isHidden } from '../models/visibility'
 import type { ToolProps } from '../controllers/tools'
 import {
@@ -165,6 +165,7 @@ function Instances({
   tool,
   drag,
   handles,
+  faded,
 }: Readonly<{
   part: OutlinePart
   index: number
@@ -172,6 +173,7 @@ function Instances({
   tool: ToolProps['tool']
   handles?: boolean
   drag?: ShapeDrag
+  faded: boolean
 }>) {
   const marked = tool.selection.some((path) => samePath(path, part.path))
   return part.instances.map((geometry, entry) => {
@@ -199,6 +201,7 @@ function Instances({
             data-shape-index={index}
             data-shape-instance={entry}
             data-selected={selected || marked}
+            data-faded-shape={faded || undefined}
             data-operation={part.operation}
           >
             <title>{part.path[1]} · {part.kind} {part.path[2]} · Move with arrow keys</title>
@@ -209,7 +212,7 @@ function Instances({
   })
 }
 
-export function ShapesOutline({ board, path, tool, hidden, handles }: ToolProps & { hidden: Set<string>; handles?: boolean }) {
+export function ShapesOutline({ board, path, tool, hidden, faded = Set<string>(), handles }: ToolProps & { hidden: Set<string>; faded?: Set<string>; handles?: boolean }) {
   const drag = shapeDrag(tool.drag)
   const parts = board.shapes.outlines
   const groups = board.outlines.keySeq().toOrderedSet().union(parts.map((part) => String(part.path[1])))
@@ -218,8 +221,12 @@ export function ShapesOutline({ board, path, tool, hidden, handles }: ToolProps 
     if (isHidden(hidden, group)) return null
     const data = board.outlines.get(outline)
     const compositeVisible = !handles && data && !parts.some((part) => part.path[1] === outline && isHidden(hidden, part.path))
+    const fadeGroup = !handles && isHidden(faded, group)
     return (
-      <g key={outline}>
+      <g
+        key={outline}
+        data-faded-shape={fadeGroup || undefined}
+      >
         {compositeVisible && (
           <path
             className="shape-composite"
@@ -240,6 +247,7 @@ export function ShapesOutline({ board, path, tool, hidden, handles }: ToolProps 
               tool={tool}
               drag={drag}
               handles={handles}
+              faded={!fadeGroup && isHidden(faded, part.path)}
             />
           ),
         ).reverse()}

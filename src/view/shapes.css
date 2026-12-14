@@ -1,3 +1,7 @@
+[data-faded-shape] {
+  opacity: 0.5;
+}
+
 .shape-composite,
 .shape-part,
 .shape-selection,

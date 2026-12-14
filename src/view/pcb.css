@@ -1,3 +1,7 @@
+[data-faded-pcb-art] {
+  opacity: 0.5;
+}
+
 .pcb-overlay {
   --pcb-outline: #4d645b;
   --pcb-front: #15746e;
@@ -74,9 +78,9 @@
   stroke-width: .12;
 }
 
-.pcb-footprint:hover > .pcb-print,
-.pcb-footprint:focus-visible > .pcb-print,
-.pcb-footprint[data-selected='true'] > .pcb-print,
+.pcb-footprint:hover .pcb-print,
+.pcb-footprint:focus-visible .pcb-print,
+.pcb-footprint[data-selected='true'] .pcb-print,
 .pcb-footprint:hover .pcb-pad,
 .pcb-footprint:focus-visible .pcb-pad,
 .pcb-footprint[data-selected='true'] .pcb-pad {
