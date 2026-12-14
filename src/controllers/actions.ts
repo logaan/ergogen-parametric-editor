@@ -20,6 +20,15 @@ import type { canvasHandlers } from './canvas'
 import type { Path } from '../models/tree'
 
 type Bound = Action & { run: () => void }
+export const workspaceShortcuts: Readonly<Record<Workspace, string>> = {
+  keys: 'K',
+  points: 'P',
+  outlines: 'O',
+  pcbs: 'B',
+  cases: 'C',
+  units: 'U',
+  meta: 'M',
+}
 type Inputs = {
   state: Editor
   handlers: ReturnType<typeof editorHandlers>
@@ -29,7 +38,10 @@ type Inputs = {
   pcb: ReturnType<typeof pcbHandlers>
   clips: List<Clip>
   setClips: Dispatch<SetStateAction<List<Clip>>>
-  pages: ReturnType<typeof import('./navigation').navigation>
+  pages: Pick<
+    ReturnType<typeof import('./navigation').navigation>,
+    'search' | 'help' | 'onNew'
+  >
   toggleLayers: () => void
   dirty: boolean
 }
@@ -140,9 +152,8 @@ function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
   const { config, board, path, tool, setTool, commit, choose } = handlers.tools
   const mode = bind('Workspaces')
   const point = bind('Points')
-  const keys = ['Q', 'W', 'E', 'R', 'T', 'U', 'M']
-  const areas = (Object.keys(workspaces) as Workspace[]).map((name, index) =>
-    mode(name, 'Edit ' + workspaces[name], keys[index], () =>
+  const areas = (Object.keys(workspaces) as Workspace[]).map((name) =>
+    mode(name, 'Edit ' + workspaces[name], workspaceShortcuts[name], () =>
       choose(workspacePath(config, name)),
     ),
   )
@@ -177,8 +188,8 @@ function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
   return [
     ...areas,
     ...pointModes,
-    point('column', 'Add column', 'C', points.addColumn, !hasZone),
-    point('row', 'Add row', 'A', points.addRow, !hasZone),
+    point('column', 'Add column', 'Shift+C', points.addColumn, !hasZone),
+    point('row', 'Add row', 'Shift+R', points.addRow, !hasZone),
     add('new-outline', 'outlines', 'New outline'),
     ...['rectangle', 'circle', 'hull', 'keycaps', 'polygon', 'outline'].map(
       (kind) => add(kind, 'outlines', 'Add ' + kind),
@@ -219,7 +230,7 @@ function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
     bind('PCBs')(
       'place',
       'Place footprint',
-      'P',
+      'Shift+P',
       pcb.onPlace,
       !isFootprintPath(path) || !canPlaceFootprint(config, path),
     ),
@@ -259,7 +270,7 @@ function generalActions({
     help('search', 'Find an action', '/', pages.search),
     help('help', 'Keyboard shortcuts', '?', pages.help),
     app('new', 'New board', 'N', pages.onNew),
-    app('open', 'Open configuration', 'O', () =>
+    app('open', 'Open configuration', 'Mod+O', () =>
       document.querySelector<HTMLInputElement>('.open input')?.click(),
     ),
     app(
@@ -328,16 +339,12 @@ export function actionsFor(input: Inputs) {
 
 function combo(event: KeyboardEvent) {
   const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
-  const shift =
-    event.shiftKey && (key.length > 1 || event.ctrlKey || event.metaKey)
-  return (
-    (event.metaKey || event.ctrlKey ? 'Mod+' : '') +
-    (shift ? 'Shift+' : '') +
-    key
-  )
+  const mod = event.metaKey || event.ctrlKey ? 'Mod+' : ''
+  const shift = event.shiftKey && /\p{L}/u.test(key) ? 'Shift+' : ''
+  return mod + shift + key
 }
 
-function binding(event: KeyboardEvent, actions: Action[]) {
+export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
   const name = combo(event)
   const aliases: Record<string, string> = {
     'Mod+Y': 'Mod+Shift+Z',
@@ -345,6 +352,7 @@ function binding(event: KeyboardEvent, actions: Action[]) {
     Backspace: 'Delete',
   }
   if (
+    event.target &&
     event.target instanceof Element &&
     event.target.closest('input,textarea,select,[contenteditable]') &&
     name !== 'Mod+Enter'
@@ -359,9 +367,13 @@ export function listen(
   controller: ReturnType<typeof actionsFor>,
 ) {
   function pageKey(event: KeyboardEvent) {
-    if (event.key === 'Escape') return back()
-    if (screen !== 'new' || event.repeat) return
-    const action = binding(event, controller.actions)
+    if (event.repeat) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      return back()
+    }
+    if (screen !== 'new') return
+    const action = keyboardAction(event, controller.actions)
     if (action && ['open', 'search', 'help'].includes(action.id)) {
       event.preventDefault()
       controller.execute(action.id)
@@ -370,7 +382,7 @@ export function listen(
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey) return
     if (screen !== 'editor') return pageKey(event)
-    const action = binding(event, controller.actions)
+    const action = keyboardAction(event, controller.actions)
     if (!action) return
     if (action.disabled && action.shortcut === 'Enter') return
     event.preventDefault()

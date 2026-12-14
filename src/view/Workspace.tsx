@@ -14,6 +14,7 @@ import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
 import { workspaces, type Workspace } from '../models/objects'
+import { workspaceShortcuts } from '../controllers/actions'
 import { footprintDefaults } from '../models/pcb'
 import { Points, PointsTools } from './Points'
 import { Pcb, PcbTools } from './Pcb'
@@ -44,7 +45,8 @@ export function Modes({ properties, path }: Props) {
           <button
             type="button"
             aria-label={workspaces[area]}
-            title={workspaces[area]}
+            aria-keyshortcuts={workspaceShortcuts[area]}
+            title={`${workspaces[area]} (${workspaceShortcuts[area]})`}
             data-area={area}
             key={area}
             aria-pressed={(path[0] ?? 'keys') === area}

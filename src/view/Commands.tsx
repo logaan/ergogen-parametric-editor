@@ -1,4 +1,4 @@
-import { Command, Search, X } from 'lucide-react'
+import { ArrowLeft, Keyboard, Search } from 'lucide-react'
 import type {
   Action,
   CommandsState,
@@ -12,28 +12,37 @@ type Props = {
   handlers: ReturnType<typeof commandHandlers>
 }
 
+const keyLabels: Record<string, string> = {
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  Escape: 'Esc',
+}
+
 function Shortcut({ value }: { value?: string }) {
   if (!value) return null
-  return <kbd>{value}</kbd>
+  const keys = value === '+' ? [value] : value.split('+')
+  return (
+    <span className="command-key-chord" aria-label={value}>
+      {keys.map((key, index) => (
+        <kbd key={`${key}-${index}`}>{keyLabels[key] ?? key}</kbd>
+      ))}
+    </span>
+  )
 }
 
 function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
   return (
     <>
-      <div className="command-tips">
-        <p>
-          Mod means ⌘ on Mac and Ctrl elsewhere. Text fields keep their native
-          editing shortcuts.
-        </p>
-        <p>
-          Drag empty space to select. Shift adds and Alt removes. Double-click
-          to enter a group and click outside to go up.
-        </p>
-      </div>
+      <p className="command-intro">
+        Use <kbd>⌘</kbd> on Mac or <kbd>Ctrl</kbd> elsewhere for shortcuts
+        marked <kbd>Mod</kbd>.
+      </p>
       <div className="command-shortcuts">
         {groups.entrySeq().map(([name, actions]) => (
-          <section key={name}>
-            <h3>{name}</h3>
+          <section key={name} className="command-shortcut-group">
+            <h2>{name}</h2>
             <dl>
               {actions.map((action) => (
                 <div key={action.id}>
@@ -47,6 +56,14 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
           </section>
         ))}
       </div>
+      <section className="command-pointer-help" aria-label="Canvas selection">
+        <h2>Canvas selection</h2>
+        <p>
+          Drag empty space to select. Hold <kbd>Shift</kbd> to add to a
+          selection or <kbd>Alt</kbd> to remove from it. Double-click a group to
+          enter it, or click outside to go up.
+        </p>
+      </section>
     </>
   )
 }
@@ -55,6 +72,9 @@ function SearchActions({ state, handlers }: Pick<Props, 'state' | 'handlers'>) {
   const { index, results } = handlers
   return (
     <>
+      <p className="command-intro">
+        Find tools, switch workspaces, and run editor commands.
+      </p>
       <label className="command-search">
         <Search aria-hidden="true" />
         <input
@@ -65,48 +85,60 @@ function SearchActions({ state, handlers }: Pick<Props, 'state' | 'handlers'>) {
             index >= 0 ? 'command-option-' + index : undefined
           }
           aria-autocomplete="list"
-          aria-expanded="true"
+          aria-expanded={results.length > 0}
           role="combobox"
           placeholder="Search actions…"
           spellCheck={false}
           value={state.query}
           onChange={handlers.onChange}
+          onKeyDown={handlers.onSearchKey}
         />
       </label>
-      <div
-        id="command-results"
-        className="command-results"
-        role="listbox"
-        aria-label="Actions"
-      >
-        {results.map((action, position) => (
-          <button
-            key={action.id}
-            id={'command-option-' + position}
-            type="button"
-            role="option"
-            data-action={action.id}
-            tabIndex={-1}
-            disabled={action.disabled}
-            aria-selected={position === index}
-            onClick={handlers.onChoose}
-          >
-            <span className="command-result-name">
-              {action.label}
-              <small>{action.group}</small>
+      <div className="command-results-panel">
+        <div className="command-results-heading">
+          <span role="status">
+            {results.length} {results.length === 1 ? 'action' : 'actions'}
+          </span>
+          <div className="command-keys">
+            <span>
+              <Shortcut value="↑ ↓" /> Navigate
             </span>
-            <Shortcut value={action.shortcut} />
-          </button>
-        ))}
-      </div>
-      {!results.length && (
-        <p className="command-empty" role="status">
-          No matching actions
-        </p>
-      )}
-      <div className="command-keys">
-        <Shortcut value="↑ ↓" /> Navigate <Shortcut value="Enter" /> Run{' '}
-        <Shortcut value="Esc" /> Close
+            <span>
+              <Shortcut value="Enter" /> Run
+            </span>
+          </div>
+        </div>
+        <div
+          id="command-results"
+          className="command-results"
+          role="listbox"
+          aria-label="Actions"
+        >
+          {results.map((action, position) => (
+            <button
+              key={action.id}
+              id={'command-option-' + position}
+              type="button"
+              role="option"
+              data-action={action.id}
+              tabIndex={-1}
+              disabled={action.disabled}
+              aria-selected={position === index}
+              onClick={handlers.onChoose}
+            >
+              <span className="command-result-name">
+                {action.label}
+                <small>{action.group}</small>
+              </span>
+              <Shortcut value={action.shortcut} />
+            </button>
+          ))}
+        </div>
+        {!results.length && (
+          <p className="command-empty">
+            No matching actions. Try a different name or workspace.
+          </p>
+        )}
       </div>
     </>
   )
@@ -116,35 +148,42 @@ export function Commands({ state, handlers }: Props) {
   if (!state.mode) return null
   const search = state.mode === 'search'
   return (
-    <dialog
-      className="command-dialog"
-      aria-labelledby="command-dialog-title"
-      ref={handlers.dialogRef}
+    <div
+      className="commands-page"
+      key={state.mode}
       onKeyDown={handlers.onKeyDown}
-      onCancel={handlers.onClose}
-      onClick={handlers.onBackdrop}
     >
-      <div className="command-content">
-        <div className="command-heading">
-          <h2 id="command-dialog-title">
-            <Command aria-hidden="true" />
-            {search ? 'Command search' : 'Keyboard shortcuts'}
-          </h2>
+      <header className="commands-header">
+        <div className="commands-header-inner">
+          <div className="commands-brand">
+            <Keyboard aria-hidden="true" />
+            Ergogen Studio
+          </div>
           <button
-            className="command-close"
             type="button"
-            aria-label="Close"
-            onClick={handlers.onClose}
+            className="commands-back"
+            autoFocus={!search}
+            aria-keyshortcuts="Escape"
+            onClick={handlers.onBack}
           >
-            <X aria-hidden="true" />
+            <ArrowLeft aria-hidden="true" /> Back
           </button>
         </div>
+      </header>
+      <main
+        className="commands-main"
+        data-page={state.mode}
+        aria-labelledby="commands-title"
+      >
+        <h1 id="commands-title">
+          {search ? 'Command search' : 'Keyboard shortcuts'}
+        </h1>
         {search ? (
           <SearchActions state={state} handlers={handlers} />
         ) : (
           <ShortcutList groups={handlers.groups} />
         )}
-      </div>
-    </dialog>
+      </main>
+    </div>
   )
 }
