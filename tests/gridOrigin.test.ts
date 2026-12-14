@@ -7,7 +7,9 @@ import {
 } from '../src/controllers/navigation'
 import { makeTool } from '../src/controllers/tools'
 import { clicked, groupSelection } from '../src/models/hierarchy'
-import { keyPath, type Key } from '../src/models/design'
+import { initialGrid, snapPoint, workspaceGrid } from '../src/models/grid'
+import { toWorkspace } from '../src/models/arrangement'
+import { type Key } from '../src/models/design'
 import type { Path } from '../src/models/tree'
 
 const zone = ['points', 'zones', 'matrix']
@@ -81,63 +83,33 @@ function translate(session: Session) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('selection grid origin', () => {
-  it('anchors the column once, even when the same group is grabbed on a different key', () => {
-    const start = fixture()
-    const keys = start.editor.current.board
-    const selected = select(start, groupSelection(keys, bottom, zone), zone)
-    expect(selected.editor.gridOrigin).toEqual({ x: -2, y: 14 })
-    const moved = translate(translate(selected))
-    const regrabbed = select(moved, groupSelection(keys, top, zone), zone)
-    expect(regrabbed.editor.gridOrigin).toEqual({ x: -2, y: 14 })
-    const child = select(
-      regrabbed,
-      List<Path>([['keys', 'top']]),
-      keyPath(top).slice(0, 5),
-    )
-    expect(child.editor.gridOrigin).toEqual({ x: -22, y: 14 })
-    const clear = select(child, List<Path>())
-    expect(clear.editor.gridOrigin).toEqual({ x: 0, y: 0 })
-    expect(
-      select(clear, groupSelection(keys, bottom, zone), zone).editor.gridOrigin,
-    ).toEqual({ x: -12, y: 14 })
+  it('keeps snapping fixed between differently rotated selections', () => {
+    const grid = initialGrid.merge({ snap: true, width: 20, height: 20 })
+    const point = { x: 11, y: 7 }
+    for (const pivot of [bottom, thumb]) {
+      const settings = workspaceGrid(grid, pivot)
+      expect(snapPoint(point, settings)).toEqual({ x: 10, y: 5 })
+    }
   })
+
+  it('snaps a rotated and translated board to the workspace grid', () => {
+    const grid = initialGrid.merge({ snap: true, width: 20, height: 20 })
+    const placement = {
+      frame: { x: 0, y: 0, width: 40, height: 40 },
+      center: { x: 11, y: 7 }, home: { x: 0, y: 0 }, angle: 30,
+    }
+    const snapped = snapPoint({ x: 0, y: 0 }, workspaceGrid(grid, bottom, placement))
+    const result = toWorkspace(snapped, placement)
+    expect(result.x).toBeCloseTo(10)
+    expect(result.y).toBeCloseTo(5)
+  })
+
   it('keeps the active group when dragging a different selected group', () => {
     const start = fixture()
     const group = groupSelection(start.editor.current.board, top, zone)
     const mixed = group.push(['keys', 'thumb'])
     const moved = translate(select(start, mixed, zone))
     const next = select(moved, clicked(mixed, group), zone)
-    expect(next.editor.gridOrigin).toEqual({ x: 39, y: -17 })
     expect(next.editor.tool.selection.last()).toEqual(['keys', 'thumb'])
-  })
-  it('anchors a new placement when the same outline part is selected at a different instance', () => {
-    const start = fixture()
-    const current = start.editor.current
-    const path: Path = ['outlines', 'plate', 0]
-    const instances = [bottom, thumb].map((pose) => ({
-      pose,
-      frame: { ...pose },
-      vertices: [],
-      profile: '',
-    }))
-    const part = {
-      path,
-      instances,
-      kind: 'circle',
-      scale: 1,
-      operation: 'add',
-      parameters: {},
-    }
-    const board = { ...current.board, shapes: { outlines: [part], cases: [] } }
-    const session = start.set(
-      'editor',
-      start.editor.set('current', { ...current, board }),
-    )
-    const first = select(session, List([path]))
-    expect(first.editor.gridOrigin).toEqual({ x: 8, y: 14 })
-    expect(select(first, List([path]), [], 1).editor.gridOrigin).toEqual({
-      x: 39,
-      y: -17,
-    })
   })
 })

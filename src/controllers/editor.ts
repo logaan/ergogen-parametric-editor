@@ -69,7 +69,6 @@ export const initialEditor = Record({
   savedConfig: undefined as Config | undefined,
   saving: false,
   saveError: '',
-  gridOrigin: { x: 0, y: 0 } as Vector,
   current: { config: OrderedMap(), name: '', board: empty } as Snapshot,
   pending: null as Document | null,
   importPrompt: null as Document | null,

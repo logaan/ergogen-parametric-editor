@@ -69,11 +69,11 @@ import {
   syncArrangement,
   placementHandlers,
 } from './controllers/arrangement'
-import { boardPose, toWorkspace, workspaceFrame, type Layout } from './models/arrangement'
+import { boardPose, workspaceFrame, type Layout } from './models/arrangement'
 import { KeyboardOverlay, KeyboardGeometry } from './view/KeyboardPlacement'
 import { makeTool } from './controllers/tools'
 import { keyboardId, pointPaintOrder } from './models/layerTree'
-import { initialGrid } from './models/grid'
+import { initialGrid, workspaceGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
 import { Scene, SceneActions } from './view/Scene'
@@ -169,19 +169,6 @@ function breadcrumbs(
       showZones={show}
     />
   )
-}
-
-function displayGrid(
-  root: boolean,
-  placement: Placement | undefined,
-  origin: import('./models/transform').Vector,
-  angle: number,
-) {
-  if (root) return { gridAngle: 0, gridOrigin: { x: 0, y: 0 } }
-  return {
-    gridAngle: angle + (placement?.angle ?? 0),
-    gridOrigin: toWorkspace(origin, placement),
-  }
 }
 
 function dragging(
@@ -370,7 +357,7 @@ function App() {
   )
   useLayoutEffect(() => caseRenderer.render(caseView.drawing))
   const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
-  const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
+  const settings = workspaceGrid(grid, pivot, placement)
   const { center } = inspectionTarget(
     tool.focus,
     layers.selection.last(),
@@ -576,12 +563,6 @@ function App() {
           area={area}
           grid={grid}
           gridControls={gridControls}
-          {...displayGrid(
-            display.root,
-            placement,
-            settings.origin,
-            settings.angle,
-          )}
           board={board}
           selected={canvasSelection}
           viewport={viewport}

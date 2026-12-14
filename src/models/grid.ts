@@ -1,3 +1,4 @@
+import { boardPose, type Placement } from './arrangement'
 import { Record } from 'immutable'
 import { add, rotate, subtract } from './shapes'
 import type { Vector } from './transform'
@@ -32,6 +33,13 @@ export type SnapGrid = Readonly<{
 }>
 
 const worldOrigin: Vector = { x: 0, y: 0 }
+
+export function workspaceGrid(grid: Grid, pivot: Vector, placement?: Placement): SnapGrid {
+  if (!placement) return { grid, pivot, angle: 0, origin: worldOrigin }
+  const pose = boardPose(placement)
+  const origin = rotate(subtract(worldOrigin, pose), -pose.r)
+  return { grid, pivot, angle: -pose.r, origin }
+}
 
 export function setPreset(grid: Grid, preset: Preset): Grid {
   const { width, height } = preset === 'custom' ? grid : presets[preset]

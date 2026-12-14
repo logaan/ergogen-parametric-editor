@@ -47,8 +47,6 @@ function renderCanvas(
       grid,
       scene,
       gridControls: gridHandlers(grid, vi.fn()),
-      gridAngle: 0,
-      gridOrigin: { x: 0, y: 0 },
       hidden: Set<string>(),
       area: selected && 'points',
       selection: selected ? List([keyPath(selected)]) : initialEditor.tool.selection,

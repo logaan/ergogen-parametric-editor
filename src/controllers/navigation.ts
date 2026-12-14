@@ -4,9 +4,6 @@ import { flushSync } from 'react-dom'
 import type { Action } from './commands'
 import { pointWorkspace } from './pointWorkspace'
 import { initialEditor, openingDocument, type Editor } from './editor'
-import { selectionAxes } from '../models/axes'
-import { layerSelection } from '../models/layerTree'
-import { samePath } from '../models/shapes'
 import { fileSupportError } from './files'
 import { templateFromHash, templates } from '../models/templates'
 
@@ -87,35 +84,9 @@ export function openEditors(current: Session): OrderedMap<string, Editor> {
   ))
 }
 
-function sameSelection(previous: Editor, next: Editor) {
-  const a = previous.tool
-  const b = next.tool
-  if (a.instance !== b.instance || !samePath(a.focus, b.focus)) return false
-  if (a.selection === b.selection) return true
-  if (a.selection.size !== b.selection.size) return false
-  if (
-    a.selection.every((path, index) => samePath(path, b.selection.get(index)!))
-  )
-    return true
-  if (a.path.length || b.path.length) return false
-  const before = layerSelection(previous.current.board, a.selection, a.focus)
-  const after = layerSelection(next.current.board, b.selection, b.focus)
-  return (
-    before.size === after.size &&
-    before.every((path, index) => samePath(path, after.get(index)!))
-  )
-}
-
-function anchorSelection(previous: Editor, next: Editor) {
-  if (sameSelection(previous, next)) return next
-  const { selection, instance, focus } = next.tool
-  const { x, y } = selectionAxes(next.current.board, selection, instance, focus)
-  return next.set('gridOrigin', { x, y })
-}
-
 function edit(previous: Editor, action: SetStateAction<Editor>) {
   const next = typeof action === 'function' ? action(previous) : action
-  return anchorSelection(previous, pointWorkspace(next))
+  return pointWorkspace(next)
 }
 
 export function updateEditor(

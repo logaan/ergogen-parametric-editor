@@ -24,7 +24,6 @@ import {
 import { depth, inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
-import { rotate } from '../models/shapes'
 import { List, type Set } from 'immutable'
 import type { Path } from '../models/tree'
 import { keyHidden, type Visibility } from '../models/visibility'
@@ -57,8 +56,6 @@ type Props = Readonly<{
   focus?: Path
   selection: List<Path>
   area?: string | number
-  gridAngle: number
-  gridOrigin: Vector
   grid: Grid
   gridControls: ReturnType<typeof gridHandlers>
   scene?: React.ReactNode
@@ -630,13 +627,11 @@ function majorGridTile(spacing: Vector, maximum: number) {
 function MajorGrid({
   center,
   extent,
-  transform,
   coverage,
   spacing,
 }: Readonly<{
   center: Vector
   extent: number
-  transform: string
   coverage: Frame
   spacing: Vector
 }>) {
@@ -655,7 +650,6 @@ function MajorGrid({
               patternUnits="userSpaceOnUse"
               width={tile.width}
               height={tile.height}
-              patternTransform={transform}
             >
               <path className="board-grid-line" d={tile.path} />
             </pattern>
@@ -667,7 +661,6 @@ function MajorGrid({
         <path
           className="board-grid-line"
           d={boardGridLines(center, extent * 6, sparse)}
-          transform={transform}
         />
       )}
     </>
@@ -676,14 +669,10 @@ function MajorGrid({
 
 function BoardGrid({
   frame,
-  angle,
-  origin,
   zoom,
   grid,
 }: Readonly<{
   frame: Frame
-  angle: number
-  origin: Vector
   zoom: number
   grid: Grid
 }>) {
@@ -697,8 +686,7 @@ function BoardGrid({
     width: reach * 2,
     height: reach * 2,
   }
-  const transform = `translate(${origin.x} ${-origin.y}) rotate(${-angle})`
-  const center = rotate({ x: frame.x - origin.x, y: origin.y - frame.y }, angle)
+  const center = { x: frame.x, y: -frame.y }
   const minorTile = Math.max(minor.x, minor.y) <= extent * 2
   return (
     <g className="board-grid" aria-hidden="true">
@@ -711,7 +699,6 @@ function BoardGrid({
             y={-minor.y / 2}
             width={minor.x}
             height={minor.y}
-            patternTransform={transform}
           >
             <circle
               cx={minor.x / 2}
@@ -725,7 +712,6 @@ function BoardGrid({
       <MajorGrid
         center={center}
         extent={extent}
-        transform={transform}
         coverage={rect}
         spacing={major}
       />
@@ -753,8 +739,6 @@ function PlanCanvas({
   capture,
   selection,
   area,
-  gridAngle,
-  gridOrigin,
   grid,
   gridControls,
   scene,
@@ -828,8 +812,6 @@ function PlanCanvas({
           {viewport.grid && (
             <BoardGrid
               frame={frame}
-              angle={gridAngle}
-              origin={gridOrigin}
               zoom={viewport.zoom}
               grid={grid}
             />
