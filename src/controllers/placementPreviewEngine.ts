@@ -62,4 +62,3 @@ export function previewPlacements({ config, path }: PreviewInput) {
     return { positions: [], fields, error: error instanceof Error ? error.message : String(error) }
   }
 }
-
