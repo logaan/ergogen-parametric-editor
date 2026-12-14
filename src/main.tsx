@@ -1,4 +1,9 @@
-import { navigation, startSession, syncPage } from './controllers/navigation'
+import {
+  navigation,
+  startSession,
+  syncPage,
+  listenForCancel,
+} from './controllers/navigation'
 import { Discard } from './view/Discard'
 import { List } from 'immutable'
 import type { Clip } from './models/clipboard'
@@ -35,10 +40,10 @@ import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
 import type { Path } from './models/tree'
 
-function editorDisplay(state: Editor) {
+function editorDisplay(state: Editor, confirming: boolean) {
   const inspected = inspection(state)
   const pending = Boolean(state.pending)
-  const busy = pending
+  const busy = pending || confirming
   const dirty = inspected.draft !== inspected.source || !!state.tool.edits
   return {
     ...inspected,
@@ -83,7 +88,7 @@ function App() {
     pages.requestDiscard,
   )
   const { selected, scope, draft, pending, busy, dirty, disableDownload } =
-    editorDisplay(state)
+    editorDisplay(state, !!session.proceed)
   const { board, name } = state.current
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
@@ -119,7 +124,14 @@ function App() {
     pages,
     dirty,
   })
-  useEffect(() => listen(screen, pages.back, shortcuts))
+  useEffect(() =>
+    session.proceed
+      ? listenForCancel(pages.cancel)
+      : listen(screen, pages.back, shortcuts),
+  )
+  const confirmation = session.proceed && (
+    <Discard onDiscard={pages.discard} onCancel={pages.cancel} />
+  )
   const commandPage = commandHandlers(
     commands,
     setCommands,
@@ -131,14 +143,13 @@ function App() {
     return (
       <Gallery
         {...handlers}
+        confirmation={confirmation}
         hasBoard={!!id}
         pending={pending}
         error={state.error}
         onClose={pages.resume}
       />
     )
-  if (screen === 'discard')
-    return <Discard onDiscard={pages.discard} onCancel={pages.back} />
   if (commands.mode)
     return (
       <Commands
@@ -149,14 +160,16 @@ function App() {
     )
   return (
     <>
-      <Header
-        onNew={pages.onNew}
-        help={shortcuts.help}
-        search={shortcuts.search}
-        name={name}
-        {...handlers}
-        disabled={disableDownload}
-      />
+      {confirmation ?? (
+        <Header
+          onNew={pages.onNew}
+          help={shortcuts.help}
+          search={shortcuts.search}
+          name={name}
+          {...handlers}
+          disabled={disableDownload}
+        />
+      )}
       {tree.visible && (
         <div id="layer-pane" className="layer-pane" inert={busy}>
           <LayerTree rows={layers.rows} handlers={layers} />

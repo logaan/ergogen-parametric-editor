@@ -9,7 +9,6 @@ const titles = {
   editor: 'Editor',
   help: 'Keyboard shortcuts',
   search: 'Command search',
-  discard: 'Unapplied edits',
 }
 export type Screen = keyof typeof titles
 const hashes: { [K in Screen]: string } = {
@@ -17,7 +16,6 @@ const hashes: { [K in Screen]: string } = {
   editor: '#editor',
   help: '#shortcuts',
   search: '#search',
-  discard: '#discard',
 }
 type Proceed = () => void
 const session = Record({
@@ -31,21 +29,16 @@ const session = Record({
 export type Session = ReturnType<typeof session>
 type SetSession = Dispatch<SetStateAction<Session>>
 
-export function fromHash(
-  hash: string,
-  hasBoard: boolean,
-  canDiscard: boolean,
-): Screen {
+export function fromHash(hash: string, hasBoard: boolean): Screen {
   const screen = (Object.keys(hashes) as Screen[]).find(
     (key) => hashes[key] === hash,
   )
-  if (screen === 'discard' && !canDiscard) return hasBoard ? 'editor' : 'new'
   if (!hasBoard && screen !== 'help' && screen !== 'search') return 'new'
   return screen ?? 'new'
 }
 
 export function startSession() {
-  return session({ screen: fromHash(location.hash, false, false) })
+  return session({ screen: fromHash(location.hash, false) })
 }
 
 function save(current: Session) {
@@ -86,9 +79,10 @@ export function restore(current: Session, hash: string, id: string) {
           proceed: undefined,
         })
       : current
-  const screen = fromHash(hash, !!next.id, !!next.proceed)
+  const screen = fromHash(hash, !!next.id)
   return next.merge({
     screen,
+    proceed: undefined,
     opened: false,
     editor: next.editor.pending?.opened
       ? next.editor.set('pending', null)
@@ -108,7 +102,8 @@ function write(screen: Screen, id: string, replace = false) {
 export function syncPage(current: Session, set: SetSession, reset: () => void) {
   const { screen, id } = current
   if (current.opened) {
-    write('editor', id, screen === 'discard')
+    write('editor', id)
+    window.scrollTo(0, 0)
     reset()
     set((value) => value.merge({ screen: 'editor', opened: false }))
     return
@@ -127,16 +122,16 @@ export function syncPage(current: Session, set: SetSession, reset: () => void) {
 
 export function navigation(current: Session, set: SetSession) {
   const { id, screen, proceed } = current
-  function go(target: Screen, callback?: Proceed, replace = false) {
+  function go(target: Screen, replace = false) {
     if (target === screen) return
     write(target, id, replace)
-    set((value) => value.merge({ screen: target, proceed: callback }))
+    set((value) => value.merge({ screen: target, proceed: undefined }))
     window.scrollTo(0, 0)
   }
   function back() {
     const target = id ? 'editor' : 'new'
     if (history.state?.from) history.back()
-    else go(target, undefined, true)
+    else go(target, true)
   }
   function resume() {
     if (history.state?.from === hashes.editor) history.back()
@@ -148,8 +143,11 @@ export function navigation(current: Session, set: SetSession) {
       ['new', 'open', 'help'].includes(action.id),
     )
   }
+  function cancel() {
+    set((value) => value.set('proceed', undefined))
+  }
   function discard() {
-    go('editor', undefined, true)
+    cancel()
     proceed?.()
   }
   function run(execute: (id: string) => void) {
@@ -170,9 +168,19 @@ export function navigation(current: Session, set: SetSession) {
     back,
     discard,
     run,
-    requestDiscard: (resume: Proceed) => go('discard', resume),
+    cancel,
+    requestDiscard: (resume: Proceed) =>
+      set((value) => value.set('proceed', resume)),
     onNew: () => go('new'),
     help: () => go('help'),
     search: () => go('search'),
   }
+}
+
+export function listenForCancel(cancel: () => void) {
+  function keydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') cancel()
+  }
+  window.addEventListener('keydown', keydown)
+  return () => window.removeEventListener('keydown', keydown)
 }
