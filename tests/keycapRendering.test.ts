@@ -35,16 +35,12 @@ it('leaves a half millimetre gap on Tiny20 and retains an explicit resize per ax
   expect(output.keys.find((key) => key.name === bottom.name)).toEqual(bottom)
 })
 
-it('uses the actual Corney Island keycap outline, leaving tags alone without that outline', async () => {
+it('keeps Corney Island outline geometry separate from point dimensions', async () => {
   const config = example('Corney Island')
   const thumb = (key: { name: string }) => key.name === 'thumbfan_c6_r0'
   const board = await generate(config.toJS())
-  expect(board.keys.find(thumb)).toMatchObject({ width: 27, height: 18 })
-  expect(
-    board.keys
-      .filter((key) => key.zone === 'matrix')
-      .every((key) => key.width === 18 && key.height === 18),
-  ).toBe(true)
+  expect(board.keys.find(thumb)).toMatchObject({ width: 18, height: 18 })
+  expect(board.outlines.some(([name]) => name === '_keycaps')).toBe(true)
   const points = await generate({ points: config.toJS().points })
-  expect(points.keys.find(thumb)).toMatchObject({ width: 18, height: 18 })
+  expect(board.keys).toEqual(points.keys)
 })

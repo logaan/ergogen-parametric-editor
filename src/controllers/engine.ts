@@ -6,7 +6,6 @@ import maker from 'makerjs'
 import type { Key } from '../models/design'
 import { keycapDimensions } from '../models/keycapDimensions'
 import { keycapSizes } from './keycapEngine'
-import { outlineSizes } from './keycapOutlines'
 
 const parts = import.meta.glob('../../vendor/ceoloide/*.js', {
   eager: true,
@@ -26,7 +25,6 @@ type Generated = Awaited<ReturnType<typeof engine.process>>
 
 function renderedKeys(result: Generated): Key[] {
   const footprints = keycapSizes(result)
-  const outlines = outlineSizes(result)
   const points: Key[] = Object.entries(result.points).map(
     ([name, { x, y, r, meta }]) => ({
       name,
@@ -43,7 +41,8 @@ function renderedKeys(result: Generated): Key[] {
     }),
   )
   return points.map((key) => {
-    if (key.helper) return key
+    const footprint = footprints.get(key.name)
+    if (key.helper || !footprint) return key
     const source =
       key.mirrored && result.points[key.name.replace(/^mirror_/, '')]
     const origin = source
@@ -54,12 +53,7 @@ function renderedKeys(result: Generated): Key[] {
           row: source.meta.row,
         }
       : key
-    const size = keycapDimensions(
-      result.canonical,
-      origin,
-      outlines.get(key.name),
-      footprints.get(key.name),
-    )
+    const size = keycapDimensions(result.canonical, origin, footprint)
     return { ...key, ...size }
   })
 }
