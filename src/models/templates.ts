@@ -11,3 +11,11 @@ export const templates = OrderedMap(
       [file.slice(file.lastIndexOf('/') + 1, -5), source] as const,
   ),
 )
+
+export function templateHash(name: string) {
+  return '#template/' + encodeURIComponent(name)
+}
+
+export function templateFromHash(hash: string) {
+  return templates.keySeq().find((name) => templateHash(name) === hash)
+}

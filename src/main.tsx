@@ -243,6 +243,19 @@ function App() {
     () => cancelPanelResize(setSizes),
     [screen, keyboards.visible, details.visible],
   )
+  const {
+    selected,
+    draft,
+    pending,
+    busy,
+    dirty,
+    disableDownload,
+    diskName,
+    saved,
+    canvasSelection,
+    showCrumbs,
+    yamlDirty,
+  } = editorDisplay(state, !!session.proceed)
   const pages = navigation(session, setSession)
   const { update } = pages
   const commands = query.set(
@@ -256,7 +269,7 @@ function App() {
     setViewport((prev) => initialViewport.set('grid', prev.grid))
   useEffect(
     () => syncPage(session, setSession, resetViewport),
-    [screen, id, session.opened, session.adding, session.ids],
+    [screen, id, session.opened, session.adding, session.ids, pending],
   )
   useLayoutEffect(() => syncKeyboards(session, setKeyboards), [session.ids])
   useLayoutEffect(() => {
@@ -278,19 +291,6 @@ function App() {
     session.adding,
     (action) => pages.updateBoard(id, action),
   )
-  const {
-    selected,
-    draft,
-    pending,
-    busy,
-    dirty,
-    disableDownload,
-    diskName,
-    saved,
-    canvasSelection,
-    showCrumbs,
-    yamlDirty,
-  } = editorDisplay(state, !!session.proceed)
   const { board, name, config } = state.current
   const orderedKeys = useMemo(
     () => pointPaintOrder(config, board),
