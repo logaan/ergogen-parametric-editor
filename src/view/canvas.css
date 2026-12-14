@@ -46,8 +46,38 @@
 }
 
 .board-drawing[data-flipped],
-.board-drawing[data-flipped] .key-legend {
+.board-drawing[data-flipped] :is(.key-legend, .canvas-empty-mark) {
   transform: scaleX(-1);
+}
+
+.canvas-companion-target {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.board-canvas[data-mode='pan'] .canvas-companion-target {
+  cursor: grab;
+}
+
+.board-canvas[data-drag='pan'] .canvas-companion-target {
+  cursor: grabbing;
+}
+
+.canvas-companion-content {
+  interactivity: inert;
+  opacity: 0.76;
+}
+
+.canvas-companion-content * {
+  pointer-events: none;
+}
+
+.canvas-empty-mark {
+  fill: #69665d;
+  font-size: 3.8px;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .board-canvas[data-mode='pan'] .board-drawing,
@@ -67,7 +97,7 @@
   cursor: move;
 }
 
-.board-drawing[data-flipped]:has(.pcb-footprint)
+.board-drawing[data-flipped] .canvas-board:has(.pcb-footprint)
   .board-key:not([data-helper-point], [aria-pressed='true'], :focus-visible) {
   opacity: 0.45;
 }

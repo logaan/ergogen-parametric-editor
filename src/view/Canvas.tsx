@@ -25,11 +25,24 @@ import { depth, inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
 import { rotate } from '../models/shapes'
-import type { List, Set } from 'immutable'
+import { List, type Set } from 'immutable'
 import type { Path } from '../models/tree'
 import { keyHidden } from '../models/visibility'
 import { GridControls } from './GridControls'
 import './canvas.css'
+
+type BoardPose = Vector & Readonly<{ r?: number }>
+
+export type Companion = Readonly<{
+  id: string
+  name: string
+  board: Board
+  orderedKeys: List<Key>
+  hidden: Set<string>
+  scene: React.ReactNode
+  offset: BoardPose
+  frame?: Frame
+}>
 
 type Props = Readonly<{
   capture?: React.SVGProps<SVGSVGElement>
@@ -46,6 +59,11 @@ type Props = Readonly<{
   children?: React.ReactNode
   hidden: Set<string>
   board: Board
+  activeBoardId?: string
+  pose?: BoardPose
+  companions?: List<Companion>
+  onActivate?: React.PointerEventHandler<SVGGElement>
+  keyboardOverlay?: React.ReactNode
   orderedKeys?: List<Key>
   selected: Key | undefined
   viewport: Viewport
@@ -198,7 +216,9 @@ function CanvasTools({
   grid,
   gridControls,
   toolActive,
-}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls' | 'toolActive'>) {
+  shared,
+}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls' | 'toolActive'> & { shared: boolean }) {
+  const fit = shared ? 'Fit all boards' : 'Fit board'
   return (
     <div className="canvas-tools" role="group" aria-label="Canvas controls">
       <button
@@ -249,8 +269,8 @@ function CanvasTools({
       <span className="canvas-tool-divider" aria-hidden="true" />
       <button
         type="button"
-        aria-label="Fit board"
-        title="Fit board (F)"
+        aria-label={fit}
+        title={`${fit} (F)`}
         aria-keyshortcuts="F"
         onClick={handlers.onFit}
       >
@@ -328,6 +348,11 @@ function SelectionHandles({
   return <KeyHandles value={active} group={group} />
 }
 
+function editableNames(board: Board, inactive?: boolean) {
+  const keys = inactive ? List<Key>() : editableKeys(board.keys)
+  return keys.map((key) => key.name).toSet()
+}
+
 function BoardKeys({
   board,
   orderedKeys,
@@ -338,17 +363,16 @@ function BoardKeys({
   area,
   hidden,
   scene,
+  inactive,
 }: Pick<
   Props,
   'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden' | 'scene'
-> & { orderedKeys: List<Key> }) {
+> & { orderedKeys: List<Key>; inactive?: boolean }) {
   const drag = viewport.drag?.kind === 'pan' ? undefined : viewport.drag
   const keys = orderedKeys.filter((key) => !keyHidden(hidden, key, board))
   const picked = selectedKeys(board, selection).filter((key) => !keyHidden(hidden, key, board))
   const pivot = keysFrame(picked)
-  const editable = editableKeys(board.keys)
-    .map((key) => key.name)
-    .toSet()
+  const editable = editableNames(board, inactive)
   const leader = drag?.key ?? selected
   const points = !area || area === 'points'
   const limited = points && !!focus && focus.length >= 3
@@ -389,6 +413,51 @@ function BoardKeys({
         pivot={pivot}
       />
     </>
+  )
+}
+
+function emptyBoard(board: Board) {
+  return board.keys.isEmpty() && board.outlines.isEmpty() && !board.pcb.length && !board.shapes.cases.length
+}
+
+function EmptyBoardMark({ x, y }: Vector) {
+  return (
+    <text className="canvas-empty-mark" x={x} y={-y} textAnchor="middle" dominantBaseline="central">
+      No geometry in this configuration
+    </text>
+  )
+}
+
+function boardTransform(pose?: BoardPose) {
+  if (!pose) return
+  const { x, y, r } = pose
+  const translate = `translate(${x},${-y})`
+  return r ? `${translate} rotate(${-r})` : translate
+}
+
+const companionAccessibility = { inert: true, 'aria-hidden': true } as const
+
+function CompanionBoard({ companion, viewport, onActivate }: Readonly<{
+  companion: Companion
+  viewport: Viewport
+  onActivate: Props['onActivate']
+}>) {
+  const { id, name, board, orderedKeys, hidden, scene, offset, frame } = companion
+  const { x, y, width, height } = frame ?? keysFrame(orderedKeys) ?? padFrame()
+  return (
+    <g className="canvas-board canvas-companion" data-board-id={id}
+      transform={boardTransform(offset)} onPointerDown={onActivate}>
+      <title>{`Edit ${name}`}</title>
+      <rect className="canvas-companion-target" x={x - width / 2} y={-y - height / 2}
+        width={Math.max(width, 1)} height={Math.max(height, 1)} />
+      <g {...companionAccessibility} className="canvas-companion-content">
+        <g data-board-content={id}>
+          <BoardKeys board={board} orderedKeys={orderedKeys} hidden={hidden} scene={scene}
+            viewport={viewport} selection={List()} selected={undefined} inactive />
+        </g>
+        {emptyBoard(board) && <EmptyBoardMark x={x} y={y} />}
+      </g>
+    </g>
   )
 }
 
@@ -555,11 +624,19 @@ export function Canvas({
   children,
   hidden,
   board,
+  activeBoardId,
+  pose,
+  companions,
+  onActivate,
+  keyboardOverlay,
   orderedKeys,
   selected,
   viewport,
   handlers,
 }: Props) {
+  const shared = !!companions?.size
+  const empty = emptyBoard(board)
+  const transform = boardTransform(pose)
   const frame = viewFrame(
     viewport.frame ?? padFrame(keysFrame(board.keys)),
     viewport.offset,
@@ -613,22 +690,31 @@ export function Canvas({
             />
           )}
           <g data-scene-bounds="true">
-            <BoardKeys
-              scene={scene}
-              focus={focus}
-              area={area}
-              selection={selection}
-              board={board}
-              orderedKeys={orderedKeys ?? board.keys}
-              selected={selected}
-              viewport={viewport}
-              hidden={hidden}
-            />
+            {companions?.map((companion) => (
+              <CompanionBoard key={companion.id} companion={companion} viewport={viewport} onActivate={onActivate} />
+            ))}
+            <g className="canvas-board" data-board-id={activeBoardId} data-active-board="true" transform={transform}>
+              <g data-board-content={activeBoardId}>
+                <BoardKeys
+                  scene={scene}
+                  focus={focus}
+                  area={area}
+                  selection={selection}
+                  board={board}
+                  orderedKeys={orderedKeys ?? board.keys}
+                  selected={selected}
+                  viewport={viewport}
+                  hidden={hidden}
+                />
+              </g>
+              {shared && empty && <EmptyBoardMark x={0} y={0} />}
+            </g>
           </g>
-          <g className="overlay">{children}</g>
+          <g className="overlay" transform={transform}>{children}</g>
+          {keyboardOverlay}
         </svg>
         {crumbs}
-        {board.keys.isEmpty() && board.outlines.isEmpty() && !board.pcb.length && !board.shapes.cases.length && (
+        {!shared && empty && (
           <p className="canvas-empty">No geometry in this configuration</p>
         )}
         <CanvasTools
@@ -637,6 +723,7 @@ export function Canvas({
           grid={grid}
           gridControls={gridControls}
           toolActive={toolActive}
+          shared={shared}
         />
       </div>
       <GridControls

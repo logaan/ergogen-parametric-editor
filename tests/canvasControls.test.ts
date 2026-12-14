@@ -10,7 +10,7 @@ import { keyPath, type Board, type Key } from '../src/models/design'
 import { shapeHandlers } from '../src/controllers/shapes'
 import { pcbHandlers } from '../src/controllers/pcb'
 import { Scene } from '../src/view/Scene'
-import { Canvas } from '../src/view/Canvas'
+import { Canvas, type Companion } from '../src/view/Canvas'
 
 function renderCanvas(
   expanded: boolean,
@@ -19,6 +19,7 @@ function renderCanvas(
   board: Board = initialEditor.current.board,
   orderedKeys?: List<Key>,
   selected?: Key,
+  companions?: List<Companion>,
 ) {
   const grid = initialGrid.set('expanded', expanded)
   const viewport = initialViewport.set('flipped', flipped)
@@ -35,6 +36,11 @@ function renderCanvas(
   return renderToStaticMarkup(
     createElement(Canvas, {
       board,
+      activeBoardId: companions && 'active',
+      pose: companions && { x: 80, y: -11, r: 15 },
+      companions,
+      onActivate: vi.fn(),
+      keyboardOverlay: companions && createElement('g', { 'data-keyboard-overlay': true }),
       orderedKeys,
       grid,
       scene,
@@ -62,6 +68,30 @@ it('groups selection, grid settings and zoom in that order', () => {
   expect(renderCanvas(true)).toMatch(
     /id="canvas-grid-settings".*Show grid.*Snap to grid/,
   )
+})
+
+it('translates companion geometry within the canvas bounds and keeps its keys inert', () => {
+  const key: Key = {
+    name: 'companion_key', zone: 'matrix', column: 'inner', row: 'home', mirrored: false,
+    x: 3, y: 4, r: 0, width: 18, height: 18,
+  }
+  const board = { ...initialEditor.current.board, keys: List([key]) }
+  const companion = {
+    id: 'example', name: 'Example', board, orderedKeys: board.keys, hidden: Set<string>(),
+    scene: createElement('path', { 'data-companion-scene': true, d: 'M0 0h4' }),
+    offset: { x: 180, y: 20, r: -30 },
+  }
+  const markup = renderCanvas(false, false, true, undefined, undefined, undefined, List([companion]))
+  expect(markup).toMatch(/data-scene-bounds="true".*data-board-id="example" transform="translate\(180,-20\) rotate\(30\)"/)
+  const companionMarkup = markup.slice(markup.indexOf('data-board-id="example"'), markup.indexOf('data-board-id="active"'))
+  expect(companionMarkup).toContain('<title>Edit Example</title>')
+  expect(companionMarkup).toContain('inert="" aria-hidden="true"')
+  expect(companionMarkup).toMatch(/data-board-content="example".*class="canvas-keys".*data-key="companion_key"[^>]*data-display-only="true".*data-companion-scene/)
+  expect(companionMarkup).not.toContain('tabindex')
+  expect(companionMarkup).not.toContain('data-handle')
+  expect(markup).toMatch(/data-board-id="active" data-active-board="true" transform="translate\(80,11\) rotate\(-15\)".*data-board-content="active"/)
+  expect(markup).toContain('<g class="overlay" transform="translate(80,11) rotate(-15)"></g><g data-keyboard-overlay="true"></g>')
+  expect(markup).toContain('Fit all boards (F)')
 })
 
 it('shows which side of the board is visible and layers the keys accordingly', () => {
