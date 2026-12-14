@@ -27,8 +27,8 @@ const instructions = {
 export function PointsTools({ config, path, tool, handlers }: Props) {
   const group = pointGroup(path)
   const action = pointAction(tool.action)
-  const metadata = action === 'tags' || action === 'bind'
-  return <div className="points-tools" onKeyDown={handlers.onKeyDown}>
+  return <div className="points-tool-panel" onKeyDown={handlers.onKeyDown}>
+    <div className="points-tools" role="toolbar" aria-label="Point tools">
     <button type="button" title="Select points" aria-label="Select points" aria-pressed={!action} onClick={handlers.onAction}><MousePointer2 /></button>
     <button type="button" data-action="zone" aria-pressed={action === 'zone'} onClick={handlers.onAction}><Grid2X2 />Zone</button>
     <button type="button" data-action="point" aria-pressed={action === 'point'} onClick={handlers.onAction}><Plus />Point</button>
@@ -44,14 +44,28 @@ export function PointsTools({ config, path, tool, handlers }: Props) {
     <span className="points-divider" />
     <button type="button" data-action="tags" aria-pressed={action === 'tags'} onClick={handlers.onAction}><Tag />Tag</button>
     <button type="button" data-action="bind" aria-pressed={action === 'bind'} onClick={handlers.onAction}><Cable />Bind</button>
+    </div>
+    <PointToolDetails action={action} error={tool.error} handlers={handlers} />
+  </div>
+}
+
+function PointToolDetails({ action, error, handlers }: {
+  action: ReturnType<typeof pointAction>,
+  error: string,
+  handlers: Props['handlers'],
+}) {
+  const hint = action && instructions[action as keyof typeof instructions]
+  const metadata = action === 'tags' || action === 'bind'
+  if (!hint && !metadata && !error) return null
+  return <div className="points-tool-details">
     {metadata && <form className="points-metadata" key={action} onSubmit={handlers.onMetadata}>
       <label htmlFor="points-metadata">{action === 'tags' ? 'Tag name' : 'Binding margins'}</label>
-      <input id="points-metadata" name="metadata" required placeholder={action === 'tags' ? 'switch' : '1 or 1,2,1,2 mm'} />
+      <input id="points-metadata" name="metadata" required autoFocus placeholder={action === 'tags' ? 'switch' : '1 or 1,2,1,2 mm'} />
       <button type="submit">Apply</button>
       <button type="button" title="Cancel" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
     </form>}
-    {action && action in instructions && <output className="points-hint">{instructions[action as keyof typeof instructions]}</output>}
-    {tool.error && <output className="points-error" role="alert">{tool.error}</output>}
+    {hint && <output className="points-hint">{hint}</output>}
+    {error && <output className="points-error" role="alert">{error}</output>}
   </div>
 }
 

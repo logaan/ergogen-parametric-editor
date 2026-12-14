@@ -1,9 +1,29 @@
+main:has(> .workspace-tools > .points-tool-panel) {
+  grid-template-rows: 46px auto minmax(0, 1fr);
+}
+
+.workspace-tools:has(> .points-tool-panel) {
+  display: block;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+}
+
 .points-tools {
   display: flex;
   align-items: center;
   gap: 3px;
+  height: 44px;
+  padding-inline: 14px;
+  overflow: auto;
+  scrollbar-width: thin;
   color: #454743;
   white-space: nowrap;
+}
+
+.points-tools > * {
+  flex: none;
 }
 
 .points-tools button {
@@ -38,39 +58,46 @@
   background: #e2dfd7;
 }
 
-.points-metadata,
-.points-error,
-.points-hint {
-  position: fixed;
-  z-index: 3;
-  top: 164px;
-  left: 15px;
+.points-tool-details {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 7px;
-  max-width: calc(100vw - 30px);
-  padding: 7px 9px;
-  border: 1px solid #e6e0d6;
-  border-radius: 7px;
-  background: #fffdf9;
-  box-shadow: 0 3px 12px #30221112;
-  font-size: 12px;
+  padding: 7px 14px;
+  border-top: 1px solid #e9e3da;
+  background: #fdfbf6;
   white-space: normal;
 }
 
+.points-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
 .points-metadata input {
-  width: 135px;
-  min-width: 0;
+  flex: 0 1 135px;
+  min-width: 70px;
   padding: 5px 7px;
   border: 1px solid #dedbd2;
   border-radius: 5px;
 }
 
+.points-hint {
+  padding-block: 2px;
+  line-height: 1.45;
+}
+
 .points-error {
-  top: 214px;
-  border-color: #edcabd;
+  max-height: 7.5em;
+  padding: 5px 7px;
+  overflow: auto;
+  border: 1px solid #edcabd;
+  border-radius: 5px;
   color: #9e3817;
   background: #fff3ec;
+  overflow-wrap: anywhere;
 }
 
 .points-overlay {
@@ -174,15 +201,4 @@
 .points-mirror-target {
   stroke: transparent;
   stroke-width: 12;
-}
-
-@media (max-width: 700px) {
-  .points-metadata,
-  .points-hint {
-    top: 153px;
-  }
-
-  .points-error {
-    top: 203px;
-  }
 }
