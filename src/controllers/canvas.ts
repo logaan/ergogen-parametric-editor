@@ -12,6 +12,7 @@ import { add, rotate } from '../models/shapes'
 import { boardMatrix, worldPoint, type ScreenInverse } from './canvasPosition'
 import {
   corners,
+  coverZoom,
   keysFrame,
   moveKey,
   padFrame,
@@ -234,10 +235,12 @@ function snappedMovement(anchor: Vector, delta: Vector, settings?: SnapGrid) {
 function zoomViewport(
   viewport: Viewport,
   board: Board,
-  factor: number,
+  requested: number,
   pivot?: Vector,
 ): Viewport {
-  const zoom = Math.max(0.3, Math.min(6, viewport.zoom * factor))
+  if (Number.isNaN(requested)) return viewport
+  const maxZoom = Math.max(6, viewport.zoom)
+  const zoom = Math.max(0.3, Math.min(maxZoom, requested))
   if (!pivot) return viewport.set('zoom', zoom)
   const frame = viewport.frame ?? padFrame(keysFrame(board.keys))
   const ratio = viewport.zoom / zoom
@@ -280,10 +283,8 @@ type PinchEvent = Event & Readonly<{
   scale: number
 }>
 
-function sceneFrame(button: Element): Frame | undefined {
-  const scene = button
-    .closest('.board-canvas')
-    ?.querySelector<SVGGraphicsElement>('[data-scene-bounds]')
+function sceneFrame(canvas: Element | null): Frame | undefined {
+  const scene = canvas?.querySelector<SVGGraphicsElement>('[data-scene-bounds]')
   if (!scene) return
   const { x, y, width, height } = scene.getBBox()
   if (!width && !height) return
@@ -448,7 +449,7 @@ export function canvasHandlers(
       setViewport((state) => {
         if (state.gestureScale) return state
         return zooming
-          ? zoomViewport(state, board, wheelZoomFactor(event, delta.y), position.world)
+          ? zoomViewport(state, board, state.zoom * wheelZoomFactor(event, delta.y), position.world)
           : scrollViewport(state, pixels, position.scale)
       })
     }
@@ -465,7 +466,7 @@ export function canvasHandlers(
       if (!Number.isFinite(scale) || scale <= 0) return
       const position = pointerOrigin(drawing.getScreenCTM(), clientX, clientY)
       setViewport((state) =>
-        zoomViewport(state, board, scale / (state.gestureScale ?? 1), position?.world)
+        zoomViewport(state, board, state.zoom * (scale / (state.gestureScale ?? 1)), position?.world)
           .set('gestureScale', scale),
       )
     }
@@ -488,22 +489,25 @@ export function canvasHandlers(
     }
   }
 
+  function zoom(step: number) {
+    setViewport((state) => zoomViewport(state, board, state.zoom + step))
+  }
+
   function onZoom(event: MouseEvent<HTMLButtonElement>) {
-    const factor = Number(event.currentTarget.dataset.factor)
-    setViewport((state) => zoomViewport(state, board, factor))
+    zoom(Number(event.currentTarget.dataset.factor))
   }
 
-  function fit(button: Element) {
-    const bounds = sceneFrame(button)
+  function frameCanvas(target: Element, mode: 'fit' | 'fill') {
+    const canvas = target.closest('.board-canvas')
+    const bounds = sceneFrame(canvas)
     const frame = bounds && padFrame(bounds)
-    setViewport((state) =>
-      state.merge({ frame, offset: zero, zoom: 1, drag: undefined }),
-    )
+    const drawing = mode === 'fill' && canvas?.querySelector<SVGSVGElement>('svg.board-drawing')
+    const zoom = drawing && frame && bounds
+      ? coverZoom(frame, bounds, { width: drawing.clientWidth, height: drawing.clientHeight })
+      : 1
+    setViewport((state) => state.merge({ frame, offset: zero, zoom, drag: undefined }))
   }
 
-  function onFit(event: MouseEvent<HTMLButtonElement>) {
-    fit(event.currentTarget)
-  }
   function onGrid() {
     setViewport((state) => state.set('grid', !state.grid))
   }
@@ -524,9 +528,11 @@ export function canvasHandlers(
     flipped: viewport.flipped,
     mode: (mode: 'select' | 'pan') =>
       setViewport((state) => state.merge({ mode, drag: undefined })),
-    zoom: (factor: number) =>
-      setViewport((state) => zoomViewport(state, board, factor)),
-    fit,
+    zoom,
+    setZoom: (level: number) =>
+      setViewport((state) => zoomViewport(state, board, level)),
+    fit: (target: Element) => frameCanvas(target, 'fit'),
+    fill: (target: Element) => frameCanvas(target, 'fill'),
     freezeFrame,
     wheelRef,
     onPointerDown,
@@ -537,7 +543,8 @@ export function canvasHandlers(
     onLostPointerCapture,
     onKeyDown,
     onZoom,
-    onFit,
+    onFit: (event: MouseEvent<HTMLButtonElement>) => frameCanvas(event.currentTarget, 'fit'),
+    onFill: (event: MouseEvent<HTMLButtonElement>) => frameCanvas(event.currentTarget, 'fill'),
     onGrid,
     onFlip,
   }

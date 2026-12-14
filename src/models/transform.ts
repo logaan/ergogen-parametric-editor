@@ -82,6 +82,17 @@ export function padFrame(frame?: Frame): Frame {
   }
 }
 
+export function coverZoom(
+  frame: Frame,
+  content: Frame,
+  viewport: Pick<Frame, 'width' | 'height'>,
+) {
+  const contained = Math.min(viewport.width / frame.width, viewport.height / frame.height)
+  const covered = Math.max(viewport.width / content.width, viewport.height / content.height)
+  const zoom = covered / contained
+  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1
+}
+
 export function viewFrame(frame: Frame, offset: Vector, zoom: number): Frame {
   return {
     x: frame.x + offset.x,
