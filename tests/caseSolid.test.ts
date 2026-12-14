@@ -3,6 +3,7 @@ import { buildCasePreview } from '../src/controllers/caseEngine'
 import { generate, type Result } from '../src/controllers/engine'
 import type { CaseMesh } from '../src/models/caseSolid'
 import { read } from '../src/models/design'
+import { editCaseAxis } from '../src/models/shapesCase'
 
 const design = read(`
 points:
@@ -97,6 +98,15 @@ describe('case solid preview', () => {
     expect(rotated.solid.mesh!.bounds[1]).toEqual([
       expect.closeTo(14.5), expect.closeTo(5.5), expect.closeTo(8),
     ])
+  })
+
+  it('updates just the edited XYZ coordinate and retains unit expressions', async () => {
+    const part = shapes.cases.find(({ path }) => path[1] === 'rotated')!
+    const source = design.setIn([...part.path, 'shift', 2], '2 * 2')
+    const config = editCaseAxis(source, part, 'shift', 2, 3)
+    expect(config.getIn([...part.path, 'shift', 2])).toBe('(2 * 2) + (3)')
+    const result = await generate(config.toJS())
+    expect(result.shapes.cases.find(({ path }) => path[1] === 'rotated')?.shift).toEqual([2, 3, 7])
   })
 
   it('represents a disjoint intersection as empty', () => {

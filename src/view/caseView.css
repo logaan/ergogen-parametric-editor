@@ -1,0 +1,261 @@
+.case-workspace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, #fdfcf8 0%, #f1f0ea 79%, #eceae4 100%);
+}
+
+.case-scene,
+.case-canvas,
+.case-gizmos {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.case-scene {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.case-scene[data-drag] {
+  cursor: grabbing;
+}
+
+.case-canvas {
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.case-gizmos {
+  overflow: visible;
+  pointer-events: none;
+}
+
+[data-case-axis='0'] { --axis-color: #b34331; }
+[data-case-axis='1'] { --axis-color: #33704c; }
+[data-case-axis='2'] { --axis-color: #32678e; }
+
+.case-axis {
+  outline: none;
+}
+
+.case-axis-line {
+  fill: none;
+  stroke: var(--axis-color);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: move;
+}
+
+.case-axis-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: move;
+}
+
+.case-axis-knob {
+  fill: #fffdfa;
+  stroke: var(--axis-color);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.case-axis:is(:hover, :focus-visible, [data-active]) .case-axis-line {
+  stroke-width: 3px;
+}
+
+.case-axis:is(:hover, :focus-visible, [data-active]) .case-axis-knob {
+  fill: var(--axis-color);
+}
+
+.case-axis-label {
+  fill: var(--axis-color);
+  font-size: .038px;
+  font-weight: 750;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.case-axis:is(:hover, :focus-visible, [data-active]) .case-axis-label {
+  fill: white;
+}
+
+.case-pivot {
+  fill: #fffdfa;
+  stroke: #6d7773;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.case-view-status,
+.case-renderer-error {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  max-width: calc(100% - 44px);
+  margin: 0;
+  color: #575951;
+  font-size: 13px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.case-renderer-error {
+  display: none;
+}
+
+.case-canvas[data-webgl='unavailable'] + .case-renderer-error {
+  display: block;
+}
+
+.case-canvas[data-webgl='unavailable'] ~ :is(.case-gizmos, .case-view-status) {
+  display: none;
+}
+
+.case-orientation {
+  position: absolute;
+  left: 18px;
+  bottom: 17px;
+  width: 68px;
+  height: 68px;
+  color: #727871;
+  pointer-events: none;
+}
+
+.case-orientation line {
+  stroke: var(--axis-color);
+  stroke-width: .055;
+}
+
+.case-orientation text {
+  fill: var(--axis-color);
+  font-size: .37px;
+  font-weight: 750;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.case-orientation circle {
+  fill: currentColor;
+}
+
+.case-view-header,
+.case-view-tools,
+.case-transform-tools {
+  position: absolute;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+}
+
+.case-view-header,
+.canvas-stage > .case-plan-button {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+}
+
+.case-view-tools {
+  right: 16px;
+  bottom: 16px;
+}
+
+.case-transform-tools {
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+}
+
+.case-view-header,
+.case-view-tools,
+.case-transform-tools,
+.canvas-stage > .case-plan-button {
+  border: 1px solid #e7e5df;
+  border-radius: 9px;
+  background: #fffefa;
+  box-shadow: 0 3px 12px #34372a0d;
+}
+
+.case-workspace button,
+.canvas-stage > .case-plan-button,
+.case-view-name {
+  display: flex;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 5px;
+  background: transparent;
+  color: #524f47;
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.case-workspace button {
+  border: 0;
+  cursor: pointer;
+}
+
+.canvas-stage > .case-plan-button {
+  border-radius: 8px;
+  background: #fffefa;
+  cursor: pointer;
+}
+
+.case-workspace button:hover,
+.canvas-stage > .case-plan-button:hover {
+  background: #f0eee8;
+}
+
+.case-workspace button[aria-pressed='true'] {
+  background: #fff0e8;
+  color: #9a381a;
+}
+
+.case-view-name {
+  max-width: 32cqw;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+
+.case-view-header .case-view-name {
+  padding-right: 10px;
+  border-right: 1px solid #e7e5df;
+  border-radius: 0;
+}
+
+.case-workspace svg:not(.case-gizmos, .case-orientation),
+.canvas-stage > .case-plan-button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.case-view-tools button {
+  padding: 0;
+}
+
+.case-scene:focus-visible,
+.case-workspace button:focus-visible,
+.canvas-stage > .case-plan-button:focus-visible {
+  outline: 2px solid #d7542a;
+  outline-offset: -2px;
+}
+
+@container (max-width: 460px) {
+  .case-transform-tools {
+    left: 14px;
+    transform: none;
+  }
+
+  .case-orientation {
+    bottom: 62px;
+  }
+}

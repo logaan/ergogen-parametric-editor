@@ -30,6 +30,7 @@ import type { Path } from '../models/tree'
 import { keyHidden, type Visibility } from '../models/visibility'
 import { keyboardId } from '../models/layerTree'
 import { wrapLabel } from '../models/wrapLabel'
+import { CasePlanButton, CaseView, type CaseViewProps } from './CaseView'
 import { GridControls } from './GridControls'
 import { VisibilityDrawer, visibilityIcon } from './VisibilityDrawer'
 import './canvas.css'
@@ -52,6 +53,7 @@ export type Companion = Readonly<{
 
 type Props = Readonly<{
   capture?: React.SVGProps<SVGSVGElement>
+  caseView?: CaseViewProps
   focus?: Path
   selection: List<Path>
   area?: string | number
@@ -731,8 +733,23 @@ function BoardGrid({
   )
 }
 
-export function Canvas({
+export function Canvas({ caseView, ...plan }: Props) {
+  if (!caseView) return <PlanCanvas {...plan} />
+  if (caseView.view.plan)
+    return <PlanCanvas {...plan} caseControl={<CasePlanButton view={caseView.view} />} />
+  return (
+      <section className="board-canvas" data-area="cases" aria-label="Board canvas">
+        <div className="canvas-stage">
+          <CaseView {...caseView} />
+          {plan.crumbs}
+        </div>
+      </section>
+    )
+}
+
+function PlanCanvas({
   focus,
+  caseControl,
   capture,
   selection,
   area,
@@ -759,7 +776,7 @@ export function Canvas({
   selected,
   viewport,
   handlers,
-}: Props) {
+}: Omit<Props, 'caseView'> & { caseControl?: React.ReactNode }) {
   const shared = !!companions?.size
   const empty = emptyBoard(board)
   const transform = boardTransform(pose)
@@ -846,6 +863,7 @@ export function Canvas({
           {keyboardOverlay}
         </svg>
         {crumbs}
+        {caseControl}
         {!shared && empty && (
           <p className="canvas-empty">No geometry in this configuration</p>
         )}

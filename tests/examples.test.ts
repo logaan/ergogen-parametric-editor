@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { buildCasePreview } from '../src/controllers/caseEngine'
 import { generate } from '../src/controllers/engine'
 import { print, read } from '../src/models/design'
 import { templates } from '../src/models/templates'
@@ -27,6 +28,12 @@ it.each(templates.entrySeq().toArray())(
     expect(result.keys.length).toBeGreaterThan(0)
     if (config.get('pcbs')) expect(result.pcbs.length).toBeGreaterThan(0)
     if (config.get('cases')) expect(result.cases.length).toBeGreaterThan(0)
+    for (const name of result.cases) {
+      const { cases, caseOutlines } = result.shapes
+      const { solid } = buildCasePreview(name, cases, caseOutlines!)
+      expect(solid.error, name).toBeUndefined()
+      expect(solid.mesh?.vertices.length, name).toBeGreaterThan(0)
+    }
   },
 )
 

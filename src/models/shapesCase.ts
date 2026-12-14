@@ -1,4 +1,5 @@
 import { List } from 'immutable'
+import { changeAxis, type Axis, type CaseTransform } from './caseCamera'
 import type { Config } from './design'
 import {
   add,
@@ -32,7 +33,7 @@ function transform(point: Triplet, part: CasePart): Triplet {
   return [
     x + xx * cos[2] - yy * sin[2] + part.shift[0],
     y + xx * sin[2] + yy * cos[2] + part.shift[1],
-    -dx * sin[1] + zz * cos[1],
+    -dx * sin[1] + zz * cos[1] + part.shift[2],
   ]
 }
 
@@ -155,6 +156,49 @@ function plus(value: unknown, delta: number, evaluated: number) {
   return round(evaluated + delta)
 }
 
+function explicitCase(config: Config, part: CasePart) {
+  return typeof config.getIn(part.path) === 'string'
+    ? write(config, part.path, {
+        what: part.kind,
+        name: part.name,
+        operation: part.operation,
+      })
+    : config
+}
+
+function writeCaseTransform(
+  config: Config,
+  part: CasePart,
+  name: CaseTransform,
+  values: Triplet,
+) {
+  const path = [...part.path, name]
+  const raw = config.getIn(path) ?? ordered(part.parameters[name])
+  const before = part[name]
+  return write(
+    config,
+    path,
+    List(values.map((value, index) =>
+      plus(
+        List.isList(raw) ? raw.get(index) : undefined,
+        value - before[index],
+        before[index],
+      ),
+    )),
+  )
+}
+
+export function editCaseAxis(
+  config: Config,
+  part: CasePart,
+  mode: CaseTransform,
+  axis: Axis,
+  delta: number,
+) {
+  if (round(delta) === 0) return config
+  return writeCaseTransform(explicitCase(config, part), part, mode, changeAxis(part[mode], axis, delta))
+}
+
 export function editCase(
   config: Config,
   part: CasePart,
@@ -164,14 +208,7 @@ export function editCase(
 ) {
   const path = part.path
   const next = changeCase(part, handle, start, end)
-  const normalized =
-    typeof config.getIn(path) === 'string'
-      ? write(config, path, {
-          what: part.kind,
-          name: part.name,
-          operation: part.operation,
-        })
-      : config
+  const normalized = explicitCase(config, part)
   if (handle === 'height') {
     const raw =
       normalized.getIn([...path, 'extrude']) ?? part.parameters.extrude
@@ -182,20 +219,5 @@ export function editCase(
     )
   }
   const name = handle === 'rotate' ? 'rotate' : 'shift'
-  const raw =
-    normalized.getIn([...path, name]) ?? ordered(part.parameters[name])
-  const before = part[name]
-  return write(
-    normalized,
-    [...path, name],
-    List(
-      next[name].map((value, index) =>
-        plus(
-          List.isList(raw) ? raw.get(index) : undefined,
-          value - before[index],
-          before[index],
-        ),
-      ),
-    ),
-  )
+  return writeCaseTransform(normalized, part, name, next[name])
 }
