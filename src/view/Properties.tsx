@@ -39,7 +39,7 @@ function Extras({ field, handlers, config }: FieldProps) {
         </select>
       )}
       <details>
-        <summary>Custom field</summary>
+        <summary>{field[0] === 'units' ? 'Add unit' : 'Custom field'}</summary>
         <form data-path={encode(field)} onSubmit={handlers.custom}>
           <input
             required

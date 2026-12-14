@@ -15,6 +15,7 @@ import './inspector.css'
 type Handlers = ReturnType<typeof inspectorHandlers>
 type Props = Readonly<{
   busy: boolean
+  count: number
   selected: Key | undefined
   scope: Scope
   draft: string
@@ -32,9 +33,10 @@ const fields = [
 ] as const
 
 function Selection({
+  count,
   selected,
   handlers,
-}: Pick<Props, 'selected' | 'handlers'>) {
+}: Pick<Props, 'selected' | 'handlers' | 'count'>) {
   return (
     <section
       className="inspector-selection"
@@ -42,7 +44,7 @@ function Selection({
     >
       <h2 id="inspector-selection" className="inspector-section-title">
         <Crosshair />
-        Selection
+        {count > 1 ? count + ' keys selected' : 'Selection'}
       </h2>
       {selected ? (
         <>
@@ -50,7 +52,10 @@ function Selection({
             <span className="inspector-key-icon">
               <KeyRound />
             </span>
-            <span title={selected.name}>{selected.name}</span>
+            <span title={selected.name}>
+              {count > 1 ? 'Active key · ' : ''}
+              {selected.name}
+            </span>
           </div>
           <div className="inspector-fields">
             {fields.map((field) => {
@@ -125,6 +130,7 @@ function YamlEditor({ draft, handlers }: Pick<Props, 'draft' | 'handlers'>) {
 }
 
 export function Inspector({
+  count,
   busy,
   selected,
   scope,
@@ -135,7 +141,7 @@ export function Inspector({
 }: Props) {
   return (
     <aside inert={busy} className="inspector" aria-label="Inspector">
-      <Selection selected={selected} handlers={handlers} />
+      <Selection count={count} selected={selected} handlers={handlers} />
       <section className="inspector-config" aria-labelledby="inspector-config">
         <h2 id="inspector-config" className="inspector-section-title">
           <Code2 />

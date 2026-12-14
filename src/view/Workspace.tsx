@@ -42,6 +42,9 @@ export function Modes({ properties, path }: Props) {
         const Icon = icons[area]
         return (
           <button
+            type="button"
+            aria-label={workspaces[area]}
+            title={workspaces[area]}
             data-area={area}
             key={area}
             aria-pressed={(path[0] ?? 'keys') === area}

@@ -24,7 +24,7 @@
   fill: transparent;
   stroke: #53838054;
   stroke-width: 5px;
-  pointer-events: visibleStroke;
+  pointer-events: visiblePainted;
   cursor: move;
   fill-rule: evenodd;
 }

@@ -8,7 +8,7 @@ import {
   workspaces,
   type Workspace,
 } from '../models/objects'
-import { scopedHits } from '../models/hierarchy'
+import { ascend, scopedHits } from '../models/hierarchy'
 import { allItems } from '../models/selection'
 import { increment, directions } from '../models/nudge'
 import { footprintDefaults, isFootprintPath } from '../models/pcb'
@@ -30,6 +30,7 @@ type Inputs = {
   clips: List<Clip>
   setClips: Dispatch<SetStateAction<List<Clip>>>
   setCommands: Dispatch<SetStateAction<CommandsState>>
+  toggleLayers: () => void
   dirty: boolean
 }
 
@@ -47,7 +48,8 @@ function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
   const { tool, config, board, path } = handlers.tools
   const { selection } = tool
   const action = bind('Selection')
-  const unavailable = !selection.size || dirty
+  const unavailable =
+    !selection.size || dirty || ['units', 'meta'].includes(String(path[0]))
   function all() {
     const paths = allItems(config, board, path)
     const eligible = paths.filter(
@@ -227,6 +229,7 @@ function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
 }
 
 function generalActions({
+  toggleLayers,
   handlers,
   state,
   canvas,
@@ -239,14 +242,17 @@ function generalActions({
   const help = bind('Commands')
   const { tool, setTool } = handlers.tools
   function cancel() {
-    if (tool.action || tool.drag)
+    if (tool.action || tool.drag || tool.marquee)
       setTool(
         tool.merge({
           action: '',
           drag: undefined,
+          marquee: undefined,
           vertices: tool.vertices.clear(),
         }),
       )
+    else if (tool.selection.isEmpty() && tool.focus.length)
+      handlers.selectMany(List<Path>(), ascend(tool.focus))
     else handlers.selectMany(List<Path>())
   }
   return [
@@ -280,13 +286,14 @@ function generalActions({
       !dirty,
     ),
     edit('zone', 'Add zone', 'Z', handlers.add),
-    edit('cancel', 'Cancel tool or deselect', 'Escape', cancel),
+    edit('cancel', 'Cancel tool, deselect or exit group', 'Escape', cancel),
     view('select', 'Select tool', 'V', () => canvas.mode('select')),
     view('pan', 'Pan tool', 'H', () => canvas.mode('pan')),
     view('fit', 'Fit board', 'F', () => {
       const el = document.querySelector('.board-canvas')
       if (el) canvas.fit(el)
     }),
+    view('layers', 'Toggle layers', 'L', toggleLayers),
     view('grid', 'Toggle grid', 'G', canvas.onGrid),
     view('zoom-in', 'Zoom in', '+', () => canvas.zoom(1.2)),
     view('zoom-out', 'Zoom out', '-', () => canvas.zoom(1 / 1.2)),
@@ -343,11 +350,9 @@ function binding(event: KeyboardEvent, actions: Action[]) {
   }
   if (
     event.target instanceof Element &&
-    event.target.closest('input,textarea,[contenteditable]') &&
+    event.target.closest('input,textarea,select,[contenteditable]') &&
     name !== 'Mod+Enter'
   )
-    return
-  if (event.target instanceof HTMLSelectElement && name.startsWith('Arrow'))
     return
   return actions.find((a) => a.shortcut === (aliases[name] ?? name))
 }

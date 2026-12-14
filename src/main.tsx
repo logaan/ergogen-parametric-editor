@@ -11,6 +11,7 @@ import {
   initialEditor,
   inspection,
   renderBoard,
+  type Editor,
 } from './controllers/editor'
 import { canvasHandlers, initialViewport } from './controllers/canvas'
 import { inspectorHandlers } from './controllers/inspector'
@@ -29,8 +30,34 @@ import { propertiesHandlers } from './controllers/properties'
 import { Properties } from './view/Properties'
 import { Modes, WorkspaceTools, Overlay } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
+import { LayerTree } from './view/LayerTree'
+import { treeHandlers, startTree } from './controllers/layerTree'
+import type { Path } from './models/tree'
+
+function editorDisplay(state: Editor) {
+  const inspected = inspection(state)
+  const pending = Boolean(state.pending)
+  const busy = pending || state.gallery
+  const dirty = inspected.draft !== inspected.source || !!state.tool.edits
+  return {
+    ...inspected,
+    pending,
+    busy,
+    dirty,
+    disableDownload: dirty || busy || state.current.board.keys.isEmpty(),
+  }
+}
+
+function workspacePickup(
+  area: Path[number] | undefined,
+  select: ReturnType<typeof hierarchyHandlers>['select'],
+) {
+  if (!area) return undefined
+  return area === 'points' ? select : () => {}
+}
 
 function App() {
+  const [tree, setTree] = useState(startTree)
   const [commands, setCommands] = useState(initialCommands)
   const [clips, setClips] = useState(List<Clip>())
   const [state, update] = useState(initialEditor)
@@ -39,9 +66,11 @@ function App() {
   const handlers = editorHandlers(state, update, () =>
     setViewport(initialViewport),
   )
-  const { selected, scope, draft, source } = inspection(state)
+  const { selected, scope, draft, pending, busy, dirty, disableDownload } =
+    editorDisplay(state)
   const { board, name } = state.current
   const zones = board.keys.map((k) => k.zone).toSet().size
+  const layers = treeHandlers(handlers, tree, setTree)
   const { tools } = handlers
   const area = tools.path[0]
   const workspace = {
@@ -52,17 +81,16 @@ function App() {
     shapes: shapeHandlers(tools),
   }
   const hierarchy = hierarchyHandlers(handlers, viewport)
-  const pick = area === 'points' ? hierarchy.select : () => {}
   const canvas = canvasHandlers(
     board,
     viewport,
     setViewport,
     hierarchy.select,
     handlers.transform,
-    area ? pick : undefined,
+    workspacePickup(area, hierarchy.select),
   )
-  const dirty = draft !== source || !!state.tool.edits
   const shortcuts = actionsFor({
+    toggleLayers: layers.togglePanel,
     state,
     handlers,
     canvas,
@@ -81,7 +109,6 @@ function App() {
     shortcuts.actions,
     shortcuts.execute,
   )
-  const busy = !!state.pending || state.gallery
   return (
     <>
       <Commands state={commands} actions={shortcuts.actions} handlers={modal} />
@@ -90,12 +117,19 @@ function App() {
         search={shortcuts.search}
         name={name}
         {...handlers}
-        disabled={dirty || busy || !board.keys.size}
+        disabled={disableDownload}
       />
+      {tree.visible && (
+        <div id="layer-pane" className="layer-pane" inert={busy}>
+          <LayerTree rows={layers.rows} handlers={layers} />
+        </div>
+      )}
       <main inert={busy}>
         <Toolbar
+          toggleLayers={layers.togglePanel}
+          layersVisible={tree.visible}
           crumbs={
-            !area || area === 'points' ? (
+            [undefined, 'points'].includes(area) ? (
               <Breadcrumbs tool={state.tool} handlers={hierarchy} />
             ) : null
           }
@@ -105,7 +139,7 @@ function App() {
           undo={!!state.past.size}
           redo={!!state.future.size}
           selected={!!selected}
-          pending={!!state.pending}
+          pending={pending}
         />
         <Canvas
           capture={hierarchy.capture}
@@ -130,6 +164,7 @@ function App() {
         />
       ) : (
         <Inspector
+          count={tools.tool.selection.size}
           busy={busy}
           selected={selected}
           scope={scope}
@@ -151,7 +186,7 @@ function App() {
         points={board.keys.size}
         zones={zones}
         error={state.error}
-        pending={!!state.pending}
+        pending={pending}
       />
       {state.gallery && <Gallery {...handlers} />}
     </>
