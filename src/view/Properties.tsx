@@ -2,7 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import { ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
-import { conversions, editable, missing, options } from '../models/fields'
+import { conversions, editable, isSvgPathText, missing, options } from '../models/fields'
 import { items } from '../models/objects'
 import { pcbTemplates } from '../models/catalog'
 import { entries, isKeyDefaults, type Path } from '../models/tree'
@@ -72,6 +72,16 @@ function Scalar({ config, field, handlers }: FieldProps) {
     'data-path': encode(field),
     title: `Edit ${field.join('.')} (Mod+Enter to apply changes)`,
   }
+  if (isSvgPathText(field))
+    return (
+      <textarea
+        {...attrs}
+        rows={3}
+        value={String(value ?? '')}
+        onChange={handlers.change}
+        spellCheck={false}
+      />
+    )
   const choices = options(config, field)
   const leaf = String(field.at(-1))
   if (typeof value === 'boolean')

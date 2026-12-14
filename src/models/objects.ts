@@ -150,7 +150,7 @@ function newCase(
 ): Change {
   const source = outlineSource(config, board)
   const name = create ? unique(config.get('cases'), 'case') : path[1]
-  return append(source.config, ['cases', name], {
+  return appendPart(source.config, ['cases', name], {
     what: 'outline',
     name: source.name,
     extrude: 1.6,
@@ -160,10 +160,10 @@ function newCase(
 function addCaseReference(config: Config, path: Path) {
   const name = previousGroups(config, path).at(-1)
   if (!name) throw Error('Create a second case to reference an earlier case.')
-  return append(config, path.slice(0, 2), { what: 'case', name })
+  return appendPart(config, path.slice(0, 2), { what: 'case', name })
 }
 
-function append(config: Config, group: Path, part: unknown): Change {
+export function appendPart(config: Config, group: Path, part: unknown): Change {
   const parts = config.getIn(group)
   const index = OrderedMap.isOrderedMap(parts)
     ? unique(parts, 'part')
@@ -190,7 +190,7 @@ function pcbPart(
   const group = [...base, kind === 'edge' ? 'outlines' : 'footprints']
   if (kind === 'edge') {
     const source = outlineSource(config, board)
-    return append(source.config, group, {
+    return appendPart(source.config, group, {
       outline: source.name,
       layer: 'Edge.Cuts',
     })
@@ -242,17 +242,17 @@ function defaultOutlinePart(board: Board, what: string) {
 function newPart(config: Config, board: Board, path: Path, kind: string) {
   const group = path.slice(0, 2)
   if (kind === 'keycaps')
-    return append(config, group, {
+    return appendPart(config, group, {
       what: 'rectangle',
       where: true,
       size: 18,
       corner: 1,
     })
-  if (kind !== 'outline') return append(config, group, defaultOutlinePart(board, kind))
+  if (kind !== 'outline') return appendPart(config, group, defaultOutlinePart(board, kind))
   const source = previousGroups(config, group).at(-1)
   if (!source)
     throw Error('Create a second outline to reference an earlier outline.')
-  return append(config, group, {
+  return appendPart(config, group, {
     what: 'outline',
     name: source,
     operation: 'add',

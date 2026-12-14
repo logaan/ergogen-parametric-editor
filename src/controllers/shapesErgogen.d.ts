@@ -64,3 +64,17 @@ declare module 'ergogen/src/outlines.js' {
     ) => [Shape, Units]
   >
 }
+
+declare module 'ergogen/src/svg.js' {
+  const svg: {
+    extract(text: string, name: string): string[]
+    outline(paths: string[]): (
+      parameters: object,
+      name: string,
+      points: object,
+      outlines: object,
+      units: object,
+    ) => unknown
+  }
+  export default svg
+}

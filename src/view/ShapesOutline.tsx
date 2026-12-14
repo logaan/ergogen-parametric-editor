@@ -15,6 +15,7 @@ import {
   type ShapeDrag,
 } from '../models/shapes'
 import { outlineGesture } from '../models/shapesBulk'
+import { pathPreview } from '../models/outlinePath'
 import type { Path } from '../models/tree'
 import type { Vector } from '../models/transform'
 
@@ -29,12 +30,14 @@ function OutlineMarks({
   index,
   instance,
   path,
+  pathPoint,
   drag,
 }: Readonly<{
   geometry: OutlineInstance
   index: number
   instance: number
   path: Path
+  pathPoint?: number
   drag?: OutlineDrag
 }>) {
   const { width, height, x, y } = geometry.frame
@@ -87,27 +90,59 @@ function OutlineMarks({
       >
         <title>Scale outline part</title>
       </circle>
-      {vertices.length > 0 && (
-        <polygon
-          className="shape-vertices"
-          points={vertices.map(svgPoint).join(' ')}
-        />
+      <VertexGuides geometry={geometry} vertices={vertices} dragging={drag?.handle === 'vertex'} />
+      {vertices.map((point, vertex) => {
+        const control = geometry.pathControls?.[vertex]
+        const label = control
+          ? `Move ${control.handle} ${control.index + 1} in segment ${control.segment + 1}`
+          : `Move vertex ${vertex + 1}`
+        return (
+          <circle
+            {...edit}
+            key={vertex}
+            cx={point.x}
+            cy={-point.y}
+            r={1.15}
+            data-shape-handle="vertex"
+            data-shape-vertex={vertex}
+            data-path-control={control?.handle}
+            data-active-control={control && pathPoint === vertex || undefined}
+            className="shape-handle shape-vertex"
+            aria-label={label}
+          >
+            <title>{label}</title>
+          </circle>
+        )
+      })}
+    </>
+  )
+}
+
+function VertexGuides({ geometry, vertices, dragging }: {
+  geometry: OutlineInstance
+  vertices: readonly Vector[]
+  dragging: boolean
+}) {
+  if (!vertices.length) return null
+  if (!geometry.pathSegments) return (
+    <polygon className="shape-vertices" points={vertices.map(svgPoint).join(' ')} />
+  )
+  let offset = 0
+  const segments = geometry.pathSegments.map(({ kind, points }, index) => {
+    const from = offset
+    offset += points.length
+    return { kind, points: vertices.slice(index === 0 ? from + 1 : from, offset), start: vertices[index === 0 ? 0 : from - 1] }
+  })
+  return (
+    <>
+      {dragging && (
+        <path className="path-preview path-drag-preview" d={pathPreview(vertices[0], segments) + ' Z'} />
       )}
-      {vertices.map((point, vertex) => (
-        <circle
-          {...edit}
-          key={vertex}
-          cx={point.x}
-          cy={-point.y}
-          r={1.15}
-          data-shape-handle="vertex"
-          data-shape-vertex={vertex}
-          className="shape-handle shape-vertex"
-          aria-label={`Move vertex ${vertex + 1}`}
-        >
-          <title>Move vertex {vertex + 1}</title>
-        </circle>
-      ))}
+      {segments.map(({ kind, points, start }, index) =>
+        (kind === 'arc' || kind === 'bezier') && (
+          <polyline key={index} className="shape-vertices" points={[start, ...points].map(svgPoint).join(' ')} />
+        ),
+      )}
     </>
   )
 }
@@ -192,6 +227,7 @@ function Instances({
             index={index}
             instance={entry}
             path={part.path}
+            pathPoint={tool.pathPoint}
             drag={active}
           />
         ) : (

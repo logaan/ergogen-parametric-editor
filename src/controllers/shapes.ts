@@ -14,7 +14,8 @@ import {
 import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
 import { caseGuides } from '../models/shapesCase'
 import { editSelectedShapes } from '../models/shapesBulk'
-import { unique } from '../models/tree'
+import { outlineLocation, pathHandlers } from './outlinePaths'
+import { svgHandlers } from './outlineSvg'
 import type { Vector } from '../models/transform'
 import { boardPointer } from './canvasPosition'
 import type { Tool, ToolProps } from './tools'
@@ -100,6 +101,7 @@ function cleared(tool: Tool) {
     action: '',
     drag: undefined,
     vertices: List<Vector>(),
+    pathDraft: undefined,
     error: '',
   })
 }
@@ -107,17 +109,16 @@ function cleared(tool: Tool) {
 export function shapeHandlers(props: ToolProps) {
   const { config, path, tool, setTool, choose, commit, settings, freezeFrame } = props
 
+  const paths = pathHandlers(props)
+
   function onDraw() {
-    const name =
-      typeof path[1] === 'string'
-        ? path[1]
-        : unique(config.get('outlines'), 'outline')
     setTool(
-      cleared(tool).merge({ path: ['outlines', name], action: 'draw-polygon' }),
+      cleared(tool).merge({ path: outlineLocation(props), action: 'draw-polygon' }),
     )
   }
 
   function onFinish() {
+    if (tool.pathDraft) return paths.finishPath()
     try {
       const result = appendPolygon(
         config,
@@ -144,19 +145,39 @@ export function shapeHandlers(props: ToolProps) {
     const target = event.target as SVGElement
     if (target.dataset.closePolygon && tool.vertices.size >= 3)
       return onFinish()
-    const point =
-      event.shiftKey && !settings?.grid.snap
-        ? { x: Math.round(position.x), y: Math.round(position.y) }
-        : snapPoint(position, settings)
+    const point = sketchPosition(event, position)
     const last = tool.vertices.last()
     if (last && Math.hypot(last.x - point.x, last.y - point.y) < 0.005) return
     setTool(tool.merge({ vertices: tool.vertices.push(point), error: '' }))
+  }
+
+  function sketchPosition(event: PointerEvent<SVGGElement>, position: Vector) {
+    return event.shiftKey && !settings?.grid.snap
+      ? { x: Math.round(position.x), y: Math.round(position.y) }
+      : snapPoint(position, settings)
+  }
+
+  function selectDrag(drag: ShapeDrag) {
+    const selected = samePath(path, drag.part.path)
+    const isPoint = drag.kind === 'outline' && !!drag.geometry.pathControls && drag.handle === 'vertex'
+    if (!selected) choose(drag.part.path)
+    setTool(cleared(tool).merge({
+      path: drag.part.path,
+      instance: drag.instance,
+      pathPoint: isPoint ? drag.vertex : selected ? tool.pathPoint : undefined,
+      drag,
+    }))
   }
 
   function onPointerDown(event: PointerEvent<SVGGElement>) {
     if (event.button !== 0) return
     const position = location(event)
     if (!position) return
+    if (tool.pathDraft) {
+      event.stopPropagation()
+      paths.addDraftPoint(sketchPosition(event, position))
+      return
+    }
     if (tool.action === 'draw-polygon') {
       event.stopPropagation()
       addVertex(event, position)
@@ -174,14 +195,7 @@ export function shapeHandlers(props: ToolProps) {
     event.stopPropagation()
     freezeFrame?.()
     event.currentTarget.setPointerCapture(event.pointerId)
-    if (!samePath(path, drag.part.path)) choose(drag.part.path)
-    setTool(
-      cleared(tool).merge({
-        path: drag.part.path,
-        instance: drag.instance,
-        drag,
-      }),
-    )
+    selectDrag(drag)
   }
 
   function onPointerMove(event: PointerEvent<SVGGElement>) {
@@ -236,24 +250,30 @@ export function shapeHandlers(props: ToolProps) {
     setTool(tool.set('drag', undefined))
   }
 
+  function undoSketchPoint() {
+    if (tool.pathDraft) paths.undoDraftPoint()
+    else setTool(tool.merge({ vertices: tool.vertices.pop(), error: '' }))
+  }
+
   function onKeyDown(event: KeyboardEvent) {
-    if (
-      event.key === 'Escape' &&
-      (tool.action === 'draw-polygon' || tool.drag)
-    ) {
+    const drawing = tool.pathDraft || tool.action === 'draw-polygon'
+    if (event.key === 'Escape' && (drawing || tool.drag)) {
       event.preventDefault()
       event.stopPropagation()
       onCancel()
     }
-    if (tool.action === 'draw-polygon' && event.key === 'Backspace') {
+    if (event.key === 'Backspace' && drawing) {
       event.preventDefault()
       event.stopPropagation()
-      setTool(tool.merge({ vertices: tool.vertices.pop(), error: '' }))
+      undoSketchPoint()
     }
   }
 
   return {
+    ...paths,
+    ...svgHandlers(props),
     onDraw,
+    undoSketchPoint,
     onFinish,
     onCancel,
     onPointerDown,

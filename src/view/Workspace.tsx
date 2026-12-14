@@ -12,7 +12,8 @@ import { previousGroups } from '../models/objects'
 import { isKeyDefaults } from '../models/tree'
 import { Points, PointsTools, PointToolDetails } from './Points'
 import { PcbTools } from './Pcb'
-import { ShapeTools } from './Shapes'
+import { ShapeTools, SvgImport } from './Shapes'
+import { OutlineToolStatus } from './OutlinePaths'
 
 type Props = ToolProps & {
   properties: PropertyHandlers
@@ -147,16 +148,23 @@ function CaseActions({ config, properties, path }: Props) {
 
 export function WorkspaceTools(props: Props) {
   const area = props.path[0]
+  if (props.tool.pathDraft || props.tool.action === 'draw-polygon') return (
+    <div className="workspace-tools">
+      <ShapeTools {...props} handlers={props.shapes} />
+    </div>
+  )
   return (
     <div className="workspace-tools">
       {area === 'points' && !isKeyDefaults(props.path) && (
         <PointsTools {...props} handlers={props.points} />
       )}
-      {area === 'outlines' && <OutlineActions {...props} />}
-      {area === 'cases' && <CaseActions {...props} />}
-      {['outlines', 'cases'].includes(String(area)) && (
-        <ShapeTools {...props} handlers={props.shapes} />
+      {area === 'outlines' && (
+        <>
+          <OutlineActions {...props} />
+          <SvgImport {...props} handlers={props.shapes} />
+        </>
       )}
+      {area === 'cases' && <CaseActions {...props} />}
       {area === 'pcbs' && (
         <>
           <BoardActions {...props} />
@@ -188,7 +196,24 @@ export function PointOverlay(
   )
 }
 
-export function WorkspaceToolDetails({ path, tool, points }: Props) {
+function OutlineDetails(props: Props) {
+  const { tool, shapes } = props
+  if (tool.action === 'draw-polygon') return null
+  return (
+    <div className="outline-tool-details">
+      {!tool.pathDraft && (
+        <div className="shape-toolbar">
+          <ShapeTools {...props} handlers={shapes} />
+        </div>
+      )}
+      <OutlineToolStatus tool={tool} />
+    </div>
+  )
+}
+
+export function WorkspaceToolDetails(props: Props) {
+  const { path, tool, points } = props
+  if (path[0] === 'outlines') return <OutlineDetails {...props} />
   if (path[0] !== 'points') return null
   return <PointToolDetails tool={tool} handlers={points} />
 }

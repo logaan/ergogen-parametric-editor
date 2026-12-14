@@ -3,6 +3,7 @@ import type { IModel } from 'makerjs'
 import type { Config } from './design'
 import { entries, ordered, write, type Path } from './tree'
 import type { Frame, Vector } from './transform'
+import { pathControlSuffix, type PathControl, type PathSegment } from './outlinePath'
 
 export type Pose = Readonly<Vector & { r: number; mirrored: boolean }>
 export type OutlinePart = Readonly<{
@@ -18,6 +19,8 @@ export type OutlineInstance = Readonly<{
   profile: string
   frame: Frame
   vertices: readonly Pose[]
+  pathControls?: readonly PathControl[]
+  pathSegments?: readonly PathSegment<Pose>[]
 }>
 export type Triplet = readonly [number, number, number]
 export type CaseProfile = Readonly<{
@@ -176,7 +179,7 @@ function resizeValue(value: unknown, factor: number): unknown {
   return round(Number(value) * factor)
 }
 
-function moveVertex(
+export function moveOutlineVertex(
   config: Config,
   part: OutlinePart,
   instance: OutlineInstance,
@@ -185,22 +188,53 @@ function moveVertex(
 ) {
   const vertex = instance.vertices[index]
   if (!vertex) return config
-  const path = [...part.path, 'points']
-  const points = config.getIn(path) ?? ordered(part.parameters.points)
-  if (!List.isList(points) || points.size !== instance.vertices.length)
-    return config
+  const { current, next, state } = vertexPaths(config, part, instance, index)
   const local = rotate(localDelta, -vertex.r)
-  const updated = points.update(index, (previous) =>
-    asSteps(previous).push(step(local)),
-  )
-  if (index + 1 >= points.size) return write(config, path, updated)
-  return write(
-    config,
-    path,
-    updated.update(index + 1, (next) =>
-      asSteps(next).unshift(step(multiply(local, -1))),
-    ),
-  )
+  const updated = write(state, current, asSteps(state.getIn(current)).push(step(local)))
+  return next
+    ? write(updated, next, asSteps(state.getIn(next)).unshift(step(multiply(local, -1))))
+    : updated
+}
+
+function vertexPaths(config: Config, part: OutlinePart, instance: OutlineInstance, index: number) {
+  const controls = instance.pathControls
+  if (controls) {
+    const next = controls[index + 1]
+    return {
+      current: [...part.path, ...pathControlSuffix(controls[index])],
+      next: next && [...part.path, ...pathControlSuffix(next)],
+      state: pathSource(config, part, 'segments'),
+    }
+  }
+  return {
+    current: [...part.path, 'points', index],
+    next: index + 1 < instance.vertices.length ? [...part.path, 'points', index + 1] : undefined,
+    state: pathSource(config, part, 'points'),
+  }
+}
+
+function pathSource(config: Config, part: OutlinePart, key: 'segments' | 'points') {
+  const path = [...part.path, key]
+  return config.hasIn(path) ? config : write(config, path, part.parameters[key])
+}
+
+export function insertOutlineVertex(
+  config: Config,
+  part: OutlinePart,
+  instance: OutlineInstance,
+  index: number,
+  delta: Vector,
+) {
+  const control = instance.pathControls?.[index]
+  if (!control) return config
+  const pointsPath = [...part.path, 'segments', control.segment, 'points']
+  const normal = pathSource(config, part, 'segments')
+  const points = normal.getIn(pointsPath)
+  if (!List.isList(points)) return config
+  const nextIndex = control.index + 1
+  const local = rotate(delta, -instance.vertices[index].r)
+  const next = asSteps(points.get(nextIndex)).unshift(step(multiply(local, -1)))
+  return write(normal, pointsPath, points.set(nextIndex, next).insert(nextIndex, step(local)))
 }
 
 export function sizeOutline(
@@ -223,7 +257,7 @@ export function sizeOutline(
   if (instance.vertices.length) {
     return instance.vertices.reduceRight(
       (next, vertex, index) =>
-        moveVertex(next, part, instance, index, multiply(vertex, factor - 1)),
+        moveOutlineVertex(next, part, instance, index, multiply(vertex, factor - 1)),
       config,
     )
   }
@@ -253,7 +287,7 @@ export function editOutline(
   const delta = subtract(end, start)
   const center = multiply(instance.pose, part.scale)
   if (handle === 'vertex')
-    return moveVertex(
+    return moveOutlineVertex(
       normalized,
       part,
       instance,
