@@ -502,6 +502,7 @@ function generalActions({
   const help = bind('Commands')
   const { tool, setTool } = handlers.tools
   function cancel() {
+    if (tool.anchorPick) return setTool(tool.set('anchorPick', null))
     if (tool.action || tool.drag || tool.marquee)
       setTool(
         tool.merge({

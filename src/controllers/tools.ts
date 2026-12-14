@@ -18,6 +18,7 @@ export const makeTool = Record({
   vertices: List<{ x: number; y: number }>(),
   pathDraft: undefined as PathDraft | undefined,
   pathPoint: undefined as number | undefined,
+  anchorPick: null as Path | null,
   error: '',
 })
 export type Tool = ReturnType<typeof makeTool>

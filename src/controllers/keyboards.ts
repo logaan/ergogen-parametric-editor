@@ -191,6 +191,7 @@ export function boardCapture(
   function onPointerDownCapture(event: SvgPointer) {
     if (event.button !== 0 || viewport.mode === 'pan') return
     const target = event.target as Element
+    if (target.closest('[data-anchor-point]')) return
     const handle = target.closest('[data-keyboard-handle]')
     if (!work.multiple) {
       if (!handle) capture.onPointerDownCapture(event)
