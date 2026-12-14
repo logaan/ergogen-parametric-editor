@@ -76,7 +76,7 @@
   font-size: clamp(36px, 6vw, 66px);
   font-weight: 720;
   line-height: 0.98;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.035em;
 }
 
 .gallery-intro > p:not(.gallery-status) {

@@ -7,7 +7,7 @@ import {
   LoaderCircle,
   Upload,
 } from 'lucide-react'
-import type { ChangeEventHandler, MouseEventHandler } from 'react'
+import type { ChangeEventHandler, MouseEventHandler, ReactNode } from 'react'
 import { templates } from '../models/templates'
 import previewData from '../templates/previews.json'
 import './gallery.css'
@@ -42,6 +42,7 @@ type Props = Readonly<{
   hasBoard: boolean
   pending: boolean
   error: string
+  confirmation?: ReactNode
 }>
 
 function Preview({ name }: { name: string }) {
@@ -116,27 +117,31 @@ export function Gallery({
   hasBoard,
   pending,
   error,
+  confirmation,
 }: Props) {
+  const disabled = pending || !!confirmation
   return (
     <div className="gallery">
-      <header className="gallery-header">
-        <div className="gallery-header-inner">
-          <strong className="gallery-brand">
-            <Keyboard aria-hidden="true" />
-            Ergogen Studio
-          </strong>
-          {hasBoard && (
-            <button
-              type="button"
-              className="gallery-return"
-              onClick={onClose}
-              disabled={pending}
-            >
-              <ArrowLeft aria-hidden="true" /> Return to editor
-            </button>
-          )}
-        </div>
-      </header>
+      {confirmation ?? (
+        <header className="gallery-header">
+          <div className="gallery-header-inner">
+            <strong className="gallery-brand">
+              <Keyboard aria-hidden="true" />
+              Ergogen Studio
+            </strong>
+            {hasBoard && (
+              <button
+                type="button"
+                className="gallery-return"
+                onClick={onClose}
+                disabled={disabled}
+              >
+                <ArrowLeft aria-hidden="true" /> Return to editor
+              </button>
+            )}
+          </div>
+        </header>
+      )}
       <main className="gallery-content" aria-labelledby="gallery-title">
         <section className="gallery-intro">
           <h1 id="gallery-title">New Board</h1>
@@ -147,7 +152,7 @@ export function Gallery({
           <GalleryActions
             onChoose={onChoose}
             onUpload={onUpload}
-            pending={pending}
+            pending={disabled}
           />
           {pending && (
             <p className="gallery-status" role="status">
@@ -173,7 +178,7 @@ export function Gallery({
                 key={name}
                 data-name={name}
                 onClick={onChoose}
-                disabled={pending}
+                disabled={disabled}
               >
                 <Preview name={name} />
                 <span className="gallery-card-details">
