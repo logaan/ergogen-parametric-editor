@@ -1,6 +1,7 @@
 import { List } from 'immutable'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { editorHandlers, initialEditor, inspection, renderBoard, type Editor } from '../src/controllers/editor'
+import { renameNode } from '../src/models/fields'
 import { generate } from '../src/controllers/engine'
 import { read } from '../src/models/design'
 import { archive } from '../src/models/imports'
@@ -358,4 +359,20 @@ describe('direct file editing', () => {
     expect(app.state.savedConfig).toBe(app.state.current.config)
     expect(app.state.disk?.handle).toBe(file.handle)
   })
+})
+
+it('keeps the last property change when naming a part before rendering finishes', () => {
+  const config = read('points.zones.original: {}\noutlines.plate: [{what: rectangle, size: 18}]')
+  const app = editor(initialEditor.set('current', { ...original, config }))
+  const path = ['outlines', 'plate', 0]
+  app.handlers.selectLayers(List([path]))
+  const edited = config.setIn([...path, 'size'], 20)
+  app.handlers.tools.setTool(app.state.tool.set('edits', edited))
+  app.handlers.tools.commit(edited, path, 'fields')
+  const tools = app.handlers.tools
+  const renamed = renameNode(tools.pendingFields!, path, 'body')
+  tools.commit(renamed, ['outlines', 'plate', 'body'], 'rename')
+  expect(app.confirmDiscard).not.toHaveBeenCalled()
+  expect(app.state.pending?.config.getIn(['outlines', 'plate', 'body', 'size'])).toBe(20)
+  expect(app.state.tool.edits).toBeNull()
 })

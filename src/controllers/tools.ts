@@ -27,10 +27,11 @@ export type ToolProps = {
   freezeFrame?: () => void
   settings?: import('../models/grid').SnapGrid
   config: Config
+  pendingFields?: Config
   board: Board
   path: Path
   tool: Tool
   setTool: (tool: Tool) => void
-  commit: (config: Config, path: Path, kind?: 'fields') => void
+  commit: (config: Config, path: Path, kind?: 'fields' | 'rename') => void
   choose: (path: Path) => void
 }

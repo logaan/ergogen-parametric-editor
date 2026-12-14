@@ -60,10 +60,10 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   const { tool, board, path, config, commit, setTool, choose } = props
   const source = editable(tool.edits ?? config, path, board.resolved)
   const fail = (error: unknown) => setTool(tool.set('error', String(error)))
-  function applyChange(build: () => Change) {
+  function applyChange(build: () => Change, kind?: 'rename') {
     try {
       const change = build()
-      commit(change.config, change.path)
+      commit(change.config, change.path, kind)
     } catch (error) {
       fail(error)
     }
@@ -194,9 +194,9 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
       const name = String(input.get('name')).trim()
       const field = parsePath(event.currentTarget.dataset.path!)
       applyChange(() => ({
-        config: renameNode(config, field, name),
+        config: renameNode(props.pendingFields ?? config, field, name),
         path: [...field.slice(0, -1), name, ...path.slice(field.length)],
-      }))
+      }), 'rename')
     },
     duplicatePart() {
       applyChange(() => appendPart(config, path.slice(0, -1), config.getIn(path)))

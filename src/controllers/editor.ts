@@ -561,7 +561,9 @@ export function editorHandlers(
     if (updated !== current.config || previous)
       change(updated, tool.path, tool.selection, state.selected, movement)
   }
+  const pendingFields = tool.edits && state.pending?.next ? state.pending.config : undefined
   const tools: ToolProps = {
+    pendingFields,
     config: current.config,
     board: current.board,
     path: tool.path,
@@ -576,7 +578,10 @@ export function editorHandlers(
     },
     commit(config, next, kind) {
       if (kind === 'fields') commit(config, next, true)
-      else accept(() => commit(config, next))
+      else if (kind === 'rename' && pendingFields) {
+        setTool(tool.set('edits', null))
+        commit(config, next)
+      } else accept(() => commit(config, next))
     },
   }
   return {
