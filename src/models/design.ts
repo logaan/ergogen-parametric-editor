@@ -1,0 +1,70 @@
+import { List, OrderedMap, fromJS, isKeyed } from 'immutable'
+import { parse, stringify } from 'yaml'
+
+export type Config = OrderedMap<string, unknown>
+export type Key = Readonly<{
+  name: string
+  zone: string
+  column: string
+  row: string
+  mirrored: boolean
+  x: number
+  y: number
+  r: number
+  width: number
+  height: number
+}>
+export type Board = Readonly<{
+  keys: List<Key>
+  outlines: OrderedMap<string, string>
+}>
+
+export function replace(
+  config: Config,
+  path: string[],
+  value: unknown,
+): Config {
+  const [head, ...rest] = path
+  if (!rest.length) return config.set(head, value)
+  const child = config.get(head)
+  return config.set(
+    head,
+    replace(
+      OrderedMap.isOrderedMap(child) ? (child as Config) : OrderedMap(),
+      rest,
+      value,
+    ),
+  )
+}
+
+function mapping(children: Iterable<[string, unknown]>) {
+  return Array.from(children).reduce((map, [key, value]) => {
+    const path = key.split('.')
+    if (path.some((part) => ['__proto__', 'constructor'].includes(part)))
+      throw Error('Unsafe YAML key')
+    return replace(map, path, value)
+  }, OrderedMap<string, unknown>())
+}
+
+export function read(source: string): Config {
+  const data = parse(source, { maxAliasCount: 50, merge: true })
+  const config = fromJS(data, (_, children) =>
+    isKeyed(children)
+      ? mapping(children.entrySeq() as Iterable<[string, unknown]>)
+      : children.toList(),
+  )
+  if (!OrderedMap.isOrderedMap(config)) throw Error('Expected a YAML mapping')
+  return config as Config
+}
+
+export function print(config: Config) {
+  return stringify(config.toJS(), {
+    lineWidth: 0,
+    nullStr: '',
+    collectionStyle: 'block',
+  })
+}
+
+export function keyPath(key: Key) {
+  return ['points', 'zones', key.zone, 'columns', key.column, 'rows', key.row]
+}

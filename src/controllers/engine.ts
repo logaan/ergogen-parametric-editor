@@ -1,0 +1,44 @@
+import engine from 'ergogen'
+import maker from 'makerjs'
+import type { Key } from '../models/design'
+
+const parts = import.meta.glob('../../vendor/ceoloide/*.js', {
+  eager: true,
+  import: 'default',
+})
+for (const [path, part] of Object.entries(parts)) {
+  engine.inject('footprint', path.slice(path.indexOf('ceoloide/'), -3), part)
+}
+
+export async function generate(config: object) {
+  const result = await engine.process(config, { debug: true })
+  const keys: Key[] = Object.entries(result.points).map(
+    ([name, { x, y, r, meta }]) => ({
+      name,
+      x,
+      y,
+      r,
+      zone: meta.zone.name,
+      column: meta.col.name,
+      row: meta.row,
+      width: meta.width,
+      height: meta.height,
+      mirrored: !!meta.mirrored,
+    }),
+  )
+  const outlines = Object.entries(result.outlines).map(
+    ([name, outline]) =>
+      [
+        name,
+        String(maker.exporter.toSVGPathData(outline.yaml, false, [0, 0])),
+      ] as [string, string],
+  )
+  return {
+    keys,
+    outlines,
+    pcbs: Object.keys(result.pcbs),
+    cases: Object.keys(result.cases),
+  }
+}
+
+export type Result = Awaited<ReturnType<typeof generate>>
