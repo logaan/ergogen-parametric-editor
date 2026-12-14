@@ -347,8 +347,13 @@ export function shapeGeometry(result: DebugResult): ShapeGeometry {
     ),
   }
   const canonical = result.canonical ?? {}
+  const cases = caseParts(canonical, context)
   return {
     outlines: outlineParts(canonical, context),
-    cases: caseParts(canonical, context),
+    cases,
+    caseOutlines: Object.fromEntries(
+      cases.filter((part) => part.kind === 'outline')
+        .map(({ name }) => [name, context.outlines[name]]),
+    ),
   }
 }

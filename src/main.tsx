@@ -22,6 +22,8 @@ import {
   type Editor,
 } from './controllers/editor'
 import { canvasHandlers, initialViewport } from './controllers/canvas'
+import { createCaseRenderer } from './controllers/caseRenderer'
+import { caseViewerSession, initialCaseViewer, loadCasePreview } from './controllers/caseViewer'
 import { inspectorHandlers, inspectionTarget } from './controllers/inspector'
 import { Header } from './view/Header'
 import { fileSupportError } from './controllers/files'
@@ -280,6 +282,8 @@ function App() {
   const [grid, setGrid] = useState(initialGrid)
   const gridControls = gridHandlers(grid, setGrid)
   const [viewport, setViewport] = useState(initialViewport)
+  const [caseDisplay, setCaseDisplay] = useState(initialCaseViewer)
+  const [caseRenderer] = useState(createCaseRenderer)
   const resetViewport = () =>
     setViewport((prev) => initialViewport.set('grid', prev.grid))
   useEffect(
@@ -351,6 +355,14 @@ function App() {
       }
     })
   const { tool } = handlers.tools
+  const caseView = caseViewerSession(
+    screen, handlers.tools, tree.hidden, caseDisplay, setCaseDisplay, id, caseRenderer.attach,
+  )
+  useEffect(
+    () => loadCasePreview(caseView.openCase, board.shapes, setCaseDisplay),
+    [caseView.openCase, board.shapes],
+  )
+  useLayoutEffect(() => caseRenderer.render(caseView.drawing))
   const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
   const { center } = inspectionTarget(
@@ -522,6 +534,7 @@ function App() {
         />
         <WorkspaceToolDetails {...workspace} />
         <Canvas
+          caseView={caseView.canvas}
           crumbs={breadcrumbs(work, showCrumbs, state, hierarchy)}
           orderedKeys={orderedKeys}
           toolActive={!!tool.action}
