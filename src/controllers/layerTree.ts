@@ -55,12 +55,20 @@ export function openTree(previous: Tree, config: Config, board: Board) {
   })
 }
 
+function expandedLayers(state: Tree, selection: List<Path>) {
+  const active = selection.last()
+  const expanded = state.expanded.union(ancestorIds(selection))
+  if (active?.length === 3 && active[0] === 'points' && active[1] === 'zones')
+    return expanded.add(JSON.stringify(active))
+  return expanded
+}
+
 export function expandSelection(state: Tree, selection: List<Path>) {
   const signature = JSON.stringify(selection.toArray())
   if (signature === state.previous) return state
   const active = selection.last()
   return state.merge({
-    expanded: state.expanded.union(ancestorIds(selection)),
+    expanded: expandedLayers(state, selection),
     previous: signature,
     focused: active ? JSON.stringify(active) : '',
     lastHidden: active ? state.lastHidden.clear() : state.lastHidden,
@@ -296,7 +304,7 @@ export function treeHandlers(
       return
     }
     const mode = selectionMode(event)
-    if (event.detail) event.currentTarget.blur()
+    if (event.detail) event.currentTarget.focus({ preventScroll: true })
     editor.selectLayers(
       visibleHits(board, treeChoice(selection, path, mode), current.hidden),
     )

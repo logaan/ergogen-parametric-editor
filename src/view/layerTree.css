@@ -144,7 +144,7 @@
   min-width: 0;
   min-height: 26px;
   scroll-margin-block: 5px;
-  padding: 0 6px 0 calc(var(--tree-indent) + 21px);
+  padding: 0 6px 0 calc(var(--tree-indent) + 25px);
   text-align: left;
   border-radius: 5px;
 }
@@ -204,18 +204,18 @@
 .layer-tree-toggle {
   position: absolute;
   z-index: 2;
-  inset: 3px auto 3px calc(var(--tree-indent) + 1px);
+  inset: 1px auto 1px calc(var(--tree-indent) + 1px);
   display: grid;
   place-items: center;
-  width: 18px;
+  width: 23px;
   padding: 0;
   color: #797064;
   border-radius: 4px;
 }
 
 .layer-tree-toggle svg {
-  width: 12px;
-  height: 12px;
+  width: 15px;
+  height: 15px;
   stroke-width: 1.7;
 }
 

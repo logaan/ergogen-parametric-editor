@@ -400,3 +400,10 @@
   padding: 14px 16px;
   border-bottom: 1px solid var(--inspector-border);
 }
+
+.mirror-reference {
+  display: grid;
+  gap: 5px;
+  margin-block: 10px;
+  font-weight: 600;
+}

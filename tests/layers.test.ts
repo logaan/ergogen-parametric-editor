@@ -279,6 +279,15 @@ points:
     expect(layerSelection(board, List(), []).isEmpty()).toBe(true)
   })
 
+  it('reveals columns when selecting a zone and respects an explicit collapse', () => {
+    const selected = List<Path>([zone])
+    const expanded = expandSelection(initialTree, selected)
+    const id = JSON.stringify(zone)
+    expect(expanded.expanded.has(id)).toBe(true)
+    const collapsed = expanded.set('expanded', expanded.expanded.remove(id))
+    expect(expandSelection(collapsed, selected).expanded.has(id)).toBe(false)
+  })
+
   it('reveals a newly selected layer while preserving manual collapse until the selection changes', async () => {
     const board = await layout()
     const selected = List<Path>([top])

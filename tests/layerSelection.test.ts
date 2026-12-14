@@ -88,6 +88,18 @@ describe('Layers selection', () => {
     expect(updated.keys.find(key => key.name === 'matrix_left_home')?.width).toBe(17)
   })
 
+  it('creates a reference mirror directly from Points properties', () => {
+    const app = editor(config.deleteIn(['points', 'mirror']))
+    app.select(['points'])
+    const handlers = propertiesHandlers(app.handlers.tools)
+    handlers.mirrorReference({
+      currentTarget: { value: 'matrix_right_top' },
+    } as unknown as Parameters<typeof handlers.mirrorReference>[0])
+    expect(app.state.pending?.config.getIn(['points', 'mirror'])).toEqual(
+      OrderedMap({ ref: 'matrix_right_top', distance: 20 }),
+    )
+  })
+
   it('opens column defaults after an in-flight origin edit and preserves the other inherited axis', () => {
     const column = home.slice(0, 5)
     const defaults = [...column, 'key']

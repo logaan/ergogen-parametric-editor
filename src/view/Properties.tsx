@@ -485,17 +485,39 @@ export function LayoutGeometry(props: Props) {
   )
 }
 
+function MirrorReference({ path, config, board, handlers }: Props) {
+  if (config.hasIn([...path, 'mirror'])) return null
+  const keys = board.keys.filter(key => !key.mirrored && (!path[2] || key.zone === path[2]))
+  if (keys.isEmpty()) return null
+  return (
+    <label className="mirror-reference">
+      Mirror by reference
+      <select title="Mirror around a point with an initial separation of 20 mm" value=""
+        onChange={handlers.mirrorReference}>
+        <option value="" disabled>Choose a point</option>
+        {keys.map(key => <option key={key.name}>{key.name}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function PointContents(props: Props) {
+  const { path } = props
+  const layout = hasLayoutDefaults(path)
+  return (
+    <>
+      {layout && <LayoutDefaults {...props} />}
+      {layout && path.length === 5 && <ColumnRows {...props} />}
+      {(path.length === 1 || (layout && path.length === 3)) && <MirrorReference {...props} />}
+      <Fields {...props} field={path} />
+    </>
+  )
+}
+
 function Contents(props: Props) {
   const { path, handlers, config } = props
   if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
-  if (hasLayoutDefaults(path))
-    return (
-      <>
-        <LayoutDefaults {...props} />
-        {path.length === 5 && <ColumnRows {...props} />}
-        <Fields {...props} field={path} />
-      </>
-    )
+  if (path[0] === 'points') return <PointContents {...props} />
   if (path.length === 1 && ['pcbs', 'outlines', 'cases'].includes(String(path[0])))
     return (
       <>

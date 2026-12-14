@@ -128,5 +128,6 @@ it('offers inherited splay origin coordinates and anchor editing in Geometry', (
   expect(geometry).toContain('Set column splay')
   const root = renderDetails('geometry', { config, path: zone })
   expect(root).toContain('Point reference')
+  expect(root).toContain('class="anchor-transforms" open')
   expect(root).toContain('Rotate by an angle')
 })

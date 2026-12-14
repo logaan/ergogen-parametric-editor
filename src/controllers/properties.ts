@@ -81,6 +81,9 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     placement: placementHandlers(props, source, setDraft),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
     preprocessing: preprocessingHandlers(source, board, setDraft, fail),
+    mirrorReference(event: ChangeEvent<HTMLSelectElement>) {
+      edit([...path, 'mirror'], { ref: event.currentTarget.value, distance: 20 })
+    },
     originValue(event: ChangeEvent<HTMLInputElement>) {
       const field = target(event)
       const index = Number(event.currentTarget.dataset.axis)

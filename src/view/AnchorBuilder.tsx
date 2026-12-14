@@ -130,7 +130,7 @@ function Transforms(props: Props) {
   const affect = step.get('affect')
   const axes = List.isList(affect) ? affect.join('') : String(affect ?? 'xyr')
   return (
-    <details className="anchor-transforms">
+    <details className="anchor-transforms" open={field[0] === 'points' && field.at(-1) === 'anchor'}>
       <summary title="Edit shift, orientation, rotation, and axis settings">Transforms</summary>
       <div className="anchor-transform-fields">
         <Angle {...props} setting="orient" />

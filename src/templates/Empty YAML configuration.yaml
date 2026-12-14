@@ -1,8 +1,4 @@
 meta:
   engine: 4.3.0
-units:
 points:
   zones: {}
-outlines:
-pcbs:
-cases:

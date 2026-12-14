@@ -132,12 +132,18 @@ function pointSource(row: TreeRow) {
   return '\n' + source + row.path.join('.')
 }
 
+function treeTitle(row: TreeRow, unavailable: boolean) {
+  const shortcut = workspaceShortcut(row)
+  const label = [row.label, row.detail].filter(Boolean).join(' · ')
+  const branch = row.expanded ? '← to collapse' : '→ to expand'
+  const activate = shortcut + 'Enter' + (row.branch ? ', ' + branch : '')
+  const title = `${label} (${unavailable ? 'hidden' : activate})`
+  return title + pointSource(row)
+}
+
 function TreeButton({ row, handlers, tabStop }: RowProps) {
   const Icon = glyph(row)
-  const shortcut = workspaceShortcut(row)
   const unavailable = row.hidden && row.path.length > 1
-  const label = [row.label, row.detail].filter(Boolean).join(' · ')
-  const title = `${label} (${unavailable ? 'hidden' : shortcut + 'Enter'})`
   return (
     <button
       type="button"
@@ -154,7 +160,7 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
       onClick={handlers.select}
       onKeyDown={handlers.keyDown}
       onFocus={handlers.onFocus}
-      title={title + pointSource(row)}
+      title={treeTitle(row, unavailable)}
     >
       <Icon className="layer-tree-symbol" aria-hidden="true" />
       <span className="layer-tree-label">{row.label}</span>
