@@ -3,7 +3,7 @@ import { toWorkspace, type Placement } from './arrangement'
 import { keyPath, type Board, type Config, type Key } from './design'
 import { inside } from './hierarchy'
 import { rotation } from './points'
-import { keyFrame, type Frame, type Vector } from './transform'
+import type { Frame, Vector } from './transform'
 import type { Path } from './tree'
 import { keyHidden } from './visibility'
 import { wrapLabel } from './wrapLabel'
@@ -17,10 +17,24 @@ const gap = 3
 const rotationClearance = 9
 
 type Kind = 'zone' | 'column' | 'row' | 'point'
-type Side = 'left' | 'top'
+type Side = 'left' | 'right' | 'top' | 'bottom'
+const sideOptions: Record<Kind, readonly Side[]> = {
+  zone: ['left', 'right', 'top', 'bottom'],
+  column: ['top', 'bottom'],
+  row: ['left', 'right'],
+  point: ['left', 'right', 'top', 'bottom'],
+}
+const sideGeometry = {
+  left: { axis: 'x', sign: -1 },
+  right: { axis: 'x', sign: 1 },
+  top: { axis: 'y', sign: 1 },
+  bottom: { axis: 'y', sign: -1 },
+} as const
+const allSides = sideOptions.zone
 type Axis = 'x' | 'y'
 type ConstructionTarget = Readonly<{
   kind: Kind
+  side: Side
   path: Path
   label: string
   lines: List<string>
@@ -30,27 +44,45 @@ type ConstructionTarget = Readonly<{
   end: Vector
 }>
 
-function keyTarget(key: Key, side: Side, placement?: Placement) {
+function distanceToEdge(size: number, component: number) {
+  const magnitude = Math.abs(component)
+  return magnitude > 1e-12 ? size / (2 * magnitude) : Infinity
+}
+
+function keyTarget(key: Key, side: Side, placement?: Placement): Vector {
   const center = toWorkspace(key, placement)
+  if (key.helper) return { x: center.x, y: center.y }
   const r = key.r + (placement?.angle ?? 0)
-  const frame = keyFrame({ ...key, ...center, r })
-  const above = side === 'top'
-  if (key.helper)
-    return {
-      order: above ? -center.y : center.x,
-      end: { x: center.x, y: center.y },
-    }
-  const direction = rotation(above ? { x: 0, y: 1 } : { x: 1, y: 0 }, -r)
+  const { axis, sign } = sideGeometry[side]
+  const direction = axis === 'x' ? { x: sign, y: 0 } : { x: 0, y: sign }
+  const local = rotation(direction, -r)
   const distance = Math.min(
-    key.width / (2 * Math.abs(direction.x)),
-    key.height / (2 * Math.abs(direction.y)),
+    distanceToEdge(key.width, local.x),
+    distanceToEdge(key.height, local.y),
   )
-  return {
-    order: above ? -center.y - frame.height / 2 : center.x - frame.width / 2,
-    end: above
-      ? { x: center.x, y: center.y + distance }
-      : { x: center.x - distance, y: center.y },
-  }
+  return { x: center.x + direction.x * distance, y: center.y + direction.y * distance }
+}
+
+function frameEdge(frame: Frame, side: Side) {
+  const { axis, sign } = sideGeometry[side]
+  const extent = axis === 'x' ? frame.width : frame.height
+  return frame[axis] + sign * extent / 2
+}
+
+function bestPlacement(
+  members: List<Key>,
+  sides: readonly Side[],
+  workspace: Frame,
+  placement?: Placement,
+) {
+  return List(sides).flatMap((side) => {
+    const { axis } = sideGeometry[side]
+    const edge = frameEdge(workspace, side)
+    return members.map((key) => {
+      const end = keyTarget(key, side, placement)
+      return { side, end, distance: Math.abs(edge - end[axis]) }
+    })
+  }).minBy(({ distance }) => distance)!
 }
 
 type Cluster = Readonly<{ offset: number; count: number }>
@@ -70,7 +102,8 @@ function placeCluster(
 function spaceTargets(
   targets: List<ConstructionTarget>,
   axis: Axis,
-  minimum = -Infinity,
+  lower: number,
+  upper: number,
 ) {
   const sorted = targets
     .sortBy((target) => target[axis])
@@ -94,10 +127,13 @@ function spaceTargets(
   const offsets = clusters.flatMap(({ count, offset }) =>
     List(Array<number>(count).fill(offset)),
   )
-  return sorted.map(({ target, center }, index) => ({
-    ...target,
-    [axis]: Math.max(offsets.get(index)!, minimum) + center,
-  }))
+  const length = (sorted.last()?.nextEdge ?? labelSpacing) - labelSpacing
+  const maximum = upper - length
+  return sorted.map(({ target, center }, index) => {
+    const offset = offsets.get(index)!
+    const bounded = maximum >= lower ? Math.max(lower, Math.min(maximum, offset)) : offset
+    return { ...target, [axis]: bounded + center }
+  })
 }
 
 function groups(
@@ -108,32 +144,55 @@ function groups(
   workspace: Frame,
   placement?: Placement,
 ) {
-  const above = kind === 'column'
-  const left = workspace.x - workspace.width / 2
-  const top = workspace.y + workspace.height / 2
-  const labels = keys
+  return keys
     .groupBy(groupKey)
     .entrySeq()
-    .map(([label, members]) => {
+    .map(([label, members]): ConstructionTarget => {
       const path = pathFor(members.first()!)
       const lines = wrapLabel(label, lineWidth)
       const height = targetHeight + Math.max(0, lines.size - 1) * lineHeight
-      const { end } = members
-        .map((key) => keyTarget(key, above ? 'top' : 'left', placement))
-        .minBy(({ order }) => order)!
+      const { side, end } = bestPlacement(members, sideOptions[kind], workspace, placement)
+      const { axis, sign } = sideGeometry[side]
+      const clearance = kind === 'column' ? rotationClearance : gap
+      const size = axis === 'x' ? targetWidth : height
       return {
         kind,
+        side,
         path,
         label,
         lines,
         height,
         end,
-        x: above ? end.x : left - gap - targetWidth / 2,
-        y: above ? top + rotationClearance + height / 2 : end.y,
+        x: end.x,
+        y: end.y,
+        [axis]: frameEdge(workspace, side) + sign * (clearance + size / 2),
       }
     })
     .toList()
-  return above ? spaceTargets(labels, 'x', left) : spaceTargets(labels, 'y')
+}
+
+function clearCorners(target: ConstructionTarget, sideLabels: List<ConstructionTarget>) {
+  const { axis, sign } = sideGeometry[target.side]
+  if (axis === 'x') return target
+  const start = sign * target.y - target.height / 2
+  const clear = sideLabels.reduce((edge, label) => {
+    const horizontal = Math.abs(label.x - target.x) < targetWidth + labelSpacing
+    return horizontal
+      ? Math.max(edge, sign * label.y + label.height / 2 + labelSpacing)
+      : edge
+  }, start)
+  return { ...target, y: target.y + sign * (clear - start) }
+}
+
+function packSides(labels: List<ConstructionTarget>, workspace: Frame) {
+  const packed = List(allSides).flatMap((side) => {
+    const group = labels.filter((label) => label.side === side)
+    return sideGeometry[side].axis === 'x'
+      ? spaceTargets(group, 'y', frameEdge(workspace, 'bottom'), frameEdge(workspace, 'top'))
+      : spaceTargets(group, 'x', frameEdge(workspace, 'left'), frameEdge(workspace, 'right'))
+  })
+  const sideLabels = packed.filter(({ side }) => sideGeometry[side].axis === 'x')
+  return packed.map((label) => clearCorners(label, sideLabels))
 }
 
 function visibleKeys(board: Board, hidden: Set<string>, focus: Path) {
@@ -161,7 +220,7 @@ function zoneRows(
   )
 }
 
-export function constructionTargets(
+function constructionGroups(
   board: Board,
   config: Config,
   hidden: Set<string>,
@@ -200,4 +259,16 @@ export function constructionTargets(
       placement,
     )
   return List<ConstructionTarget>()
+}
+
+export function constructionTargets(
+  board: Board,
+  config: Config,
+  hidden: Set<string>,
+  focus: Path,
+  workspace: Frame,
+  placement?: Placement,
+) {
+  const labels = constructionGroups(board, config, hidden, focus, workspace, placement)
+  return packSides(labels, workspace)
 }

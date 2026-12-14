@@ -49,7 +49,7 @@ export function ConstructionTargets({
         focus,
         workspace,
         placement,
-      ).map(({ kind, path, label, lines, height, x, y, end }) => {
+      ).map(({ kind, path, label, lines, height, x, y, end, side }) => {
         const id = JSON.stringify(path)
         const canEnter = kind === 'zone' || kind === 'column'
         const qualified = kind === 'point' ? pointLabel(path, label) : label
@@ -57,13 +57,18 @@ export function ConstructionTargets({
         const entry = canEnter
           ? ` · Enter again or double-click to enter ${kind}`
           : ''
-        const start =
-          kind === 'column' ? `0 ${height / 2}` : `${targetWidth / 2} 0`
+        const start = {
+          left: `${targetWidth / 2} 0`,
+          right: `${-targetWidth / 2} 0`,
+          top: `0 ${height / 2}`,
+          bottom: `0 ${-height / 2}`,
+        }[side]
         return (
           <g
             key={id}
             className="construction-target"
             data-construction-target={kind}
+            data-construction-side={side}
             data-row-target={kind === 'row' ? 'true' : undefined}
             data-path={id}
             transform={`translate(${x},${-y})`}

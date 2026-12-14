@@ -1,5 +1,6 @@
 import { List, Set } from 'immutable'
 import { describe, expect, it } from 'vitest'
+import { generate } from '../src/controllers/engine'
 import { initialEditor } from '../src/controllers/editor'
 import { read, type Key } from '../src/models/design'
 import {
@@ -8,6 +9,8 @@ import {
   targetHeight,
   targetWidth,
 } from '../src/models/constructionTargets'
+import { templates } from '../src/models/templates'
+import { keysFrame } from '../src/models/transform'
 
 function rowTargets(...args: Parameters<typeof constructionTargets>) {
   return constructionTargets(...args).filter((target) => target.kind === 'row')
@@ -121,8 +124,8 @@ describe('Canvas construction targets', () => {
     }
     const column = [...zone, 'columns', 'first']
     const labels = constructionTargets(layout, config, Set(), column, workspace)
-    examples.forEach(([label, lines], index) => {
-      const target = labels.get(index)!
+    examples.forEach(([label, lines]) => {
+      const target = labels.find((target) => target.label === label)!
       expect(target.lines.toArray()).toEqual(lines)
       expect(target.lines.join('')).toBe(label)
       expect(target.height).toBe(targetHeight + (lines.length - 1) * lineHeight)
@@ -139,7 +142,8 @@ describe('Canvas construction targets', () => {
       ]),
     }
     const column = [...zone, 'columns', 'first']
-    const labels = constructionTargets(layout, config, Set(), column, workspace)
+    const labels = constructionTargets(layout, config, Set(), column, { x: 0, y: 0, width: 90, height: 190 })
+    expect(labels.every(({ side }) => side === 'left')).toBe(true)
     expect(labels.map(({ height }) => height).toArray()).toEqual([5, 8.2, 11.4])
     expect(labels.reduce((sum, { y }) => sum + y, 0)).toBeCloseTo(0)
     labels.rest().forEach((target, index) => {
@@ -154,8 +158,8 @@ describe('Canvas construction targets', () => {
     const layout = {
       ...board,
       keys: List([
-        point('first', 'top', 0, 0),
-        point('north-east-plated', 'top', 0, 5),
+        point('first', 'top', 0, 57),
+        point('north-east-plated', 'top', 0, 63),
       ]),
     }
     const labels = constructionTargets(
@@ -230,9 +234,9 @@ describe('Canvas construction targets', () => {
     const stacked = {
       ...board,
       keys: List([
-        point('first', 'top', 0, 10),
-        point('first', 'home', 0, 0),
-        point('second', 'top', 0, 5),
+        point('first', 'top', 0, 61),
+        point('first', 'home', 0, 40),
+        point('second', 'top', 0, 52),
       ]),
     }
     const labels = constructionTargets(
@@ -244,9 +248,110 @@ describe('Canvas construction targets', () => {
     ).filter(({ kind }) => kind === 'column')
     expect(labels.map(({ y }) => y).toArray()).toEqual([86.5, 86.5])
     expect(labels.map(({ end }) => end).toArray()).toEqual([
-      { x: 0, y: 17 },
-      { x: 0, y: 12 },
+      { x: 0, y: 68 },
+      { x: 0, y: 59 },
     ])
     expect(labels.last()!.x - labels.first()!.x).toBe(targetWidth + 1.5)
   })
+})
+
+describe('Nearest construction edges', () => {
+  const frame = { x: 0, y: 0, width: 100, height: 100 }
+  const directions = [
+    ['left', -40, 0],
+    ['right', 40, 0],
+    ['top', 0, 42],
+    ['bottom', 0, -42],
+  ] as const
+
+  it('uses all four edges independently for zones and points', () => {
+    const keys = List(directions.map(([name, x, y]) => point('first', name, x, y)))
+    const zones = keys.map((key) => ({ ...key, zone: key.row }))
+    const zoneTargets = constructionTargets({ ...board, keys: zones }, config, Set(), [], frame)
+    const pointTargets = constructionTargets({ ...board, keys }, config, Set(), [...zone, 'columns', 'first'], frame)
+    for (const targets of [zoneTargets, pointTargets])
+      expect(targets.map(({ label, side }) => [label, side]).toArray()).toEqual(
+        directions.map(([side]) => [side, side]),
+      )
+  })
+
+  it('keeps rows horizontal and columns vertical even when another edge is closer', () => {
+    const layout = {
+      ...board,
+      keys: List([
+        point('north', 'top', -9, 47),
+        point('south', 'home', 9, -47),
+      ]),
+    }
+    const targets = constructionTargets(layout, config, Set(), zone, frame)
+    expect(targets.map(({ label, side }) => [label, side]).toArray()).toEqual([
+      ['top', 'left'],
+      ['home', 'right'],
+      ['north', 'top'],
+      ['south', 'bottom'],
+    ])
+    expect(targets.find(({ label }) => label === 'home')?.end).toEqual({ x: 18, y: -47 })
+    expect(targets.find(({ label }) => label === 'south')?.end).toEqual({ x: 9, y: -54 })
+  })
+
+  it('picks edges from the transformed displayed board and ignores hidden targets', () => {
+    const keys = List(directions.map(([name, x, y]) => ({ ...point('first', name, x, y), zone: name })))
+    const placement = { frame, center: { x: 15, y: -12 }, home: { x: 15, y: -12 }, angle: 90 }
+    const displayed = { ...frame, ...placement.center }
+    const hidden = Set([JSON.stringify(['points', 'zones', 'left'])])
+    const targets = constructionTargets({ ...board, keys }, config, hidden, [], displayed, placement)
+    expect(targets.map(({ label, side }) => [label, side]).toArray()).toEqual([
+      ['top', 'left'],
+      ['bottom', 'right'],
+      ['right', 'top'],
+    ])
+    const right = targets.find(({ label }) => label === 'right')!
+    expect(right.end.x).toBeCloseTo(15)
+    expect(right.end.y).toBeCloseTo(37)
+  })
+
+  it('leaves room at the corner when adjacent edges are both crowded', () => {
+    const tiny = { ...frame, width: 20, height: 20 }
+    const keys = List(['left', 'top'].flatMap((side) =>
+      Array.from({ length: 8 }, (_, index) => {
+        const x = side === 'left' ? -8 : -7
+        const y = side === 'left' ? 7 : 8
+        return { ...point('first', 'home', x, y), zone: side + index, width: 2, height: 2 }
+      }),
+    ))
+    const labels = constructionTargets({ ...board, keys }, config, Set(), [], tiny)
+    expect(labels.filter(({ side }) => side === 'left').size).toBe(8)
+    expect(labels.filter(({ side }) => side === 'top').size).toBe(8)
+    labels.forEach((first, index) => labels.slice(index + 1).forEach((second) => {
+      const x = Math.abs(first.x - second.x)
+      const y = Math.abs(first.y - second.y)
+      expect(x >= targetWidth || y >= (first.height + second.height) / 2).toBe(true)
+    }))
+  })
+})
+
+it.each([
+  ['Willy 50', 'inner'],
+  ['Corney Island', 'c6'],
+])('assigns the generated zones and points of %s to nearby edges', async (name, column) => {
+  const config = read(templates.get(name)!)
+  const generated = await generate(config.toJS())
+  const keys = List(generated.keys)
+  const example = { ...initialEditor.current.board, keys }
+  const workspace = keysFrame(keys)!
+  const zoneLabels = constructionTargets(example, config, Set(), [], workspace)
+  const focus = ['points', 'zones', 'matrix', 'columns', column]
+  const pointLabels = constructionTargets(example, config, Set(), focus, workspace)
+  const expected = name === 'Willy 50'
+    ? { extra: 'right', matrix: 'top', thumb: 'bottom', wheel: 'bottom' }
+    : {
+        matrix: 'left', corne_screw_3: 'left', corne_screw_1: 'left',
+        display: 'right', mcu: 'right', corne_screw_2: 'top',
+        corne_screw_4: 'bottom', corne_screw_5: 'bottom', thumbfan: 'bottom',
+      }
+  expect(Object.fromEntries(zoneLabels.map(({ label, side }) => [label, side]))).toEqual(expected)
+  const expectedPoints = name === 'Willy 50'
+    ? { bottom: 'right', home: 'right', top: 'top' }
+    : { r3: 'right', r2: 'right', r1: 'top' }
+  expect(Object.fromEntries(pointLabels.map(({ label, side }) => [label, side]))).toEqual(expectedPoints)
 })
