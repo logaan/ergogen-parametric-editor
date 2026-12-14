@@ -20,7 +20,17 @@ function home(props: Partial<ComponentProps<typeof Gallery>> = {}) {
   )
 }
 
-it('provides a distinct canvas thumbnail for every example on Home', () => {
+it('lists Choc V1 and Cherry MX under Starters between Empty YAML and the examples', () => {
+  const markup = home()
+  const [intro, boards] = markup.split('<h2 id="gallery-starters">Starters</h2>')
+  const [starters, examples] = boards.split('<h2 id="gallery-examples">Keyboard examples</h2>')
+  expect(intro).toContain('Empty YAML Configuration')
+  expect(Array.from(starters.matchAll(/data-name="([^"]+)"/g), match => match[1])).toEqual(['Choc V1', 'Cherry MX'])
+  expect(examples).not.toContain('Choc V1')
+  expect(examples).not.toContain('Cherry MX')
+})
+
+it('provides a distinct canvas thumbnail for every starter and example on Home', () => {
   const markup = home()
   const examples = templates.delete('Empty YAML configuration')
   const images = Array.from(
@@ -82,7 +92,6 @@ it('renders a separately focusable GitHub source link on every example card', ()
     home().matchAll(/<article class="gallery-example">(.+?)<\/article>/g),
     (match) => match[1],
   )
-  expect(cards).toHaveLength(templates.size - 1)
   expect(cards).toHaveLength(expected.size)
   for (const card of cards) {
     const name = card.match(/data-name="([^"]+)"/)?.[1] ?? ''

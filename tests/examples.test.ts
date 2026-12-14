@@ -6,7 +6,24 @@ import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
 
 it('includes all stable starting configurations', () =>
-  expect(templates.size).toBe(14))
+  expect(templates.size).toBe(16))
+
+it.each([
+  { name: 'Choc V1', pitchX: 18, pitchY: 17 },
+  { name: 'Cherry MX', pitchX: 19.05, pitchY: 19.05 },
+])('opens the $name starter with four fingers and a thumb below the index', async ({ name, pitchX, pitchY }) => {
+  const config = read(templates.get(name)!)
+  expect(config.getIn(['meta', 'engine'])).toBe('4.3.0')
+  const { keys } = await generate(config.toJS())
+  expect(keys).toHaveLength(5)
+  for (const [index, key] of keys.entries()) {
+    expect(key.x).toBeCloseTo(Math.min(index, 3) * pitchX)
+    expect(key.y).toBeCloseTo(index === 4 ? -pitchY : 0)
+    expect(key.width).toBeCloseTo(pitchX - 1)
+    expect(key.height).toBeCloseTo(pitchY - 1)
+    expect(key.zone).toBe(index === 4 ? 'thumb' : 'fingers')
+  }
+})
 
 it('recognizes the tagged placement points in Corney Island', async () => {
   const { keys } = await generate(read(templates.get('Corney Island')!).toJS())

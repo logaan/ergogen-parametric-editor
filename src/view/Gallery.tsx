@@ -1,4 +1,4 @@
-import { Map } from 'immutable'
+import { Map, OrderedMap } from 'immutable'
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,9 +15,13 @@ import githubMark from './github-mark.svg'
 import './gallery.css'
 
 const emptyTemplate = 'Empty YAML configuration'
+const starters = OrderedMap<string, string>([
+  ['Choc V1', '18 × 17 mm spacing'],
+  ['Cherry MX', '19.05 × 19.05 mm spacing'],
+])
 const examples = templates
   .keySeq()
-  .filter((name) => name !== emptyTemplate)
+  .filter((name) => name !== emptyTemplate && !starters.has(name))
   .toArray()
 const previews = import.meta.glob<string>('../templates/previews/*.png', {
   eager: true,
@@ -74,34 +78,46 @@ function Preview({ name }: { name: string }) {
   )
 }
 
-function ExampleCard({ name, disabled, onChoose }: {
+type CardProps = {
   name: string
   disabled: boolean
   onChoose: Props['onChoose']
+}
+
+function TemplateCard({ name, disabled, onChoose, kind, description }: CardProps & {
+  kind: 'starter' | 'example'
+  description: string
 }) {
+  return (
+    <a
+      className="gallery-card"
+      href={disabled ? undefined : templateHash(name)}
+      role={disabled ? 'link' : undefined}
+      aria-disabled={disabled || undefined}
+      title={'Open the ' + name + ' ' + kind}
+      data-name={name}
+      onClick={disabled ? undefined : onChoose}
+    >
+      <Preview name={name} />
+      <span className="gallery-card-details">
+        <span>
+          <strong>{name}</strong>
+          <small>{description}</small>
+        </span>
+        <ArrowRight className="gallery-arrow" aria-hidden="true" />
+      </span>
+    </a>
+  )
+}
+
+function ExampleCard(props: CardProps) {
+  const { name } = props
   const { author, path } = credits.get(name)!
   const target = path.includes('/blob/') ? 'Ergogen configuration' : 'keyboard repository'
   const label = 'View ' + name + ' ' + target + ' on GitHub'
   return (
     <article className="gallery-example">
-      <a
-        className="gallery-card"
-        href={disabled ? undefined : templateHash(name)}
-        role={disabled ? 'link' : undefined}
-        aria-disabled={disabled || undefined}
-        title={'Open the ' + name + ' example'}
-        data-name={name}
-        onClick={disabled ? undefined : onChoose}
-      >
-        <Preview name={name} />
-        <span className="gallery-card-details">
-          <span>
-            <strong>{name}</strong>
-            <small>by {author}</small>
-          </span>
-          <ArrowRight className="gallery-arrow" aria-hidden="true" />
-        </span>
-      </a>
+      <TemplateCard {...props} kind="example" description={'by ' + author} />
       <a
         className="gallery-credit"
         href={'https://github.com/' + path}
@@ -295,6 +311,15 @@ export function Gallery({
             </p>
           )}
         </section>
+        <section className="gallery-examples" aria-labelledby="gallery-starters">
+          <h2 id="gallery-starters">Starters</h2>
+          <div className="gallery-starters">
+            {starters.entrySeq().map(([name, description]) => (
+              <TemplateCard key={name} name={name} kind="starter" description={description}
+                disabled={disabled} onChoose={onChoose} />
+            ))}
+          </div>
+        </section>
         <section
           className="gallery-examples"
           aria-labelledby="gallery-examples"
@@ -302,8 +327,8 @@ export function Gallery({
           <h2 id="gallery-examples">Keyboard examples</h2>
           <div className="gallery-grid">
             {examples.map((name) => (
-            <ExampleCard key={name} name={name} disabled={disabled} onChoose={onChoose} />
-          ))}
+              <ExampleCard key={name} name={name} disabled={disabled} onChoose={onChoose} />
+            ))}
           </div>
         </section>
       </main>

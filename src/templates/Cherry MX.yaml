@@ -1,0 +1,39 @@
+meta:
+  engine: 4.3.0
+
+units:
+  width1U: U
+  height1U: U
+  keycapGap: 1
+
+templates:
+  cherryMX:
+    spread: width1U
+    padding: height1U
+    width: width1U - keycapGap
+    height: height1U - keycapGap
+    tags: [switch]
+
+points:
+  zones:
+    fingers:
+      key:
+        $extends: templates.cherryMX
+      columns:
+        pinky: {}
+        ring: {}
+        middle: {}
+        index: {}
+      rows:
+        home: {}
+
+    thumb:
+      anchor:
+        ref: fingers_index_home
+        shift: [0, -height1U]
+      key:
+        $extends: templates.cherryMX
+      columns:
+        thumb: {}
+      rows:
+        home: {}
