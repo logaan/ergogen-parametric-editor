@@ -29,14 +29,20 @@ export function keyHidden(hidden: Set<string>, key: Key, board?: Board) {
   return key.mirrored && mirrorHidden(hidden, path.slice(0, 3), board)
 }
 
+function pointRowHidden(hidden: Set<string>, path: Path) {
+  if (path[0] !== 'points' || path[1] !== 'zones' || path[3] !== 'columns')
+    return false
+  if (path[5] !== 'rows' || path.length < 7) return false
+  return (
+    [1, 3, 5].some((length) =>
+      hidden.has(JSON.stringify([...path.slice(0, length), 'key'])),
+    ) || hiddenAncestor(hidden, [...path.slice(0, 3), 'rows', path[6]])
+  )
+}
+
 export function isHidden(hidden: Set<string>, path: Path) {
   if (hidden.isEmpty()) return false
-  if (hiddenAncestor(hidden, path)) return true
-  return (
-    path[0] === 'points' &&
-    path[5] === 'rows' &&
-    hiddenAncestor(hidden, [...path.slice(0, 3), 'rows', path[6]])
-  )
+  return hiddenAncestor(hidden, path) || pointRowHidden(hidden, path)
 }
 
 export function visibleHits(
