@@ -10,7 +10,6 @@ import {
 } from 'lucide-react'
 import type { ChangeEventHandler, MouseEventHandler, ReactNode } from 'react'
 import { templates } from '../models/templates'
-import previewData from '../templates/previews.json'
 import './gallery.css'
 
 const emptyTemplate = 'Empty YAML configuration'
@@ -18,7 +17,11 @@ const examples = templates
   .keySeq()
   .filter((name) => name !== emptyTemplate)
   .toArray()
-const previews = Map<string, { viewBox: string; keys: number[][] }>(previewData)
+const previews = import.meta.glob<string>('../templates/previews/*.png', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+})
 
 const authors = Map<string, string>({
   'A. Dux': 'tapioki',
@@ -50,23 +53,13 @@ type Props = Readonly<{
 }>
 
 function Preview({ name }: { name: string }) {
-  const preview = previews.get(name)
-  if (!preview) return null
   return (
-    <span className="gallery-preview" aria-hidden="true">
-      <svg viewBox={preview.viewBox}>
-        {preview.keys.map(([x, y, angle, width, height], index) => (
-          <rect
-            key={index}
-            x={-width / 2}
-            y={-height / 2}
-            width={width}
-            height={height}
-            rx={1.6}
-            transform={`translate(${x} ${y}) rotate(${angle})`}
-          />
-        ))}
-      </svg>
+    <span className="gallery-preview">
+      <img
+        alt=""
+        decoding="async"
+        src={previews[`../templates/previews/${name}.png`]}
+      />
     </span>
   )
 }

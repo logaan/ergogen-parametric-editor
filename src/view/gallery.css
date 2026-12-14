@@ -234,13 +234,13 @@
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
 .gallery .gallery-card {
   display: grid;
-  grid-template-rows: 102px 1fr;
+  grid-template-rows: auto 1fr;
   padding: 0;
   overflow: hidden;
   color: var(--gallery-ink);
@@ -269,33 +269,25 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-width: 0;
-  height: 102px;
-  padding: 15px 18px;
+  width: 100%;
+  aspect-ratio: 1.6;
+  padding: 10px 12px;
   overflow: hidden;
   background-color: #f3eee4;
   background-image: radial-gradient(#dbd2c2 1px, transparent 1px);
   background-size: 9px 9px;
   border-bottom: 1px solid var(--gallery-line);
+  transition: background-color 140ms;
 }
 
-.gallery-preview svg {
+.gallery-preview img {
   width: 100%;
   height: 100%;
-  overflow: visible;
+  object-fit: contain;
 }
 
-.gallery-preview rect {
-  fill: #fffdf7;
-  stroke: #777467;
-  stroke-width: 0.9;
-  transition:
-    fill 140ms,
-    stroke 140ms;
-}
-
-.gallery-card:enabled:hover rect {
-  fill: #ffe9dd;
-  stroke: #a23f22;
+.gallery-card:enabled:hover .gallery-preview {
+  background-color: #f8f1e5;
 }
 
 .gallery-card-details {
@@ -347,7 +339,7 @@
 
 @media (max-width: 1000px) {
   .gallery-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -358,7 +350,7 @@
   }
 
   .gallery-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -395,17 +387,7 @@
   }
 
   .gallery-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .gallery .gallery-card {
-    grid-template-rows: 73px 1fr;
-  }
-
-  .gallery-preview {
-    height: 73px;
-    padding: 10px 12px;
   }
 }
 
@@ -414,7 +396,7 @@
   .gallery .gallery-upload,
   .gallery .gallery-disk,
   .gallery .gallery-card,
-  .gallery-preview rect,
+  .gallery-preview,
   .gallery-arrow {
     transition: none;
   }
