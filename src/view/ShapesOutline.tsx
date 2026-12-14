@@ -166,6 +166,7 @@ function Instances({
   drag,
   handles,
   faded,
+  outlined,
 }: Readonly<{
   part: OutlinePart
   index: number
@@ -174,6 +175,7 @@ function Instances({
   handles?: boolean
   drag?: ShapeDrag
   faded: boolean
+  outlined: boolean
 }>) {
   const marked = tool.selection.some((path) => samePath(path, part.path))
   return part.instances.map((geometry, entry) => {
@@ -201,7 +203,8 @@ function Instances({
             data-shape-index={index}
             data-shape-instance={entry}
             data-selected={selected || marked}
-            data-faded-shape={faded || undefined}
+            data-faded-shape={!outlined && faded || undefined}
+            data-outlined-shape={outlined || undefined}
             data-operation={part.operation}
           >
             <title>{part.path[1]} · {part.kind} {part.path[2]} · Move with arrow keys</title>
@@ -212,7 +215,18 @@ function Instances({
   })
 }
 
-export function ShapesOutline({ board, path, tool, hidden, faded = Set<string>(), handles }: ToolProps & { hidden: Set<string>; faded?: Set<string>; handles?: boolean }) {
+type VisibilityProps = { hidden: Set<string>; faded?: Set<string>; outlined?: Set<string>; handles?: boolean }
+
+function groupAppearance(group: Path, parts: readonly OutlinePart[], faded: Set<string>, outlined: Set<string>) {
+  const outlineGroup = isHidden(outlined, group)
+  const fadeComposite = !outlineGroup && isHidden(faded, group)
+  const fadeGroup = fadeComposite && !parts.some(
+    (part) => part.path[1] === group[1] && isHidden(outlined, part.path),
+  )
+  return { outlineGroup, fadeComposite, fadeGroup }
+}
+
+export function ShapesOutline({ board, path, tool, hidden, faded = Set<string>(), outlined = Set<string>(), handles }: ToolProps & VisibilityProps) {
   const drag = shapeDrag(tool.drag)
   const parts = board.shapes.outlines
   const groups = board.outlines.keySeq().toOrderedSet().union(parts.map((part) => String(part.path[1])))
@@ -221,15 +235,17 @@ export function ShapesOutline({ board, path, tool, hidden, faded = Set<string>()
     if (isHidden(hidden, group)) return null
     const data = board.outlines.get(outline)
     const compositeVisible = !handles && data && !parts.some((part) => part.path[1] === outline && isHidden(hidden, part.path))
-    const fadeGroup = !handles && isHidden(faded, group)
+    const { outlineGroup, fadeComposite, fadeGroup } = groupAppearance(group, parts, faded, outlined)
     return (
       <g
         key={outline}
-        data-faded-shape={fadeGroup || undefined}
+        data-faded-shape={!handles && fadeGroup || undefined}
+        data-outlined-shape={!handles && outlineGroup || undefined}
       >
         {compositeVisible && (
           <path
             className="shape-composite"
+            data-faded-shape={!fadeGroup && fadeComposite || undefined}
             data-choose-outline={outline}
             data-layer-path={JSON.stringify(group)}
             d={data}
@@ -247,7 +263,8 @@ export function ShapesOutline({ board, path, tool, hidden, faded = Set<string>()
               tool={tool}
               drag={drag}
               handles={handles}
-              faded={!fadeGroup && isHidden(faded, part.path)}
+              faded={!fadeGroup && !outlineGroup && isHidden(faded, part.path)}
+              outlined={!outlineGroup && isHidden(outlined, part.path)}
             />
           ),
         ).reverse()}

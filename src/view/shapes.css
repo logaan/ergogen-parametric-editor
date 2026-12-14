@@ -142,3 +142,16 @@
   fill: #e7c9ed57;
   stroke: #916893;
 }
+
+:is(.shape-composite, .shape-part):is([data-outlined-shape], [data-outlined-shape] *),
+.case-part[data-outlined-shape] .case-face {
+  fill: none;
+}
+
+.shape-part:is([data-outlined-shape], [data-outlined-shape] *):not([data-selected='true']) {
+  stroke: #538380;
+}
+
+.shape-part:hover:is([data-outlined-shape], [data-outlined-shape] *):not([data-selected='true']) {
+  stroke: #4f7977;
+}

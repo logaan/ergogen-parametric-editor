@@ -35,13 +35,21 @@ function hasFootprintArt(footprint: PcbFootprint) {
   return footprint.pads.length + footprint.shapes.length + footprint.texts.length > 0
 }
 
-function Footprint({ footprint, path, layer, flipped, selected, faded, handles, delta }: Readonly<{
+function pcbAppearance(path: Path, faded: Set<string>, outlined: Set<string>) {
+  const outline = isHidden(outlined, path)
+  return {
+    'data-outlined-pcb-art': outline || undefined,
+    'data-faded-pcb-art': !outline && isHidden(faded, path) || undefined,
+  }
+}
+
+function Footprint({ footprint, path, layer, flipped, selected, artwork, handles, delta }: Readonly<{
   footprint: PcbFootprint
   path: Path
   layer: string
   flipped: boolean
   selected: boolean
-  faded: boolean
+  artwork: ReturnType<typeof pcbAppearance>
   handles?: boolean
   delta?: PcbPose
 }>) {
@@ -69,7 +77,7 @@ function Footprint({ footprint, path, layer, flipped, selected, faded, handles, 
     role="button" tabIndex={0} aria-pressed={selected}
     aria-label={`${footprint.group} placement ${footprint.index + 1}`}>
     <title>{footprint.group} placement {footprint.index + 1} · Select (Enter or Space)</title>
-    <g data-faded-pcb-art={faded || undefined}>
+    <g {...artwork}>
       {shapes.map((shape, index) => <path key={index} className="pcb-print"
         d={shape.d} strokeWidth={Math.max(.12, shape.width)}
         data-filled={shape.filled} data-layer={shape.layer} />)}
@@ -82,9 +90,9 @@ function Footprint({ footprint, path, layer, flipped, selected, faded, handles, 
   </g>
 }
 
-type SceneProps = Props & { hidden: Set<string>; faded?: Set<string>; editing: boolean; flipped: boolean }
+type SceneProps = Props & { hidden: Set<string>; faded?: Set<string>; outlined?: Set<string>; editing: boolean; flipped: boolean }
 
-function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), flipped, handles }: SceneProps & { pcb: PcbBoard; handles?: boolean }) {
+function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), outlined = Set<string>(), flipped, handles }: SceneProps & { pcb: PcbBoard; handles?: boolean }) {
   const { name } = pcb
   const active = path[0] === 'pcbs' && path[1] === name
   const group = active && isFootprintPath(path) ? String(path[3]) : undefined
@@ -102,7 +110,7 @@ function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), f
         return <path key={outline.name} className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
           data-layer-path={JSON.stringify(target)}
           data-selected={selectedOutlines.has(outline.name)}
-          data-faded-pcb-art={isHidden(faded, target) || undefined}
+          {...pcbAppearance(target, faded, outlined)}
           d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`}>
           <title>{outline.name}, {outline.layer} · Select (Enter or Space)</title>
         </path>
@@ -114,7 +122,7 @@ function BoardLayers({ pcb, config, path, tool, hidden, faded = Set<string>(), f
         return <Footprint key={`${footprint.group}:${footprint.index}`} path={target}
           footprint={footprint} layer={side} flipped={flipped}
           selected={footprint.group === group || selectedFootprints.has(footprint.group)}
-          faded={isHidden(faded, target)}
+          artwork={pcbAppearance(target, faded, outlined)}
           handles={handles}
           delta={preview?.get(footprint.group)} />
       })}

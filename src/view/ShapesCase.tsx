@@ -2,6 +2,7 @@ import { Set } from 'immutable'
 import { isHidden } from '../models/visibility'
 import type { ToolProps } from '../controllers/tools'
 import { samePath, shapeDrag, type CasePart } from '../models/shapes'
+import type { Path } from '../models/tree'
 import { caseGesture } from '../models/shapesBulk'
 import {
   caseGuides,
@@ -78,7 +79,15 @@ function CaseMarks({
   )
 }
 
-export function ShapesCase({ board, path, tool, hidden, faded = Set<string>(), handles }: ToolProps & { hidden: Set<string>; faded?: Set<string>; handles?: boolean }) {
+function caseAppearance(path: Path, faded: Set<string>, outlined: Set<string>) {
+  const outline = isHidden(outlined, path)
+  return {
+    'data-outlined-shape': outline || undefined,
+    'data-faded-shape': !outline && isHidden(faded, path) || undefined,
+  }
+}
+
+export function ShapesCase({ board, path, tool, hidden, faded = Set<string>(), outlined = Set<string>(), handles }: ToolProps & { hidden: Set<string>; faded?: Set<string>; outlined?: Set<string>; handles?: boolean }) {
   const parts = board.shapes.cases
   const drag = shapeDrag(tool.drag)
   return parts.map((part, index) => {
@@ -103,7 +112,7 @@ export function ShapesCase({ board, path, tool, hidden, faded = Set<string>(), h
             data-shape-kind="case"
             data-shape-index={index}
             data-selected={selected || marked}
-            data-faded-shape={isHidden(faded, part.path) || undefined}
+            {...caseAppearance(part.path, faded, outlined)}
           >
             <title>{`${String(part.path[2])}: ${part.name}`}</title>
             {caseLayers(preview, parts).map((layer, index) => (

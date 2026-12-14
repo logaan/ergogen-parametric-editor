@@ -9,6 +9,7 @@ import { Shapes, ShapeSketch } from './Shapes'
 type Props = ToolProps & {
   hidden: Set<string>
   faded?: Set<string>
+  outlined?: Set<string>
   editing: boolean
   flipped: boolean
   shapes: ReturnType<typeof shapeHandlers>
@@ -16,7 +17,7 @@ type Props = ToolProps & {
 }
 
 export function Scene(props: Props & { handles?: boolean }) {
-  const faded = props.faded?.has(keyboardId) ? undefined : props.faded
+  const faded = props.faded?.has(keyboardId) && !props.outlined?.size ? undefined : props.faded
   const pcb = <Pcb {...props} faded={faded} handlers={props.pcb} />
   return (
     <>

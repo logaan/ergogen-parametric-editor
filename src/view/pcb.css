@@ -168,3 +168,14 @@
 .board-canvas[data-mode='pan'] .pcb-overlay * {
   pointer-events: none;
 }
+
+[data-outlined-pcb-art] :is(.pcb-print, .pcb-pad, .pcb-drill, .pcb-text) {
+  fill: none;
+  opacity: 1;
+}
+
+[data-outlined-pcb-art] .pcb-text {
+  stroke: var(--pcb-print-tone, var(--pcb-front));
+  stroke-width: 0.08;
+  stroke-linejoin: round;
+}

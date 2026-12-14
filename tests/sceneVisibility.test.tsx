@@ -46,7 +46,7 @@ const board = {
   pcb: output.pcb,
 }
 
-function scene(faded: Path[], selection: Path[] = [], handles = false) {
+function scene(faded: Path[], selection: Path[] = [], handles = false, outlined: Path[] = [], flipped = false) {
   const path = selection.at(-1) ?? []
   const props = {
     config,
@@ -61,10 +61,11 @@ function scene(faded: Path[], selection: Path[] = [], handles = false) {
     ...props,
     hidden: Set<string>(),
     faded: Set(faded.map((path) => JSON.stringify(path))),
+    outlined: Set(outlined.map((path) => JSON.stringify(path))),
     shapes: shapeHandlers(props),
     pcb: pcbHandlers(props),
     editing: true,
-    flipped: false,
+    flipped,
     handles,
   }))
 }
@@ -102,11 +103,35 @@ it('leaves individual artwork opaque when the whole keyboard is faded', () => {
 })
 
 it('leaves outline, case, and footprint handles outside transparent artwork', () => {
-  const outline = scene([['outlines']], [['outlines', 'plate', 0]], true)
-  const extrusion = scene([['cases']], [['cases', 'upper', 0]], true)
-  const footprint = scene([['pcbs']], [['pcbs', 'main', 'footprints', 'hole']], true)
+  const outline = scene([['outlines']], [['outlines', 'plate', 0]], true, [['outlines']])
+  const extrusion = scene([['cases']], [['cases', 'upper', 0]], true, [['cases']])
+  const footprint = scene([['pcbs']], [['pcbs', 'main', 'footprints', 'hole']], true, [['pcbs']])
   expect(outline).toContain('data-shape-handle="scale"')
   expect(extrusion).toContain('data-shape-handle="height"')
   expect(footprint).toContain('data-rotate-footprint="true"')
-  expect(outline + extrusion + footprint).not.toMatch(/data-faded-(shape|pcb-art)/)
+  expect(outline + extrusion + footprint).not.toMatch(/data-(faded|outlined)-(shape|pcb-art)/)
+})
+
+it('keeps outlined children at full opacity under transparent parents', () => {
+  const plate = ['outlines', 'plate']
+  const markup = scene(
+    [plate, ['cases', 'upper'], ['pcbs', 'main']],
+    [[...plate, 1]],
+    false,
+    [[...plate, 1], ['cases', 'upper', 0], ['pcbs', 'main', 'footprints', 'hole']],
+    true,
+  )
+  expect(markup).toContain('data-selected="true" data-outlined-shape="true" data-operation="subtract"')
+  expect(markup).toContain('class="shape-composite" data-faded-shape="true" data-choose-outline="plate"')
+  expect(markup.match(/data-faded-shape="true"/g)).toHaveLength(3)
+  expect(markup.match(/data-outlined-shape="true"/g)).toHaveLength(2)
+  expect(markup.match(/data-faded-pcb-art="true"/g)).toHaveLength(2)
+  expect(markup.match(/data-outlined-pcb-art="true"/g)).toHaveLength(1)
+})
+
+it('outlines all scene artwork below an outlined keyboard', () => {
+  const markup = scene([['outlines'], ['cases'], ['pcbs']], [], false, [['keyboard']])
+  expect(markup.match(/data-outlined-shape="true"/g)).toHaveLength(5)
+  expect(markup.match(/data-outlined-pcb-art="true"/g)).toHaveLength(4)
+  expect(markup).not.toMatch(/data-faded-(shape|pcb-art)/)
 })
