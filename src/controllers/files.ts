@@ -1,9 +1,13 @@
 import { print, type Config } from '../models/design'
+import { bundleExtension, type Bundle } from '../models/imports'
+import { writeArchive } from './designArchive'
 
 export type DiskFile = Readonly<{
   handle: FileSystemFileHandle
   text: string
 }>
+
+export type ImportFile = DiskFile | Readonly<{ archive: File }>
 
 type PickerOptions = {
   excludeAcceptAllOption: boolean
@@ -26,6 +30,8 @@ const pickerOptions: PickerOptions = {
       accept: {
         'application/yaml': ['.yaml', '.yml'],
         'application/json': ['.json'],
+        'text/javascript': ['.js'],
+        'application/zip': ['.zip', '.ekb'],
       },
     },
   ],
@@ -55,7 +61,7 @@ async function fileText(handle: FileSystemFileHandle) {
   return (await handle.getFile()).text()
 }
 
-export async function openFile(): Promise<DiskFile | undefined> {
+export async function openFile(): Promise<ImportFile | undefined> {
   const unsupported = fileSupportError()
   if (unsupported) throw Error(unsupported)
 
@@ -67,7 +73,9 @@ export async function openFile(): Promise<DiskFile | undefined> {
         throw error
       })
     if (!handle) return
-    return { handle, text: await fileText(handle) }
+    const file = await handle.getFile()
+    if (bundleExtension(handle.name)) return { archive: file }
+    return { handle, text: await file.text() }
   } catch (error) {
     const name = errorName(error)
     if (name === 'SecurityError' || name === 'NotAllowedError')
@@ -121,6 +129,8 @@ export async function saveFile(
   config: Config,
 ): Promise<DiskFile> {
   const { handle } = file
+  if (!/\.(ya?ml|json)$/i.test(handle.name))
+    throw Error('Download an editable copy of this configuration.')
   const text = /\.json$/i.test(handle.name)
     ? JSON.stringify(config.toJS(), null, 2) + '\n'
     : print(config)
@@ -147,9 +157,19 @@ export function download(name: string, config: Config) {
   downloadText(name + '.yaml', print(config), 'application/yaml')
 }
 
+export async function downloadDesign(name: string, config: Config, bundle?: Bundle) {
+  if (!bundle) return download(name, config)
+  const archive = await writeArchive(bundle, config)
+  downloadBlob(name + '.' + bundle.extension, new Blob([archive], { type: 'application/zip' }))
+}
+
 export function downloadText(name: string, text: string, type: string) {
+  downloadBlob(name, new Blob([text], { type }))
+}
+
+function downloadBlob(name: string, content: Blob) {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([text], { type }))
+  link.href = URL.createObjectURL(content)
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)

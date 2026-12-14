@@ -256,7 +256,8 @@ function App() {
   const { editor: state, screen, id } = session
   const [outputs, setOutputs] = useState(initialOutputs)
   const appliedConfig = outputConfig(screen, state)
-  useEffect(() => loadOutputs(appliedConfig, setOutputs), [appliedConfig])
+  const bundle = state.current.bundle
+  useEffect(() => loadOutputs(appliedConfig, setOutputs, bundle), [appliedConfig, bundle])
   useEffect(
     () => cancelPanelResize(setSizes),
     [screen, keyboards.visible, details.visible],
@@ -297,7 +298,7 @@ function App() {
     )
   }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
-  useEffect(() => renderBoard(state.pending, update), [state.pending])
+  useEffect(() => renderBoard(state.pending, update, bundle), [state.pending, bundle])
   const handlers = editorHandlers(
     state,
     update,
@@ -451,6 +452,8 @@ function App() {
         adding={session.adding}
         hasBoard={!!id}
         pending={pending}
+        reading={!!state.reading}
+        executableName={state.importPrompt?.name}
         error={state.error}
         onClose={pages.resume}
       />

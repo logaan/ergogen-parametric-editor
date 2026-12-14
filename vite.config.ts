@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
+import { sandbox } from './scripts/sandbox'
 
 export default defineConfig({
   base: './',
+  plugins: [sandbox()],
   optimizeDeps: {
     include: [
       'ergogen',

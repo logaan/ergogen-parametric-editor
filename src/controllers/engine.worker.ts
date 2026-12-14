@@ -1,14 +1,8 @@
-import { generate } from './engine'
-import { constrain } from './constraints'
+import { renderRequest, type EngineRequest } from './engineRequests'
 
-self.onmessage = async ({ data }) => {
+self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
   try {
-    const { config, targets } = data
-    const corrected = targets.length
-      ? await constrain(config, targets)
-      : undefined
-    const result = await generate(corrected ?? config)
-    self.postMessage({ ...result, corrected })
+    if (data.kind === 'render') self.postMessage(await renderRequest(data.input))
   } catch (error) {
     self.postMessage({ error: String(error) })
   }

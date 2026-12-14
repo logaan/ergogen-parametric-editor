@@ -73,7 +73,12 @@ function save(current: Session) {
   if (!current.id) return current.saved
   const { editor } = current
   const pending = editor.pending?.opened ? null : editor.pending
-  return current.saved.set(current.id, editor.merge({ pending, error: '' }))
+  return current.saved.set(current.id, editor.merge({
+    pending,
+    importPrompt: null,
+    reading: null,
+    error: '',
+  }))
 }
 
 export function openEditors(current: Session): OrderedMap<string, Editor> {
@@ -175,8 +180,11 @@ function restoreScreen(next: Session, hash: string) {
     adding: hash === addHash && !!next.id,
     proceed: undefined,
     opened: false,
-    editor:
-      !linked && editor.pending?.opened ? editor.set('pending', null) : editor,
+    editor: editor.merge({
+      pending: !linked && editor.pending?.opened ? null : editor.pending,
+      importPrompt: null,
+      reading: null,
+    }),
   })
 }
 
@@ -253,10 +261,13 @@ export function navigation(current: Session, set: SetSession) {
     )
   }
   function cancel() {
-    set((value) => value.set('proceed', undefined))
+    set((value) => value.merge({
+      proceed: undefined,
+      editor: value.editor.set('reading', null),
+    }))
   }
   function discard() {
-    cancel()
+    set((value) => value.set('proceed', undefined))
     proceed?.()
   }
   function run(execute: (id: string) => void) {
@@ -294,8 +305,9 @@ export function navigation(current: Session, set: SetSession) {
     discard,
     run,
     cancel,
-    requestDiscard: (resume: Proceed) =>
-      set((value) => value.set('proceed', resume)),
+    requestDiscard(resume: Proceed, eligible?: (editor: Editor) => boolean) {
+      set((value) => eligible && !eligible(value.editor) ? value : value.set('proceed', resume))
+    },
     onHome,
     onOpen,
     outputs: () => { if (id) go('outputs') },

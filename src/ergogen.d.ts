@@ -21,7 +21,7 @@ declare module 'ergogen' {
     svg: string
   }
   const engine: {
-    inject(type: 'footprint', name: string, value: unknown): void
+    inject(type: 'footprint' | 'outline' | 'template', name: string, value: unknown): void
     process(
       config: object,
       options: { debug: true; svg?: boolean },
