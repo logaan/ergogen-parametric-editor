@@ -2,9 +2,9 @@ import { List, type Set } from 'immutable'
 import type { Board, Config } from '../models/design'
 import {
   constructionTargets,
-  rowTargetHeight,
-  rowTargetWidth,
-} from '../models/rowTargets'
+  targetHeight,
+  targetWidth,
+} from '../models/constructionTargets'
 import type { Placement } from '../models/arrangement'
 import type { Frame } from '../models/transform'
 import type { Path } from '../models/tree'
@@ -65,9 +65,7 @@ export function ConstructionTargets({
           ? ` · Enter again or double-click to enter ${kind}`
           : ''
         const start =
-          kind === 'column'
-            ? `0 ${rowTargetHeight / 2}`
-            : `${rowTargetWidth / 2} 0`
+          kind === 'column' ? `0 ${targetHeight / 2}` : `${targetWidth / 2} 0`
         return (
           <g
             key={id}
@@ -97,10 +95,10 @@ export function ConstructionTargets({
             />
             <rect
               className="construction-target-box"
-              x={-rowTargetWidth / 2}
-              y={-rowTargetHeight / 2}
-              width={rowTargetWidth}
-              height={rowTargetHeight}
+              x={-targetWidth / 2}
+              y={-targetHeight / 2}
+              width={targetWidth}
+              height={targetHeight}
               rx={1.3}
             />
             <text

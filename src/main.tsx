@@ -43,7 +43,7 @@ import { Status } from './view/Status'
 import { hierarchyHandlers } from './controllers/hierarchy'
 import { Breadcrumbs } from './view/Breadcrumbs'
 import { Marquee } from './view/Marquee'
-import { RowTargets } from './view/RowTargets'
+import { ConstructionTargets } from './view/ConstructionTargets'
 import { pointsHandlers } from './controllers/points'
 import { shapeHandlers } from './controllers/shapes'
 import { pcbHandlers } from './controllers/pcb'
@@ -181,7 +181,7 @@ function dragging(
   return Boolean(tool.drag || tool.marquee || arrangement.drag)
 }
 
-function rowTargets(
+function constructionLabels(
   work: Work,
   state: Editor,
   hierarchy: ReturnType<typeof hierarchyHandlers>,
@@ -189,10 +189,13 @@ function rowTargets(
   layout: Layout,
   placement?: Placement,
 ) {
+  const area = state.tool.path[0]
+  if (area && area !== 'points') return null
+  if (work.comparing || state.tool.action || !editing) return null
   const workspace = workspaceFrame(layout)
-  if (!workspace || work.comparing || state.tool.action || !editing) return null
+  if (!workspace) return null
   return (
-    <RowTargets
+    <ConstructionTargets
       workspace={workspace}
       placement={placement}
       board={state.current.board}
@@ -200,8 +203,9 @@ function rowTargets(
       hidden={work.tree.hidden}
       focus={state.tool.focus}
       selection={work.layers.selection}
-      onSelect={hierarchy.onRowSelect}
-      onRowKeyDown={hierarchy.onRowKeyDown}
+      onSelect={hierarchy.onTargetSelect}
+      onTargetKeyDown={hierarchy.onTargetKeyDown}
+      onTargetDoubleClick={hierarchy.onTargetDoubleClick}
     />
   )
 }
@@ -479,7 +483,7 @@ function App() {
           activeBoardId={id}
           pose={display.pose}
           companions={companions}
-          rowOverlay={rowTargets(work, state, hierarchy, scene.editing, arrangement.layout, placement)}
+          constructionOverlay={constructionLabels(work, state, hierarchy, scene.editing, arrangement.layout, placement)}
           keyboardOverlay={display.overlay}
           capture={boardCapture(
             work,

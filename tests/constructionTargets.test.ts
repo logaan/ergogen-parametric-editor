@@ -4,9 +4,12 @@ import { initialEditor } from '../src/controllers/editor'
 import { read, type Key } from '../src/models/design'
 import {
   constructionTargets,
-  rowTargets,
-  rowTargetWidth,
-} from '../src/models/rowTargets'
+  targetWidth,
+} from '../src/models/constructionTargets'
+
+function rowTargets(...args: Parameters<typeof constructionTargets>) {
+  return constructionTargets(...args).filter((target) => target.kind === 'row')
+}
 
 const zone = ['points', 'zones', 'matrix']
 const config = read(`
@@ -140,6 +143,21 @@ describe('Canvas construction targets', () => {
     ).toBe(true)
   })
 
+  it('connects to the marker of a helper point', () => {
+    const helper = { ...point('first', 'home', 5, 10), helper: true }
+    const layout = { ...board, keys: List<Key>([helper]) }
+    for (const focus of [[], zone, [...zone, 'columns', 'first']]) {
+      const targets = constructionTargets(
+        layout,
+        config,
+        Set(),
+        focus,
+        workspace,
+      )
+      expect(targets.first()!.end).toEqual({ x: 5, y: 10 })
+    }
+  })
+
   it('packs column labels above the workspace and targets the top visible key edge', () => {
     const stacked = {
       ...board,
@@ -156,11 +174,11 @@ describe('Canvas construction targets', () => {
       zone,
       workspace,
     ).filter(({ kind }) => kind === 'column')
-    expect(labels.map(({ y }) => y).toArray()).toEqual([80.5, 80.5])
+    expect(labels.map(({ y }) => y).toArray()).toEqual([86.5, 86.5])
     expect(labels.map(({ end }) => end).toArray()).toEqual([
       { x: 0, y: 17 },
       { x: 0, y: 12 },
     ])
-    expect(labels.last()!.x - labels.first()!.x).toBe(rowTargetWidth + 1.5)
+    expect(labels.last()!.x - labels.first()!.x).toBe(targetWidth + 1.5)
   })
 })

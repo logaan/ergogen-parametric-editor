@@ -7,14 +7,15 @@ import { keyFrame, type Frame, type Vector } from './transform'
 import type { Path } from './tree'
 import { keyHidden } from './visibility'
 
-export const rowTargetWidth = 14
-export const rowTargetHeight = 5
+export const targetWidth = 14
+export const targetHeight = 5
 const gap = 3
+const rotationClearance = 9
 
 type Kind = 'zone' | 'column' | 'row' | 'point'
 type Side = 'left' | 'top'
 type Axis = 'x' | 'y'
-type RowTarget = Readonly<{
+type ConstructionTarget = Readonly<{
   kind: Kind
   path: Path
   label: string
@@ -28,6 +29,11 @@ function keyTarget(key: Key, side: Side, placement?: Placement) {
   const r = key.r + (placement?.angle ?? 0)
   const frame = keyFrame({ ...key, ...center, r })
   const above = side === 'top'
+  if (key.helper)
+    return {
+      order: above ? -center.y : center.x,
+      end: { x: center.x, y: center.y },
+    }
   const direction = rotation(above ? { x: 0, y: 1 } : { x: 1, y: 0 }, -r)
   const distance = Math.min(
     key.width / (2 * Math.abs(direction.x)),
@@ -56,7 +62,7 @@ function placeCluster(
 }
 
 function spaceTargets(
-  targets: List<RowTarget>,
+  targets: List<ConstructionTarget>,
   axis: Axis,
   spacing: number,
   minimum = -Infinity,
@@ -103,14 +109,14 @@ function groups(
         path,
         label,
         end,
-        x: above ? end.x : left - gap - rowTargetWidth / 2,
-        y: above ? top + gap + rowTargetHeight / 2 : end.y,
+        x: above ? end.x : left - gap - targetWidth / 2,
+        y: above ? top + rotationClearance + targetHeight / 2 : end.y,
       }
     })
     .toList()
   return above
-    ? spaceTargets(labels, 'x', rowTargetWidth + 1.5, left + rowTargetWidth / 2)
-    : spaceTargets(labels, 'y', rowTargetHeight + 1.5)
+    ? spaceTargets(labels, 'x', targetWidth + 1.5, left + targetWidth / 2)
+    : spaceTargets(labels, 'y', targetHeight + 1.5)
 }
 
 function visibleKeys(board: Board, hidden: Set<string>, focus: Path) {
@@ -133,31 +139,6 @@ function zoneRows(
     'row',
     (key) => key.row,
     rowPath,
-    workspace,
-    placement,
-  )
-}
-
-export function rowTargets(
-  board: Board,
-  config: Config,
-  hidden: Set<string>,
-  focus: Path,
-  workspace: Frame,
-  placement?: Placement,
-) {
-  const [area, scope, zone] = focus
-  if (
-    area !== 'points' ||
-    scope !== 'zones' ||
-    typeof zone !== 'string' ||
-    focus.length !== 3
-  )
-    return List<RowTarget>()
-  return zoneRows(
-    visibleKeys(board, hidden, focus),
-    config,
-    focus,
     workspace,
     placement,
   )
@@ -201,5 +182,5 @@ export function constructionTargets(
       workspace,
       placement,
     )
-  return List<RowTarget>()
+  return List<ConstructionTarget>()
 }
