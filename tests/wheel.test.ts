@@ -10,8 +10,8 @@ beforeEach(() => {
   vi.stubGlobal('DOMPoint', class {
     constructor(readonly x: number, readonly y: number) {}
 
-    matrixTransform(matrix: { a: number }) {
-      return { x: this.x * matrix.a, y: this.y * matrix.a }
+    matrixTransform(matrix: { a: number; d: number }) {
+      return { x: this.x * matrix.a, y: this.y * matrix.d }
     }
   })
 })
@@ -24,7 +24,8 @@ function input(viewport = initialViewport.set('frame', frame), toolDragging = fa
     clientHeight: 600,
     getScreenCTM() {
       const scale = viewport.zoom * 2
-      return { a: scale, b: 0, inverse: () => ({ a: 1 / scale }) }
+      const xScale = viewport.flipped ? -scale : scale
+      return { a: xScale, b: 0, inverse: () => ({ a: 1 / xScale, d: 1 / scale }) }
     },
   })
   const update = (next: SetStateAction<Viewport>) => {
@@ -67,6 +68,16 @@ it('normalizes line and page deltas and pans horizontally with Shift', () => {
   expect(now().offset).toEqual({ x: 24, y: 0 })
   wheel({ deltaX: 0.5, deltaY: 1, deltaMode: 2, shiftKey: true })
   expect(now().offset).toEqual({ x: 224, y: -300 })
+})
+
+it('reverses horizontal scrolling and anchors wheel zoom to the reflected pointer', () => {
+  const { wheel, now } = input(initialViewport.merge({ frame, flipped: true }))
+  wheel({ deltaX: 36, deltaY: 54 })
+  expect(now().offset).toEqual({ x: -18, y: -27 })
+  wheel({ deltaY: -100, ctrlKey: true })
+  const ratio = 1 / Math.exp(0.15)
+  expect(now().offset.x).toBeCloseTo(-18 * ratio - 10 * (1 - ratio))
+  expect(now().offset.y).toBeCloseTo(-27 * ratio + 15 * (1 - ratio))
 })
 
 it.each([

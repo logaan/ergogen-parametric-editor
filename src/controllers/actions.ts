@@ -37,6 +37,7 @@ export const workspaceShortcuts: Readonly<
   units: 'U',
   meta: 'M',
 }
+export const flipShortcut = 'Shift+F'
 type Inputs = {
   hidden?: Set<string>
   activePath?: Path
@@ -180,6 +181,11 @@ function movementLabel(key: string, big: boolean, snap: boolean) {
   return direction + (big ? ' 1 mm' : ' 0.1 mm')
 }
 
+const oppositeHorizontal: Record<string, string> = {
+  ArrowLeft: 'ArrowRight',
+  ArrowRight: 'ArrowLeft',
+}
+
 function movementActions({ handlers, canvas, dirty, state }: Inputs) {
   const { board, path, tool } = handlers.tools
   const enabled =
@@ -192,10 +198,11 @@ function movementActions({ handlers, canvas, dirty, state }: Inputs) {
   const axes = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   function move(key: string, big: boolean) {
     const settings = canvas.settings
+    const direction = canvas.flipped ? oppositeHorizontal[key] ?? key : key
     const anchor = add(axes, state.pending?.movement ?? { x: 0, y: 0 })
     const delta = settings?.grid.snap
-      ? snappedStep(anchor, directions[key], big, settings)
-      : rotate(increment(key, big), axes.r)
+      ? snappedStep(anchor, directions[direction], big, settings)
+      : rotate(increment(direction, big), axes.r)
     canvas.freezeFrame()
     handlers.move(delta)
   }
@@ -405,6 +412,7 @@ function generalActions({
       const el = document.querySelector('.board-canvas')
       if (el) canvas.fit(el)
     }),
+    view('flip', 'Flip board view', flipShortcut, canvas.onFlip),
     view(
       'layers',
       layersVisible ? 'Hide layers' : 'Show layers',

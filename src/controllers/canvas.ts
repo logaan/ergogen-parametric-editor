@@ -48,6 +48,7 @@ type ViewportState = {
   frame?: Frame
   offset: Vector
   zoom: number
+  flipped: boolean
   mode: 'select' | 'pan'
   grid: boolean
   gestureScale?: number
@@ -61,6 +62,7 @@ const createViewport = Record<ViewportState>({
   frame: undefined,
   offset: zero,
   zoom: 1,
+  flipped: false,
   mode: 'select',
   grid: true,
   gestureScale: undefined,
@@ -115,11 +117,16 @@ function pointerOrigin(
 function pointerDelta(
   event: PointerEvent<SVGSVGElement>,
   origin: PointerOrigin,
+  flipped: boolean,
 ): Vector {
   return {
-    x: (event.clientX - origin.screen.x) / origin.scale,
+    x: ((event.clientX - origin.screen.x) / origin.scale) * horizontalSign(flipped),
     y: (origin.screen.y - event.clientY) / origin.scale,
   }
+}
+
+function horizontalSign(flipped: boolean) {
+  return flipped ? -1 : 1
 }
 
 function panOffset(drag: PanDrag, delta: Vector): Vector {
@@ -247,7 +254,7 @@ function wheelZoomFactor(event: WheelEvent, delta: number) {
 
 function scrollViewport(viewport: Viewport, pixels: Vector, scale: number) {
   return viewport.set('offset', {
-    x: viewport.offset.x + pixels.x / scale,
+    x: viewport.offset.x + (pixels.x / scale) * horizontalSign(viewport.flipped),
     y: viewport.offset.y - pixels.y / scale,
   })
 }
@@ -329,7 +336,7 @@ export function canvasHandlers(
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
     const drag = viewport.drag
     if (!drag || event.pointerId !== drag.pointerId) return
-    const delta = pointerDelta(event, drag.origin)
+    const delta = pointerDelta(event, drag.origin, viewport.flipped)
     if (drag.kind === 'pan') {
       setViewport((state) => state.set('offset', panOffset(drag, delta)))
       return
@@ -349,7 +356,7 @@ export function canvasHandlers(
   function onPointerUp(event: PointerEvent<SVGSVGElement>) {
     const drag = viewport.drag
     if (!drag || event.pointerId !== drag.pointerId) return
-    const delta = pointerDelta(event, drag.origin)
+    const delta = pointerDelta(event, drag.origin, viewport.flipped)
     if (drag.kind === 'pan') {
       setViewport((state) =>
         state.merge({ drag: undefined, offset: panOffset(drag, delta) }),
@@ -488,6 +495,11 @@ export function canvasHandlers(
     setViewport((state) => state.set('grid', !state.grid))
   }
 
+  function onFlip() {
+    if (toolDragging) return
+    setViewport((state) => state.drag ? state : state.set('flipped', !state.flipped))
+  }
+
   function freezeFrame() {
     setViewport((state) =>
       state.frame ? state : state.set('frame', padFrame(keysFrame(board.keys))),
@@ -496,6 +508,7 @@ export function canvasHandlers(
 
   return {
     settings,
+    flipped: viewport.flipped,
     mode: (mode: 'select' | 'pan') =>
       setViewport((state) => state.merge({ mode, drag: undefined })),
     zoom: (factor: number) =>
@@ -513,6 +526,7 @@ export function canvasHandlers(
     onZoom,
     onFit,
     onGrid,
+    onFlip,
   }
 }
 

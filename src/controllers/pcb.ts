@@ -72,7 +72,10 @@ export function canPlaceFootprint(config: ToolProps['config'], path: Path) {
   return typeof where.get('ref') === 'string' && (asym === undefined || asym === 'source')
 }
 
-export function pcbHandlers({ config, board, path, tool, setTool, commit, choose, settings, freezeFrame }: ToolProps) {
+export function pcbHandlers(
+  { config, board, path, tool, setTool, commit, choose, settings, freezeFrame }: ToolProps,
+  flipped = false,
+) {
   const name = String(path[1])
   const pcb = board.pcb.find(candidate => candidate.name === name)
   const selectedGroup = isFootprintPath(path) ? path.slice(0, 4) : undefined
@@ -213,7 +216,8 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     const primary = group?.find(footprint => footprint.index === tool.instance) ?? group?.[0]
     if (!primary) return
     const placements = footprintsFor(primary, selectedGroup)
-    updateGroups(pcbGroupChanges(placements, primary, { x: 0, y: 0, r: degrees }), selectedGroup)
+    const r = flipped ? -degrees : degrees
+    updateGroups(pcbGroupChanges(placements, primary, { x: 0, y: 0, r }), selectedGroup)
   }
 
   function onRotate(event: MouseEvent<HTMLButtonElement>) {

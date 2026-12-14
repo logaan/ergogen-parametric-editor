@@ -30,9 +30,10 @@ function pointer(
   drag: NonNullable<Viewport['drag']>,
   delta: Vector,
   active: SnapGrid,
+  flipped = false,
 ) {
   const board = { ...initialEditor.current.board, keys: List(rendered.keys) }
-  let viewport = initialViewport.set('drag', drag)
+  let viewport = initialViewport.merge({ drag, flipped })
   const update = (next: SetStateAction<Viewport>) => {
     viewport = typeof next === 'function' ? next(viewport) : next
   }
@@ -42,12 +43,25 @@ function pointer(
   handlers().onPointerMove(event)
   const preview = viewport.drag?.kind === 'pan' ? undefined : viewport.drag?.preview
   handlers().onPointerUp(event)
-  return { board, preview, transform }
+  return { board, preview, transform, viewport }
 }
 
 const origin = { screen: { x: 0, y: 0 }, world: { x: 0, y: 0 }, scale: 10 }
 
 describe('key pointer snapping', () => {
+  it('moves keys and pans with the pointer on a flipped board', () => {
+    const active = { grid: grid.set('snap', false), angle: 0 }
+    const base = { pointerId: 1, origin }
+    const delta = { x: 4, y: 2 }
+    const moved = pointer({ ...base, key, kind: 'move' }, delta, active, true)
+    expect(moved.transform).toHaveBeenCalledExactlyOnceWith(key, {
+      x: key.x - 4,
+      y: key.y + 2,
+    })
+    const panned = pointer({ ...base, kind: 'pan', offset: origin.world }, delta, active, true)
+    expect(panned.viewport.offset).toEqual({ x: 4, y: -2 })
+  })
+
   it('snaps the grabbed center and preserves the offset between selected keys', async () => {
     const moved = pointer({ pointerId: 1, origin, key, kind: 'move' }, { x: 3.2, y: -2.1 }, settings)
     expect(moved.preview).toEqual({ x: 5, y: 5 })
@@ -89,7 +103,7 @@ describe('key pointer snapping', () => {
   })
 })
 
-function keyboard(position: Key, options: SnapGrid, pending?: Vector) {
+function keyboard(position: Key, options: SnapGrid, pending?: Vector, flipped = false) {
   const board = { ...initialEditor.current.board, keys: List([position]) }
   const current = { config, board, name: 'Snap fixture' }
   const state = initialEditor.merge({
@@ -99,7 +113,11 @@ function keyboard(position: Key, options: SnapGrid, pending?: Vector) {
   })
   const move = vi.fn()
   const handlers = { ...editorHandlers(state, noop, noop), move }
-  const canvas = canvasHandlers(board, initialViewport, noop, noop, noop, undefined, options)
+  let viewport = initialViewport.set('flipped', flipped)
+  const update = (next: SetStateAction<Viewport>) => {
+    viewport = typeof next === 'function' ? next(viewport) : next
+  }
+  const canvas = canvasHandlers(board, viewport, update, noop, noop, undefined, options)
   const gridControls = { toggleSnap: vi.fn(), toggleControls: vi.fn() }
   const actions = actionsFor({
     state, handlers, canvas, gridControls,
@@ -109,10 +127,23 @@ function keyboard(position: Key, options: SnapGrid, pending?: Vector) {
     pages: { search: noop, help: noop, onHome: noop, onOpen: noop },
     clips: List(), setClips: noop, dirty: false, toggleLayers: noop,
   })
-  return { ...actions, move, gridControls }
+  return { ...actions, move, gridControls, viewport: () => viewport }
 }
 
 describe('keyboard snapping', () => {
+  it('reverses horizontal nudges when flipped and toggles only the viewport', () => {
+    const controls = keyboard({ ...key, x: 5, y: 5 }, settings, undefined, true)
+    controls.execute('nudgeArrowRightfalse')
+    expect(controls.move).toHaveBeenLastCalledWith({ x: -5, y: 0 })
+    controls.execute('nudgeArrowUpfalse')
+    expect(controls.move).toHaveBeenLastCalledWith({ x: 0, y: 5 })
+    const previous = controls.viewport()
+    const shortcut = { key: 'F', shiftKey: true } as KeyboardEvent
+    expect(keyboardAction(shortcut, controls.actions)?.id).toBe('flip')
+    controls.execute('flip')
+    expect(controls.viewport()).toEqual(previous.set('flipped', false))
+  })
+
   it('steps along the rotated grid axis while accounting for queued moves', () => {
     const position = { ...key, x: -7, y: 2, r: 90 }
     const options = { grid: grid.set('height', 12), angle: 90 }
