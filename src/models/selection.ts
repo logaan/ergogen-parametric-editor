@@ -1,5 +1,11 @@
 import { List, OrderedMap, is } from 'immutable'
-import { keyPath, type Key, type Board, type Config } from './design'
+import {
+  editableKeys,
+  keyPath,
+  type Key,
+  type Board,
+  type Config,
+} from './design'
 import { transformKey, type Geometry } from './edit'
 import { samePath } from './shapes'
 import { write, type Path } from './tree'
@@ -23,9 +29,10 @@ export function focused(paths: List<Path>, next: Path) {
 }
 
 export function allItems(config: Config, board: Board, path: Path): List<Path> {
-  if (!path.length) return board.keys.map((key) => ['keys', key.name])
+  if (!path.length)
+    return editableKeys(board.keys).map((key) => ['keys', key.name])
   if (path[0] === 'points')
-    return board.keys
+    return editableKeys(board.keys)
       .map(keyPath)
       .filter(
         (key, index, list) =>
@@ -35,8 +42,9 @@ export function allItems(config: Config, board: Board, path: Path): List<Path> {
 }
 
 export function selectedKeys(board: Board, selection: List<Path>) {
+  const keys = editableKeys(board.keys)
   return selection
-    .map((path) => board.keys.find((key) => key.name === path[1]))
+    .map((path) => keys.find((key) => key.name === path[1]))
     .filter((key): key is Key => !!key)
 }
 
@@ -60,16 +68,9 @@ export function relatedChange(
   return { ...delta, x: pivot.x + offset.x, y: pivot.y + offset.y }
 }
 
-export function canonicalKeys(keys: List<Key>) {
-  return keys.filter(
-    (key) =>
-      !key.mirrored || !keys.some((other) => other.name === key.name.slice(7)),
-  )
-}
-
 export function intended(keys: List<Key>, leader: Key, change: Geometry) {
   const pivot = keysFrame(keys)
-  return canonicalKeys(keys).map((key) => ({
+  return keys.map((key) => ({
     ...key,
     ...relatedChange(key, leader, change, pivot),
   }))
@@ -85,8 +86,10 @@ export function movedKeys(
   const point = points.last()
   const keys = point
     ? pointSelectionKeys(board, point, points)
-    : path.length ? List<Key>() : selectedKeys(board, selection)
-  return canonicalKeys(keys).map((key) => ({
+    : path.length
+      ? List<Key>()
+      : selectedKeys(board, selection)
+  return keys.map((key) => ({
     ...key,
     x: key.x + delta.x,
     y: key.y + delta.y,
@@ -123,7 +126,7 @@ export function changeKeys(
 ) {
   const targets = selectedKeys(board, focused(selection, ['keys', leader.name]))
   const pivot = keysFrame(targets)
-  return canonicalKeys(targets).reduce((next, key) => {
+  return targets.reduce((next, key) => {
     const geometry = relatedChange(key, leader, change, pivot)
     return transformKey(next, key, geometry)
   }, config)
@@ -136,13 +139,11 @@ export function moveItems(
   instance: number,
   delta: Vector,
 ) {
+  const keys = editableKeys(board.keys)
   return selection.reduce((next, path) => {
     const key =
-      path[0] === 'keys'
-        ? board.keys.find((k) => k.name === path[1])
-        : undefined
-    if (key?.mirrored && selection.some((p) => p[1] === key.name.slice(7)))
-      return next
+      path[0] === 'keys' ? keys.find((k) => k.name === path[1]) : undefined
+    if (path[0] === 'keys' && !key) return next
     return nudge(next, board, key ? [] : path, instance, key, delta)
   }, config)
 }

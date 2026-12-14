@@ -1,6 +1,6 @@
 import { groups, items, workspaces, type Item, type Workspace } from './objects'
 import { List, OrderedSet, Set } from 'immutable'
-import { keyPath, type Board, type Config } from './design'
+import { editableKeys, keyPath, type Board, type Config } from './design'
 import { depth, groupSelection } from './hierarchy'
 import { entries, write, type Path } from './tree'
 import { samePath } from './shapes'
@@ -49,12 +49,13 @@ export function layerPath(path: Path): Path {
 }
 
 export function layerSelection(board: Board, paths: List<Path>, focus: Path) {
+  const keys = editableKeys(board.keys)
   const nodes = paths.flatMap((path) => {
     if (path[0] !== 'keys') {
       const layer = layerPath(path)
       return layer.length ? [layer] : []
     }
-    const key = board.keys.find((k) => k.name === path[1])
+    const key = keys.find((k) => k.name === path[1])
     if (!key) return []
     const complete = groupSelection(board, key, focus).every((member) =>
       paths.some((item) => samePath(member, item)),
@@ -83,7 +84,7 @@ export function ancestorIds(selection: List<Path>) {
 }
 
 function withInherited(config: Config, board: Board) {
-  return board.keys.reduce((result, key) => {
+  return editableKeys(board.keys).reduce((result, key) => {
     const path = keyPath(key)
     return result.hasIn(path) ? result : write(result, path, null)
   }, config)

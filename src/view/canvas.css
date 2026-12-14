@@ -40,6 +40,10 @@
   cursor: move;
 }
 
+.board-key[data-display-only] {
+  pointer-events: none;
+}
+
 .key-shadow {
   fill: #59574d;
   opacity: 0.17;

@@ -8,7 +8,7 @@ import {
   Plus,
 } from 'lucide-react'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
-import type { Board, Key } from '../models/design'
+import { editableKeys, type Board, type Key } from '../models/design'
 import { corners, keysFrame, padFrame, viewFrame } from '../models/transform'
 import { inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
@@ -75,7 +75,8 @@ function KeyHandles({ x, y, r, width, height, name }: Key) {
 function Keycap({
   value,
   selected,
-}: Readonly<{ value: Key; selected: boolean }>) {
+  displayOnly,
+}: Readonly<{ value: Key; selected: boolean; displayOnly: boolean }>) {
   const { name, x, y, r, width, height, column } = value
   const left = -width / 2
   const top = -height / 2
@@ -85,10 +86,12 @@ function Keycap({
       className="board-key"
       data-key={name}
       transform={`translate(${x},${-y}) rotate(${-r})`}
-      role="button"
-      aria-label={name}
-      aria-pressed={selected}
-      tabIndex={0}
+      data-display-only={displayOnly || undefined}
+      role={displayOnly ? undefined : 'button'}
+      aria-hidden={displayOnly || undefined}
+      aria-label={displayOnly ? undefined : name}
+      aria-pressed={displayOnly ? undefined : selected}
+      tabIndex={displayOnly ? undefined : 0}
     >
       <rect
         className="key-shadow"
@@ -255,34 +258,38 @@ function BoardKeys({
   const drag = viewport.drag
   const preview = drag && drag.kind !== 'pan' ? drag.preview : undefined
   const pivot = keysFrame(selectedKeys(board, selection))
-  const active = selected && {
-    ...selected,
-    ...(preview ? relatedChange(selected, selected, preview, pivot) : {}),
-  }
-  const names = area === 'points'
-    ? pointSelectionKeys(board, selection.last() ?? [], selection).map(key => key.name).toSet()
-    : selection.map(path => path[1]).toSet()
+  const editable = editableKeys(board.keys)
+    .map((key) => key.name)
+    .toSet()
+  const active = selected &&
+    editable.has(selected.name) && {
+      ...selected,
+      ...(preview ? relatedChange(selected, selected, preview, pivot) : {}),
+    }
+  const points = !area || area === 'points'
+  const names =
+    area === 'points'
+      ? pointSelectionKeys(board, selection.last() ?? [], selection)
+          .map((key) => key.name)
+          .toSet()
+      : selection.map((path) => path[1]).toSet()
   return (
     <>
       {board.keys.map((key) => {
-        const chosen = (!area || area === 'points') && names.has(key.name)
+        const displayOnly = !editable.has(key.name)
+        const chosen = !displayOnly && points && names.has(key.name)
+        const dimmed =
+          !!focus &&
+          focus.length >= 3 &&
+          points &&
+          (displayOnly || (!chosen && !inside(key, focus)))
         const value =
           chosen && selected && preview
             ? { ...key, ...relatedChange(key, selected, preview, pivot) }
             : key
         return (
-          <g
-            key={key.name}
-            opacity={
-              !chosen &&
-              focus &&
-              (!area || area === 'points') &&
-              !inside(key, focus)
-                ? 0.35
-                : 1
-            }
-          >
-            <Keycap value={value} selected={chosen} />
+          <g key={key.name} opacity={dimmed ? 0.35 : 1}>
+            <Keycap value={value} selected={chosen} displayOnly={displayOnly} />
           </g>
         )
       })}

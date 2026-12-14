@@ -1,5 +1,5 @@
 import { List } from 'immutable'
-import type { Key } from './design'
+import { editableKeys, type Key } from './design'
 import { rotate, samePath, subtract } from './shapes'
 import type { Vector } from './transform'
 import type { Path } from './tree'
@@ -72,6 +72,10 @@ export function overlapsKey(box: Bounds, key: Key) {
   return [x, y, rotate(x, key.r), rotate(y, key.r)].every((axis) =>
     projectionsOverlap(offset, axis, width, height, key),
   )
+}
+
+export function keyHits(keys: List<Key>, rectangle: Bounds): List<Key> {
+  return editableKeys(keys).filter((key) => overlapsKey(rectangle, key))
 }
 
 export function reviseSelection(

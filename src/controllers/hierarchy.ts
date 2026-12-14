@@ -1,6 +1,6 @@
 import { List } from 'immutable'
 import type { MouseEvent, PointerEvent } from 'react'
-import { keyPath, type Key } from '../models/design'
+import { editableKeys, keyPath, type Key } from '../models/design'
 import {
   ascend,
   clicked,
@@ -38,6 +38,7 @@ export function hierarchyHandlers(
   const { tools, selectMany } = editor
   const { board, tool, path } = tools
   const { focus, selection } = tool
+  const editable = editableKeys(board.keys)
   const keys = !path.length
   const points = keys || path[0] === 'points'
   const parent = points ? ascend(focus) : path.slice(0, 1)
@@ -77,7 +78,7 @@ export function hierarchyHandlers(
     if (event.button !== 0 || viewport.mode === 'pan' || tool.action) return
     const target = event.target as Element
     if (target.closest('[data-points-handle],[data-handle-key]')) return
-    const key = points && hit(event, board.keys)
+    const key = points && hit(event, editable)
     if (key && !inside(key, focus)) {
       event.stopPropagation()
       if (!event.shiftKey && !event.altKey) up()
@@ -111,7 +112,7 @@ export function hierarchyHandlers(
       if (part) tools.choose(part)
       return
     }
-    const key = hit(event, board.keys)
+    const key = hit(event, editable)
     if (key && inside(key, focus)) enter(key)
   }
   function level(event: MouseEvent<HTMLButtonElement>) {

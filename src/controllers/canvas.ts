@@ -7,7 +7,7 @@ import type {
   PointerEvent,
   SetStateAction,
 } from 'react'
-import type { Board, Key } from '../models/design'
+import { editableKeys, type Board, type Key } from '../models/design'
 import {
   corners,
   keysFrame,
@@ -164,6 +164,8 @@ export function canvasHandlers(
   transform: (key: Key, change: GeometryChange) => void,
   pick?: (key: Key) => void,
 ) {
+  const editable = editableKeys(board.keys)
+
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
     if (viewport.drag || event.button > 1) return
     const svg = event.currentTarget
@@ -184,7 +186,7 @@ export function canvasHandlers(
       return
     }
     const name = canvasTarget(event)
-    const key = board.keys.find((key) => key.name === name)
+    const key = editable.find((key) => key.name === name)
     if (pick) {
       if (key) pick(key)
       return
@@ -245,7 +247,7 @@ export function canvasHandlers(
     }
     if (event.key !== 'Enter' && event.key !== ' ') return
     const name = canvasTarget(event)
-    const key = board.keys.find((key) => key.name === name)
+    const key = editable.find((key) => key.name === name)
     if (!key) return
     event.preventDefault()
     if (pick) pick(key)

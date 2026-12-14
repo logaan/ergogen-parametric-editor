@@ -2,12 +2,12 @@ import { List } from 'immutable'
 import type { PointerEvent } from 'react'
 import type { Viewport } from './canvas'
 import type { Path, ToolProps } from './tools'
-import { keyPath } from '../models/design'
+import { editableKeys, keyPath } from '../models/design'
 import {
   bounds,
   marqueeDrag,
   overlaps,
-  overlapsKey,
+  keyHits,
   reviseSelection,
   type MarqueeDrag,
   type SelectionMode,
@@ -24,8 +24,8 @@ export type MarqueeSelect = (
 ) => void
 
 const candidates = {
-  keys: '.board-key[data-key]',
-  points: '.board-key[data-key]',
+  keys: '.board-key[data-key]:not([data-display-only])',
+  points: '.board-key[data-key]:not([data-display-only])',
   outlines: '.shape-part[data-shape-index]',
   cases: '.case-part[data-shape-index]',
   pcbs: '.pcb-footprint[data-footprint-group], .pcb-outline[data-pcb-edge]',
@@ -67,11 +67,12 @@ function objectPath(
   dataset: DOMStringMap,
   props: ToolProps,
 ): Path | undefined {
-  if (area === 'keys')
-    return (dataset.key && ['keys', dataset.key]) || undefined
-  if (area === 'points') {
-    const key = props.board.keys.find((key) => key.name === dataset.key)
-    return key && keyPath(key)
+  if (area === 'keys' || area === 'points') {
+    const key = editableKeys(props.board.keys).find(
+      (candidate) => candidate.name === dataset.key,
+    )
+    if (key) return area === 'keys' ? ['keys', key.name] : keyPath(key)
+    return
   }
   if (area === 'pcbs') return pcbPath(dataset, props)
   return props.board.shapes[area][Number(dataset.shapeIndex)]?.path
@@ -82,7 +83,7 @@ function hitDataset(area: Area, target: Element) {
     return target.closest<SVGElement>('[data-shape-kind]')?.dataset
   if (area === 'pcbs')
     return target.closest<SVGElement>(candidates.pcbs)?.dataset
-  return target.closest<SVGElement>('[data-key]')?.dataset
+  return target.closest<SVGElement>(candidates[area])?.dataset
 }
 
 function pathsWithin(
@@ -94,9 +95,9 @@ function pathsWithin(
 ) {
   if (area === 'keys' || area === 'points') {
     const world = bounds(drag.start, end)
-    return props.board.keys
-      .filter((key) => overlapsKey(world, key))
-      .map((key) => (area === 'keys' ? ['keys', key.name] : keyPath(key)))
+    return keyHits(props.board.keys, world).map((key) =>
+      area === 'keys' ? ['keys', key.name] : keyPath(key),
+    )
   }
   const rectangle = bounds(drag.screen, { x: event.clientX, y: event.clientY })
   return Array.from(

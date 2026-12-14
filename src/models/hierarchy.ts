@@ -1,5 +1,5 @@
 import { List } from 'immutable'
-import { keyPath, type Board, type Key } from './design'
+import { editableKeys, keyPath, type Board, type Key } from './design'
 import type { Path } from './tree'
 import { reviseSelection, type SelectionMode } from './marquee'
 import { samePath } from './shapes'
@@ -15,9 +15,9 @@ export function depth(focus: Path) {
 
 export function keyGroup(board: Board, key: Key, focus: Path) {
   const node = keyPath(key).slice(0, depth(focus))
-  return board.keys.filter(
-    (k) => inside(k, node) && key.mirrored === k.mirrored,
-  )
+  const keys = editableKeys(board.keys)
+  if (!keys.some((candidate) => candidate.name === key.name)) return List<Key>()
+  return keys.filter((candidate) => inside(candidate, node))
 }
 
 export function groupSelection(
@@ -25,8 +25,12 @@ export function groupSelection(
   key: Key,
   focus: Path,
 ): List<Path> {
-  const others = keyGroup(board, key, focus).filter((k) => k.name !== key.name)
-  return others.map<Path>((k) => ['keys', k.name]).push(['keys', key.name])
+  const group = keyGroup(board, key, focus)
+  if (group.isEmpty()) return List<Path>()
+  const others = group.filter((candidate) => candidate.name !== key.name)
+  return others
+    .map<Path>((candidate) => ['keys', candidate.name])
+    .push(['keys', key.name])
 }
 
 export function ascend(focus: Path): Path {
@@ -41,9 +45,10 @@ export function scopedHits(
   focus: Path,
   hits: List<Path>,
 ) {
+  const candidates = editableKeys(board.keys)
   const paths = hits.flatMap((path) => {
     if (!keys) return [path.slice(0, depth(focus))]
-    const key = board.keys.find((k) => k.name === path[1])
+    const key = candidates.find((k) => k.name === path[1])
     return key && inside(key, focus) ? groupSelection(board, key, focus) : []
   })
   return reviseSelection(List<Path>(), paths, 'replace')

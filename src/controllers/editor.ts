@@ -1,6 +1,7 @@
 import { List, OrderedMap, Record } from 'immutable'
 import type { ChangeEvent, Dispatch, MouseEvent, SetStateAction } from 'react'
 import {
+  editableKeys,
   keyPath,
   print,
   read,
@@ -76,7 +77,7 @@ export function focusDiscard(button: HTMLButtonElement | null) {
 }
 
 function layerPresent({ config, board }: Snapshot, path: Path) {
-  if (path[0] === 'keys') return board.keys.some((key) => key.name === path[1])
+  if (path[0] === 'keys') return editableKeys(board.keys).some((key) => key.name === path[1])
   if (config.hasIn(path)) return true
   return path[0] === 'points' &&
     samePath(pointGroup(path).path, path) && !groupKeys(board, path).isEmpty()
@@ -143,9 +144,8 @@ function completed(
       future: List<Snapshot>(),
     })
   }
-  const key =
-    board.keys.find((key) => key.name === (doc.selected ?? state.selected)) ??
-    board.keys.first()
+  const keys = editableKeys(board.keys)
+  const key = keys.find((key) => key.name === (doc.selected ?? state.selected)) ?? keys.first()
   const tool = doc.next ?? makeTool()
   const selection = tool.selection.filter((p) => layerPresent(current, p))
   const fallback =
@@ -233,7 +233,7 @@ function scopePath(scope: Scope, selected?: Key) {
 }
 
 export function inspection(state: Editor) {
-  const selected = state.current.board.keys.find(
+  const selected = editableKeys(state.current.board.keys).find(
     (key) => key.name === state.selected,
   )
   const scope =
@@ -305,6 +305,7 @@ export function editorHandlers(
   }
   const { tool } = state
   function transform(key: Key, change: Geometry) {
+    if (!editableKeys(current.board.keys).some(candidate => candidate.name === key.name)) return
     accept(() => {
       try {
         const next = changeKeys(
@@ -364,7 +365,7 @@ export function editorHandlers(
       if (!tool.selection.size) return List<Path>()
       return pointSelectionKeys(current.board, tool.path, tool.selection).map<Path>(key => ['keys', key.name])
     }
-    const primary = current.board.keys.find(key => key.name === state.selected)
+    const primary = editableKeys(current.board.keys).find(key => key.name === state.selected)
     return primary ? groupSelection(current.board, primary, []) : List<Path>()
   }
   function scopeFor(focus: Path): Scope {

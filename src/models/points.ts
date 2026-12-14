@@ -1,5 +1,5 @@
 import { List, OrderedMap } from 'immutable'
-import { keyPath, type Board, type Config, type Key } from './design'
+import { editableKeys, keyPath, type Board, type Config, type Key } from './design'
 import { transformKey } from './edit'
 import { keysFrame, type Vector } from './transform'
 import { entries, unique, write, type Path } from './tree'
@@ -58,9 +58,8 @@ export function pointGroup(path: Path): Group {
 export function groupKeys(board: Board, path: Path) {
   const { scope, zone, column, row } = pointGroup(path)
   if (scope === 'all') return List<Key>()
-  const keys = board.keys.filter(key => key.zone === zone &&
+  return editableKeys(board.keys).filter(key => key.zone === zone &&
     (column === undefined || column === key.column) && (row === undefined || row === key.row))
-  return keys.filter(key => !key.mirrored || !keys.some(source => source.name === key.name.slice(7)))
 }
 
 export function anchorPose(board: Board, zone: string): Pose | undefined {
@@ -209,7 +208,7 @@ function previousZoneNames(config: Config, zone: string) {
 
 export function referenceKeys(config: Config, board: Board, zone: string) {
   const previous = previousZoneNames(config, zone)
-  return board.keys.filter(key =>
+  return editableKeys(board.keys).filter(key =>
     previous.includes(key.zone) && (!key.mirrored || board.mirrors.has(key.zone)),
   )
 }

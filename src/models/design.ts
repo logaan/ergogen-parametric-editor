@@ -74,3 +74,13 @@ export function print(config: Config) {
 export function keyPath(key: Key) {
   return ['points', 'zones', key.zone, 'columns', key.column, 'rows', key.row]
 }
+
+export function editableKeys(keys: List<Key>): List<Key> {
+  const source = keys.filter((key) => !key.mirrored)
+  const paths = source.map((key) => List(keyPath(key))).toSet()
+  const names = source.map((key) => `mirror_${key.name}`).toSet()
+  return keys.filter(
+    (key) =>
+      !key.mirrored || (!paths.has(List(keyPath(key))) && !names.has(key.name)),
+  )
+}
