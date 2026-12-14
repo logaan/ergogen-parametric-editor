@@ -109,9 +109,10 @@ function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
   }
   function paste() {
     const result = pasteMany(config, clips, board)
+    const keepKeys = !path.length && result.selection.every((p) => p[0] === 'keys' || (p[0] === 'points' && p[1] === 'zones' && p.length >= 3 && p[3] !== 'rows'))
     handlers.change(
       result.config,
-      result.path,
+      keepKeys ? [] : result.path,
       result.selection,
       'selected' in result ? result.selected : undefined,
     )

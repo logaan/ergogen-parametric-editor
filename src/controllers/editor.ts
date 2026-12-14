@@ -110,6 +110,41 @@ function selectionName(
     : (key?.name ?? '')
 }
 
+function scopeFor(focus: Path): Scope {
+  if (depth(focus) === 3) return 'zone'
+  return depth(focus) === 5 ? 'column' : 'key'
+}
+
+function resolveKeyLayers(board: Board, tool: Tool, selection: List<Path>, active: Path) {
+  const names = selection.flatMap((path) =>
+    path[0] === 'keys' ? [String(path[1])] : groupKeys(board, path).map(key => key.name),
+  ).toOrderedSet()
+  const focus = pointsFocus(active, selection)
+  const keys = names.toList().map<Path>(name => ['keys', name])
+  const scope = keys.isEmpty() ? 'config' : scopeFor(focus)
+  return {
+    tool: tool.merge({ focus, selection: keys }),
+    selected: names.last() ?? '',
+    scope,
+  }
+}
+
+function resolveSelection(state: Editor, doc: Document, current: Snapshot) {
+  const { board } = current
+  const tool = doc.next ?? makeTool()
+  const selection = tool.selection.filter(path => layerPresent(current, path))
+  const active = selection.findLast(path => path[0] === 'points')
+  if (!tool.path.length && active) return resolveKeyLayers(board, tool, selection, active)
+  const keys = editableKeys(board.keys)
+  const key = keys.find(key => key.name === (doc.selected ?? state.selected)) ?? keys.first()
+  const fallback = key && !tool.path.length ? groupSelection(board, key, tool.focus) : selection
+  return {
+    tool: tool.set('selection', !doc.next ? fallback : selection),
+    selected: selectionName(doc, selection, key),
+    scope: state.scope,
+  }
+}
+
 function completed(
   state: Editor,
   doc: Document,
@@ -145,21 +180,12 @@ function completed(
       future: List<Snapshot>(),
     })
   }
-  const keys = editableKeys(board.keys)
-  const key = keys.find((key) => key.name === (doc.selected ?? state.selected)) ?? keys.first()
-  const tool = doc.next ?? makeTool()
-  const selection = tool.selection.filter((p) => layerPresent(current, p))
-  const fallback =
-    key && !tool.path.length
-      ? groupSelection(board, key, tool.focus)
-      : selection
   return state.merge({
     current,
-    tool: tool.set('selection', !doc.next ? fallback : selection),
+    ...resolveSelection(state, doc, current),
     pending: null,
     draft: null,
     error: '',
-    selected: selectionName(doc, selection, key),
     past: state.past.push(state.current).takeLast(50),
     future: List<Snapshot>(),
   })
@@ -373,10 +399,6 @@ export function editorHandlers(
     }
     const primary = editableKeys(current.board.keys).find(key => key.name === state.selected)
     return primary ? groupSelection(current.board, primary, []) : List<Path>()
-  }
-  function scopeFor(focus: Path): Scope {
-    if (depth(focus) === 3) return 'zone'
-    return depth(focus) === 5 ? 'column' : 'key'
   }
   function keysScope(selection: List<Path>): Scope {
     if (selection.isEmpty()) return 'config'

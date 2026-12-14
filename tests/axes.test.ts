@@ -149,6 +149,7 @@ describe('keyboard movement', () => {
     instance = 0,
     selection = selected(path),
     focus: Path = [],
+    clips = List<Clip>(),
   ) {
     const tool = makeTool({ path, instance, selection, focus })
     const state = initialEditor.merge({
@@ -178,7 +179,7 @@ describe('keyboard movement', () => {
       points: pointsHandlers(handlers.tools),
       pcb: pcbHandlers(handlers.tools),
       shapes: shapeHandlers(handlers.tools),
-      clips: List(),
+      clips,
       setClips,
       dirty: false,
       pages: { search: noop, help: noop, onNew: noop },
@@ -260,6 +261,19 @@ describe('keyboard movement', () => {
     expect((await generate(restored.config.toJS())).keys).toEqual(result.keys)
     root.execute('delete')
     expect(root.change.mock.calls[0][0].hasIn(zone)).toBe(false)
+  })
+
+  it('keeps a semantic group paste in the Keys workspace', () => {
+    const drilled = controller([], 0, right.map<Path>(key => ['keys', key.name]), zone)
+    drilled.execute('copy')
+    const clips = drilled.setClips.mock.calls[0][0] as List<Clip>
+    const receive = controller([], 0, List(), zone, clips)
+    receive.execute('paste')
+    const [config, path, selection] = receive.change.mock.calls[0]
+    expect(path).toEqual([])
+    const duplicate = [...column.slice(0, -1), 'right_copy1']
+    expect(selection.toArray()).toEqual([duplicate])
+    expect(config.hasIn(duplicate)).toBe(true)
   })
 
   it('preserves key clipboard clips when drilled to keys', () => {

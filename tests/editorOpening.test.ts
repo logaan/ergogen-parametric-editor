@@ -130,3 +130,29 @@ describe('discard transitions', () => {
     expect(app.state.draft).toBe(draft)
   })
 })
+
+
+describe('pasting a point group in Keys', () => {
+  it.each([
+    [['points', 'zones', 'matrix'], [], 'zone'],
+    [['points', 'zones', 'matrix', 'columns', 'pasted'], ['points', 'zones', 'matrix'], 'column'],
+  ])('selects the rendered members of %j within the appropriate focus', async (layer, focus, scope) => {
+    const app = editor(initialEditor.set('current', original))
+    const fixed = read(`
+points:
+  zones:
+    matrix:
+      columns: {pasted: {}, keep: {}}
+      rows: {home: {}, top: {}}
+`)
+    app.handlers.change(fixed, [], List([layer]))
+    const generated = await generate(fixed.toJS())
+    render(app, generated)
+    expect(app.state.tool.path).toEqual([])
+    expect(app.state.tool.focus).toEqual(focus)
+    const expected = generated.keys.filter(key => scope === 'zone' || key.column === 'pasted').map(key => ['keys', key.name])
+    expect(app.state.tool.selection.toArray()).toEqual(expected)
+    expect(app.state.selected).toBe(expected.at(-1)?.[1])
+    expect(app.state.scope).toBe(scope)
+  })
+})
