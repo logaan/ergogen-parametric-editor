@@ -1,6 +1,6 @@
 import { List, OrderedMap } from 'immutable'
 import type { ChangeEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
-import { anchorParts, anchorShift, anchorStep, swapPart, withAnchorKind, type AnchorKind } from '../models/anchors'
+import { affectedAxes, withAffectedAxes, anchorParts, anchorShift, anchorStep, swapPart, withAnchorKind, type AnchorKind } from '../models/anchors'
 import type { Config } from '../models/design'
 import { samePath } from '../models/shapes'
 import type { Path } from '../models/tree'
@@ -94,13 +94,12 @@ export function anchorHandlers(
     onAffect(event: Input) {
       const path = fieldPath(event)
       const step = anchorStep(config.getIn(path))
-      const previous = step.get('affect')
-      const current = List.isList(previous) ? previous.join('') : String(previous ?? 'xyr')
-      const axis = event.currentTarget.name
-      const enabled = (event.currentTarget as HTMLInputElement).checked
-      const next = enabled ? current + axis : current.replaceAll(axis, '')
-      const selected = List([...new Set(next)])
-      edit(path, selected.size === 3 ? step.delete('affect') : step.set('affect', selected))
+      const current = affectedAxes(step)
+      const input = event.currentTarget
+      const axes = input instanceof HTMLInputElement
+        ? input.checked ? current + input.name : current.replaceAll(input.name, '')
+        : input.value
+      edit(path, withAffectedAxes(step, axes))
     },
     onPick(event: Click) {
       const path = fieldPath(event)

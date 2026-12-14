@@ -16,7 +16,7 @@ type Events = Pick<SVGProps<SVGElement>, 'onPointerDown' | 'onPointerMove' | 'on
 
 const instructions = {
   zone: 'Click the canvas to place this zone, or create it at the origin. Separate names with commas.',
-  point: 'Click the canvas to place a standalone point.',
+  point: 'Click to place a point, or start at the origin and choose an anchor in Properties.',
   anchor: 'Click a highlighted point to link the anchor, or click the canvas to place it.',
   mirror: 'Click or drag on the canvas to place the mirror axis.',
   stagger: 'Drag along the zone’s Y axis to change column stagger.',
@@ -93,6 +93,24 @@ function ZoneForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
   </form>
 }
 
+function PointForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
+  return (
+    <form className="points-metadata zone-fields" onSubmit={handlers.onZoneSubmit}>
+      <label>Point name
+        <input name="pointName" placeholder="Automatic" value={tool.zoneFields.get('pointName', '')}
+          title="Name this standalone point (Enter to create at origin, Esc to cancel)" onChange={handlers.onZoneField} />
+      </label>
+      <label>Point tags
+        <input name="pointTags" placeholder="helper, screw" value={tool.zoneFields.get('pointTags', '')}
+          title="Optional comma-separated tags for placement filters (Enter to create at origin, Esc to cancel)"
+          onChange={handlers.onZoneField} />
+      </label>
+      <button type="submit" title="Start this standalone point at the origin (Enter)">Create at origin</button>
+      <button type="button" title="Cancel point placement (Esc)" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
+    </form>
+  )
+}
+
 function pointHint(action?: PointAction) {
   if (action && !isMetadataField(action)) return instructions[action]
 }
@@ -102,6 +120,7 @@ export function PointToolDetails({ tool, handlers }: Pick<Props, 'tool' | 'handl
   if (!action && !tool.error) return null
   const hint = pointHint(action)
   return <div className="points-tool-details" onKeyDown={handlers.onKeyDown}>
+    {action === 'point' && <PointForm tool={tool} handlers={handlers} />}
     {action === 'zone' && <ZoneForm tool={tool} handlers={handlers} />}
     {isMetadataField(action) && <MetadataForm key={action} field={action} handlers={handlers} />}
     {hint && <output className="points-hint">{hint}</output>}

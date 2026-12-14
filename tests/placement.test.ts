@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { previewPlacements } from '../src/controllers/placementPreviewEngine'
 import { editorHandlers, initialEditor, type Editor } from '../src/controllers/editor'
 import { propertiesHandlers } from '../src/controllers/properties'
-import { anchorKind, anchorParts, swapPart, withAnchorKind } from '../src/models/anchors'
+import { affectedAxes, withAffectedAxes, anchorKind, anchorParts, swapPart, withAnchorKind } from '../src/models/anchors'
 import { read } from '../src/models/design'
 import { matchFrom, matchText, placementKind } from '../src/models/placement'
 import { ordered } from '../src/models/tree'
@@ -155,4 +155,12 @@ outlines:
     } as unknown as Parameters<typeof handlers.anchors.onShift>[0])
     expect(editor.tool.edits?.getIn(anchor)).toEqual(ordered({ ref: 'upright', shift: ['2u', 0] }))
   })
+})
+
+it('changes affected polygon axes while retaining the reference and shift', () => {
+  const point = ordered({ ref: 'a', shift: ['u/2', 0] })
+  const next = withAffectedAxes(point, 'y')
+  expect(affectedAxes(next)).toBe('y')
+  expect(next.get('affect')).toEqual(List(['y']))
+  expect(withAffectedAxes(next, 'xyr')).toEqual(point)
 })

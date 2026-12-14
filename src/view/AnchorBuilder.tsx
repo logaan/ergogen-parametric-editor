@@ -1,7 +1,7 @@
 import { List } from 'immutable'
 import { ArrowDown, ArrowUp, Crosshair, Plus, X } from 'lucide-react'
 import type { AnchorHandlers } from '../controllers/anchorFields'
-import { anchorKind, anchorParts, anchorShift, anchorStep } from '../models/anchors'
+import { affectedAxes, anchorKind, anchorParts, anchorShift, anchorStep } from '../models/anchors'
 import { anchorValue } from '../models/placement'
 import { samePath } from '../models/shapes'
 import type { Path } from '../models/tree'
@@ -127,8 +127,7 @@ function Transforms(props: Props) {
   const { value, field, handlers } = props
   const step = anchorStep(value)
   const shift = anchorShift(step.get('shift'))
-  const affect = step.get('affect')
-  const axes = List.isList(affect) ? affect.join('') : String(affect ?? 'xyr')
+  const axes = affectedAxes(step)
   return (
     <details className="anchor-transforms" open={field[0] === 'points' && field.at(-1) === 'anchor'}>
       <summary title="Edit shift, orientation, rotation, and axis settings">Transforms</summary>

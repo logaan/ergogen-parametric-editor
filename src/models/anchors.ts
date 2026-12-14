@@ -61,3 +61,15 @@ export function swapPart(parts: List<unknown>, from: number, offset: number) {
 export function anchorShift(value: unknown) {
   return List.isList(value) ? value : List([value ?? 0, value ?? 0])
 }
+
+export function affectedAxes(value: unknown) {
+  const raw = anchorStep(value).get('affect')
+  const axes = List.isList(raw) ? raw.join('') : String(raw ?? 'xyr')
+  return ['x', 'y', 'r'].filter(axis => axes.includes(axis)).join('')
+}
+
+export function withAffectedAxes(value: unknown, axes: string) {
+  const step = anchorStep(value)
+  const selected = List([...new Set(axes)])
+  return selected.size === 3 ? step.delete('affect') : step.set('affect', selected)
+}

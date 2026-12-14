@@ -92,6 +92,14 @@ describe('stock points edits', () => {
     expect((await build(point.config)).keys.map(key => key.name).toArray()).toEqual(['thumb_near', 'thumb_far', 'mcu'])
   })
 
+  it('creates a named helper point at the origin with multiple tags and no matrix', async () => {
+    const fields = OrderedMap({ pointName: 'mount', pointTags: 'helper, screw', columns: 'ignored' })
+    const change = createPointZone(read('points.zones: {}'), await build(source), undefined, true, fields)
+    expect(change.config.getIn([...change.path, 'key', 'tags'])).toEqual(List(['helper', 'screw']))
+    expect(change.config.hasIn([...change.path, 'columns'])).toBe(false)
+    expect((await build(change.config)).keys.first()).toMatchObject({ name: 'mount', x: 0, y: 0 })
+  })
+
   it('replaces implicit defaults with the first named column and row', async () => {
     const config = read('points.zones.base: {}')
     const column = createColumn(config, zonePath)!

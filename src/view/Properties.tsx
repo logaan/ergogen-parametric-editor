@@ -8,7 +8,7 @@ import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
 import { DefinitionForm, Preprocessing, PreprocessReferences, StockUnits } from './Preprocessing'
 import { pcbTemplates } from '../models/catalog'
-import { anchorField } from '../models/anchors'
+import { affectedAxes, anchorField } from '../models/anchors'
 import { canPlace, placementField, type MatchPreview } from '../models/placement'
 import { PlacementField } from './PlacementField'
 import { AnchorBuilder } from './AnchorBuilder'
@@ -204,7 +204,7 @@ function Vertices({ field, board, config, handlers }: FieldProps) {
   return (
     <section className="vertices">
       <h2>Polygon vertices</h2>
-      <div className="vertex-row"><span>From</span><span>Shift X</span><span>Shift Y</span></div>
+      <div className="vertex-row"><span>From</span><span>Shift X</span><span>Shift Y</span><span>Axes</span></div>
       {points.map(([index]) => {
         const path = [...field, index]
         const label = 'Vertex ' + (Number(index) + 1)
@@ -221,6 +221,13 @@ function Vertices({ field, board, config, handlers }: FieldProps) {
                 data-path={encode([...path, 'shift', i])} value={String(config.getIn([...path, 'shift', i]) ?? '')}
                 onChange={handlers.change} />
             ))}
+            <select aria-label={label + ' axes'} data-path={encode(path)} value={affectedAxes(config.getIn(path))}
+              title={label + ' affected axes. Keep the previous position or rotation on omitted axes.'}
+              onChange={handlers.anchors.onAffect}>
+              {['xyr', 'xy', 'x', 'y', 'r', 'xr', 'yr', ''].map(axes => (
+                <option key={axes} value={axes}>{axes.toUpperCase() || 'None'}</option>
+              ))}
+            </select>
             <button type="button" disabled={points.length <= 3} title={'Remove ' + label}
               data-path={encode(path)} onClick={handlers.remove}><X /></button>
           </div>

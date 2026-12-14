@@ -136,16 +136,22 @@ function zoneMembers(fields: OrderedMap<string, string>) {
   return { columns, rows }
 }
 
+function standalonePoint(fields: OrderedMap<string, string>, anchor: object) {
+  const tags = fields.get('pointTags', '').split(',').map(tag => tag.trim()).filter(Boolean)
+  const point = { anchor: {}, ...anchor }
+  return tags.length ? { ...point, key: { tags } } : point
+}
+
 export function createPointZone(
   config: Config, board: Board, position: Vector | undefined, individual: boolean,
   fields = OrderedMap<string, string>(),
 ): PointChange {
   const zones = config.getIn(['points', 'zones'])
-  const name = fields.get('name', '').trim() || unique(zones, individual ? 'point' : 'zone')
+  const name = fields.get(individual ? 'pointName' : 'name', '').trim() || unique(zones, individual ? 'point' : 'zone')
   const path = zonePath(validName(name))
   if (config.hasIn(path)) throw Error('A zone with this name already exists.')
   const anchor = position ? { anchor: { shift: coordinates(rotation(position, -globalRotation(board))) } } : {}
-  const value = individual ? anchor : { ...anchor, ...zoneMembers(fields) }
+  const value = individual ? standalonePoint(fields, anchor) : { ...anchor, ...zoneMembers(fields) }
   return { config: write(config, path, value), path }
 }
 

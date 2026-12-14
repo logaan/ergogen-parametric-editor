@@ -87,7 +87,7 @@ export function pointsHandlers(props: ToolProps) {
     if (action === 'zone')
       return createPointZone(config, board, snapPoint(position, settings), false, tool.zoneFields)
     if (action === 'point')
-      return createPointZone(config, board, snapPoint(position, settings), true)
+      return createPointZone(config, board, snapPoint(position, settings), true, tool.zoneFields)
     if (action === 'anchor' && group.zone) {
       const key = name && referenceKeys(config, board, group.zone).find(key => key.name === name)
       return placeAnchor(config, board, group.zone, snapPoint(position, settings), key || undefined)
@@ -158,7 +158,7 @@ export function pointsHandlers(props: ToolProps) {
     },
     onZoneSubmit(event: FormEvent<HTMLFormElement>) {
       event.preventDefault()
-      submit(() => createPointZone(config, board, undefined, false, tool.zoneFields))
+      submit(() => createPointZone(config, board, undefined, action === 'point', tool.zoneFields))
     },
     addColumn: () => submit(() => createColumn(config, path)),
     addRow: () => submit(() => createRow(config, path)),
