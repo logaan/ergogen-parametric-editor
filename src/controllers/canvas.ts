@@ -1,3 +1,4 @@
+import { selectionMode } from './selectionInput'
 import { Record } from 'immutable'
 import type {
   Dispatch,
@@ -145,6 +146,14 @@ function panOffset(drag: PanDrag, delta: Vector): Vector {
   return { x: drag.offset.x - delta.x, y: drag.offset.y - delta.y }
 }
 
+function isCorner(handle?: string): handle is Corner {
+  return !!handle && Object.hasOwn(corners, handle)
+}
+
+function groupPivot(bounds: DOMStringMap): Vector {
+  return { x: Number(bounds.pivotX), y: Number(bounds.pivotY) }
+}
+
 function keyDrag(
   event: PointerEvent<SVGSVGElement>,
   origin: PointerOrigin,
@@ -155,22 +164,17 @@ function keyDrag(
   const handle = target.closest<SVGElement>('[data-handle]')?.dataset.handle
   const bounds = target.closest<SVGElement>('[data-group-handles]')?.dataset
   if (handle === 'rotate') {
-    const pivot = bounds && {
-      x: Number(bounds.pivotX),
-      y: Number(bounds.pivotY),
-    }
-    return { ...drag, kind: 'rotate', pivot }
+    return { ...drag, kind: 'rotate', pivot: bounds && groupPivot(bounds) }
   }
-  if (handle && Object.hasOwn(corners, handle)) {
+  if (isCorner(handle)) {
     const group = bounds && {
-      x: Number(bounds.pivotX),
-      y: Number(bounds.pivotY),
+      ...groupPivot(bounds),
       width: Number(bounds.groupWidth),
       height: Number(bounds.groupHeight),
       minWidth: Number(bounds.minWidth),
       minHeight: Number(bounds.minHeight),
     }
-    return { ...drag, kind: 'resize', corner: handle as Corner, group }
+    return { ...drag, kind: 'resize', corner: handle, group }
   }
   return { ...drag, kind: 'move' }
 }
@@ -328,8 +332,17 @@ export function canvasHandlers(
       )
       return
     }
+    beginKeyInteraction(event, origin)
+  }
+
+  function targetKey(event: PointerEvent<SVGSVGElement> | KeyboardEvent<SVGSVGElement>) {
     const name = canvasTarget(event)
-    const key = editable.find((key) => key.name === name)
+    return editable.find((key) => key.name === name)
+  }
+
+  function beginKeyInteraction(event: PointerEvent<SVGSVGElement>, origin: PointerOrigin) {
+    const { currentTarget: svg, pointerId } = event
+    const key = targetKey(event)
     if (!key) return
     const tap = { key, screen: origin.screen, pointerId }
     if (pick) {
@@ -347,9 +360,14 @@ export function canvasHandlers(
     )
   }
 
+  function activeDrag(event: PointerEvent<SVGSVGElement>) {
+    const { drag } = viewport
+    if (drag?.pointerId === event.pointerId) return drag
+  }
+
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
-    const drag = viewport.drag
-    if (!drag || event.pointerId !== drag.pointerId) return
+    const drag = activeDrag(event)
+    if (!drag) return
     const delta = pointerDelta(event, drag, viewport.flipped)
     if (drag.kind === 'pan') {
       setViewport((state) => state.set('offset', panOffset(drag, delta)))
@@ -368,8 +386,8 @@ export function canvasHandlers(
   }
 
   function onPointerUp(event: PointerEvent<SVGSVGElement>) {
-    const drag = viewport.drag
-    if (!drag || event.pointerId !== drag.pointerId) return
+    const drag = activeDrag(event)
+    if (!drag) return
     const delta = pointerDelta(event, drag, viewport.flipped)
     if (drag.kind === 'pan') {
       setViewport((state) =>
@@ -391,7 +409,7 @@ export function canvasHandlers(
     const tap = viewport.tap
     if (!tap) return
     const screen = { x: event.clientX, y: event.clientY }
-    if (event.altKey || event.shiftKey || distance(tap.screen, screen) >= 3) {
+    if (selectionMode(event) !== 'replace' || distance(tap.screen, screen) >= 3) {
       setViewport((state) =>
         state.merge({ tap: undefined, lastTap: undefined }),
       )
@@ -426,8 +444,7 @@ export function canvasHandlers(
       return
     }
     if (event.key !== 'Enter' && event.key !== ' ') return
-    const name = canvasTarget(event)
-    const key = editable.find((key) => key.name === name)
+    const key = targetKey(event)
     if (!key) return
     event.preventDefault()
     if (pick) pick(key)

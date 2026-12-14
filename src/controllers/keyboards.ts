@@ -1,3 +1,4 @@
+import { selectionPointer } from './selectionInput'
 import { List, Map, Record } from 'immutable'
 import type { Dispatch, MouseEvent, PointerEvent, SetStateAction } from 'react'
 import { editorHandlers, inspection, savedToDisk, type Editor } from './editor'
@@ -119,9 +120,8 @@ export function keyboardWorkspace(
     return { ...board, tree, commands, handlers: { ...handlers, select } }
   })
   const active = boards.find((item) => item.active)
-  const tree = active?.tree ?? initialTree
-  const layers =
-    active?.handlers ?? treeHandlers(editor, tree, updateTree('', tree, update))
+  const tree = active ? active.tree : initialTree
+  const layers = active ? active.handlers : treeHandlers(editor, tree, updateTree('', tree, update))
   function close(event: MouseEvent<HTMLButtonElement>) {
     const id = event.currentTarget.dataset.id
     const board = boards.find((item) => item.id === id)
@@ -137,16 +137,14 @@ export function keyboardWorkspace(
     if (hasDraft(next.editor)) return pages.activate(id)
     next.commands.selectLayers(List([keyboardPath]))
   }
-  function enter() {
+  function setEntered(entered: string) {
     editor.selectLayers(List(), [], () =>
-      update((prev) => prev.merge({ entered: session.id, tap: undefined })),
+      update((prev) => prev.merge({ entered, tap: undefined })),
     )
   }
-  function exit() {
-    editor.selectLayers(List(), [], () =>
-      update((prev) => prev.merge({ entered: '', tap: undefined })),
-    )
-  }
+  const enter = () => setEntered(session.id)
+  const exit = () => setEntered('')
+  const multiple = boards.size > 1
   const entered =
     state.entered === session.id && session.editor.tool.path[0] !== 'keyboard'
   return {
@@ -159,10 +157,10 @@ export function keyboardWorkspace(
     enter,
     exit,
     active,
-    multiple: boards.size > 1,
+    multiple,
     entered,
-    comparing: boards.size > 1 && !entered,
-    leave: boards.size > 1 ? exit : undefined,
+    comparing: multiple && !entered,
+    leave: multiple ? exit : undefined,
     cancel: () => {
       update((prev) => prev.set('closing', ''))
       pages.cancel()
@@ -189,7 +187,7 @@ export function boardCapture(
 ) {
   const { capture } = hierarchy
   function onPointerDownCapture(event: SvgPointer) {
-    if (event.button !== 0 || viewport.mode === 'pan') return
+    if (!selectionPointer(event, viewport)) return
     const target = event.target as Element
     if (target.closest('[data-anchor-point]')) return
     const handle = target.closest('[data-keyboard-handle]')
@@ -197,6 +195,9 @@ export function boardCapture(
       if (!handle) capture.onPointerDownCapture(event)
       return
     }
+    pickBoard(event, target, handle)
+  }
+  function pickBoard(event: SvgPointer, target: Element, handle: Element | null) {
     const board = target.closest<SVGGElement>('[data-board-id]')
     const id = handle ? work.activeId : board?.dataset.boardId
     if (!work.entered || handle) return pick(event, id, handle)

@@ -1,3 +1,4 @@
+import { selectionMode, selectionPointer, transformHandles } from './selectionInput'
 import { List, Set } from 'immutable'
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { editableKeys, keyPath, type Key } from '../models/design'
@@ -80,7 +81,7 @@ export function hierarchyHandlers(
     layers = layerSelection(board, selection, focus),
   ) {
     event.stopPropagation()
-    const mode = event.altKey ? 'remove' : event.shiftKey ? 'add' : 'replace'
+    const mode = selectionMode(event)
     const chosen = treeChoice(layers, next, mode)
     if (chosen.isEmpty() && focus.length) return selectMany(chosen, focus)
     editor.selectLayers(chosen)
@@ -91,20 +92,18 @@ export function hierarchyHandlers(
     selectLayer(event, targetPath(event.currentTarget))
   }
 
+  function canEnter(event: KeyboardEvent<SVGGElement>, layers: List<Path>, next: Path) {
+    return selectionMode(event) === 'replace' && entersLevel(event.currentTarget) &&
+      layers.size === 1 && samePath(layers.first()!, next)
+  }
+
   function onTargetKeyDown(event: KeyboardEvent<SVGGElement>) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     if (event.repeat) return event.stopPropagation()
     const next = targetPath(event.currentTarget)
     const layers = layerSelection(board, selection, focus)
-    if (
-      event.key === 'Enter' &&
-      !event.shiftKey &&
-      !event.altKey &&
-      entersLevel(event.currentTarget) &&
-      layers.size === 1 &&
-      samePath(layers.first()!, next)
-    ) {
+    if (event.key === 'Enter' && canEnter(event, layers, next)) {
       event.stopPropagation()
       selectMany(List(), next)
       return
@@ -114,7 +113,7 @@ export function hierarchyHandlers(
 
   function onTargetDoubleClick(event: MouseEvent<SVGGElement>) {
     event.stopPropagation()
-    if (event.button !== 0 || event.shiftKey || event.altKey) return
+    if (event.button !== 0 || selectionMode(event) !== 'replace') return
     if (entersLevel(event.currentTarget))
       selectMany(List(), targetPath(event.currentTarget))
   }
@@ -124,7 +123,7 @@ export function hierarchyHandlers(
     const group = part.slice(0, 2)
     const entered = path.length > 2 && samePath(path.slice(0, 2), group)
     if (!entered) return selectLayer(event, group)
-    if (event.shiftKey || event.altKey) selectLayer(event, part)
+    if (selectionMode(event) !== 'replace') selectLayer(event, part)
   }
   function outside(event: PointerEvent<SVGSVGElement>, target: Element) {
     const key = target.closest('[data-group-handles]')
@@ -136,7 +135,7 @@ export function hierarchyHandlers(
     return key && !inside(key, focus)
   }
   function onPointerDownCapture(event: PointerEvent<SVGSVGElement>) {
-    if (event.button !== 0 || viewport.mode === 'pan' || tool.action) return
+    if (!selectionPointer(event, viewport) || tool.action) return
     const target = event.target as Element
     if (target.closest('[data-construction-target]')) return
     if (path[0] === 'keyboard' && !target.closest('[data-key],[data-layer-path]')) {
@@ -144,12 +143,10 @@ export function hierarchyHandlers(
       return tools.choose(['points'])
     }
     if (outside(event, target)) return capture.onPointerDownCapture(event, true)
-    if (
-      target.closest(
-        '[data-points-handle],[data-handle-key],[data-shape-handle],[data-rotate-footprint]',
-      )
-    )
-      return
+    selectTarget(event, target)
+  }
+  function selectTarget(event: PointerEvent<SVGSVGElement>, target: Element) {
+    if (target.closest(transformHandles)) return
     const part = partAt(target)
     if (part) return groupClick(event, part)
     if (!points && target.closest('[data-key]'))
@@ -158,7 +155,7 @@ export function hierarchyHandlers(
   }
   function crossLayerKey(event: PointerEvent<SVGSVGElement>, target: Element) {
     const key = keyAt(target, editable)
-    if (key && (event.shiftKey || event.altKey))
+    if (key && selectionMode(event) !== 'replace')
       selectLayer(event, keyPath(key).slice(0, 3))
   }
   function select(key?: Key, intent: KeyIntent = 'select') {
@@ -180,8 +177,7 @@ export function hierarchyHandlers(
       points ||
       viewport.mode === 'pan' ||
       tool.action ||
-      event.shiftKey ||
-      event.altKey
+      selectionMode(event) !== 'replace'
     )
       return
     const part = partAt(event.target as Element)

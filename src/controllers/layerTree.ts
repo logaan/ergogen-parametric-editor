@@ -1,3 +1,4 @@
+import { selectionMode } from './selectionInput'
 import { Record, Set, type List } from 'immutable'
 import type {
   Dispatch,
@@ -294,7 +295,7 @@ export function treeHandlers(
       if (path.length === 1) editor.selectLayers(tool.selection.clear(), path)
       return
     }
-    const mode = event.altKey ? 'remove' : event.shiftKey ? 'add' : 'replace'
+    const mode = selectionMode(event)
     if (event.detail) event.currentTarget.blur()
     editor.selectLayers(
       visibleHits(board, treeChoice(selection, path, mode), current.hidden),

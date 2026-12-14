@@ -1,3 +1,4 @@
+import { selectionMode, selectionPointer, transformHandles } from './selectionInput'
 import { List, Set } from 'immutable'
 import type { PointerEvent } from 'react'
 import type { Viewport } from './canvas'
@@ -32,8 +33,7 @@ const candidates = {
   pcbs: '.pcb-footprint[data-footprint-group], .pcb-outline[data-pcb-edge]',
 }
 
-const otherControls =
-  '[data-points-handle], [data-handle-key], [data-choose-outline], [data-shape-handle], [data-rotate-footprint]'
+const otherControls = transformHandles + ',[data-choose-outline]'
 
 function activeArea(path: Path): Area | undefined {
   const area = String(path[0] ?? 'keys')
@@ -62,8 +62,6 @@ function objectPath(
 function hitDataset(area: Area, target: Element) {
   if (area === 'outlines' || area === 'cases')
     return target.closest<SVGElement>('[data-shape-kind]')?.dataset
-  if (area === 'pcbs')
-    return target.closest<SVGElement>(candidates.pcbs)?.dataset
   return target.closest<SVGElement>(candidates[area])?.dataset
 }
 
@@ -107,18 +105,12 @@ function pathsWithin(
 
 function canStart(event: SvgPointer, viewport: Viewport, { tool }: ToolProps) {
   return (
-    event.button === 0 &&
-    viewport.mode !== 'pan' &&
+    selectionPointer(event, viewport) &&
     !viewport.drag &&
     !tool.action &&
     !tool.drag &&
     !tool.marquee
   )
-}
-
-function selectionMode(event: SvgPointer): SelectionMode {
-  if (event.altKey) return 'remove'
-  return event.shiftKey ? 'add' : 'replace'
 }
 
 export function marqueeHandlers(
@@ -138,17 +130,21 @@ export function marqueeHandlers(
   function onPointerDownCapture(event: SvgPointer, outside = false) {
     if (!area || !canStart(event, viewport, props)) return
     const target = event.target as Element
-    const hit = outside
-      ? undefined
-      : visiblePointerHit(area, target, props, hidden)
     const mode = selectionMode(event)
-    if (hit) {
-      if (mode === 'replace') return
-      event.stopPropagation()
-      selectPaths(List([hit]), mode)
-      return
-    }
-    if (!outside && target.closest(otherControls)) return
+    if (outside) return beginMarquee(event, mode)
+    const hit = visiblePointerHit(area, target, props, hidden)
+    if (hit) return selectHit(event, hit, mode)
+    if (target.closest(otherControls)) return
+    beginMarquee(event, mode)
+  }
+
+  function selectHit(event: SvgPointer, hit: Path, mode: SelectionMode) {
+    if (mode === 'replace') return
+    event.stopPropagation()
+    selectPaths(List([hit]), mode)
+  }
+
+  function beginMarquee(event: SvgPointer, mode: SelectionMode) {
     const start = worldPosition(event)
     if (!start) return
     event.stopPropagation()
