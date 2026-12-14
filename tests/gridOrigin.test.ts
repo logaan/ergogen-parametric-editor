@@ -10,6 +10,7 @@ import { clicked, groupSelection } from '../src/models/hierarchy'
 import { keyPath, type Key } from '../src/models/design'
 import type { Path } from '../src/models/tree'
 
+const zone = ['points', 'zones', 'matrix']
 const bottom: Key = {
   name: 'bottom',
   row: 'bottom',
@@ -83,10 +84,10 @@ describe('selection grid origin', () => {
   it('anchors the column once, even when the same group is grabbed on a different key', () => {
     const start = fixture()
     const keys = start.editor.current.board
-    const selected = select(start, groupSelection(keys, bottom, []))
+    const selected = select(start, groupSelection(keys, bottom, zone), zone)
     expect(selected.editor.gridOrigin).toEqual({ x: -2, y: 14 })
     const moved = translate(translate(selected))
-    const regrabbed = select(moved, groupSelection(keys, top, []))
+    const regrabbed = select(moved, groupSelection(keys, top, zone), zone)
     expect(regrabbed.editor.gridOrigin).toEqual({ x: -2, y: 14 })
     const child = select(
       regrabbed,
@@ -97,15 +98,15 @@ describe('selection grid origin', () => {
     const clear = select(child, List<Path>())
     expect(clear.editor.gridOrigin).toEqual({ x: 0, y: 0 })
     expect(
-      select(clear, groupSelection(keys, bottom, [])).editor.gridOrigin,
+      select(clear, groupSelection(keys, bottom, zone), zone).editor.gridOrigin,
     ).toEqual({ x: -12, y: 14 })
   })
   it('keeps the active group when dragging a different selected group', () => {
     const start = fixture()
-    const group = groupSelection(start.editor.current.board, top, [])
+    const group = groupSelection(start.editor.current.board, top, zone)
     const mixed = group.push(['keys', 'thumb'])
-    const moved = translate(select(start, mixed))
-    const next = select(moved, clicked(mixed, group))
+    const moved = translate(select(start, mixed, zone))
+    const next = select(moved, clicked(mixed, group), zone)
     expect(next.editor.gridOrigin).toEqual({ x: 39, y: -17 })
     expect(next.editor.tool.selection.last()).toEqual(['keys', 'thumb'])
   })

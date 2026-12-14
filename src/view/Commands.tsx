@@ -59,9 +59,13 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
       <section className="command-pointer-help" aria-label="Canvas selection">
         <h2>Canvas selection</h2>
         <p>
-          Drag empty space to select. Hold <kbd>Shift</kbd> to add to a
-          selection or <kbd>Alt</kbd> to remove from it. Double-click a group to
-          enter it, or click outside to go up.
+          Click to select a zone. Double-click the zone to work with columns,
+          then double-click a column to select individual keys. Click empty
+          space or a faded item to clear the selection and return to zones.
+        </p>
+        <p>
+          Drag across empty space to select a rectangle. Hold <kbd>Shift</kbd>{' '}
+          to add to the selection or <kbd>Alt</kbd> to remove from it.
         </p>
       </section>
     </>

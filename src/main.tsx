@@ -20,7 +20,7 @@ import {
   type Editor,
 } from './controllers/editor'
 import { canvasHandlers, initialViewport } from './controllers/canvas'
-import { inspectorHandlers } from './controllers/inspector'
+import { inspectorHandlers, inspectionTarget } from './controllers/inspector'
 import { Header } from './view/Header'
 import { Gallery } from './view/Gallery'
 import { Inspector } from './view/Inspector'
@@ -102,6 +102,11 @@ function App() {
   const { tool } = handlers.tools
   const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
+  const { level, center } = inspectionTarget(
+    tool.focus,
+    layers.selection.last(),
+    pivot,
+  )
   const area = tool.path[0]
   const showCrumbs = !area || area === 'points'
   const hierarchy = hierarchyHandlers(handlers, viewport)
@@ -231,7 +236,9 @@ function App() {
         />
       ) : (
         <Inspector
-          count={tools.tool.selection.size}
+          count={layers.selection.size}
+          level={level}
+          center={center}
           busy={busy}
           selected={selected}
           scope={scope}
@@ -244,11 +251,12 @@ function App() {
             handlers.setScope,
             handlers.setDraft,
             handlers.apply,
+            center,
           )}
         />
       )}
       <Status
-        count={tools.tool.selection.size}
+        count={layers.selection.size}
         clipboard={clips.size}
         points={board.keys.size}
         zones={zones}

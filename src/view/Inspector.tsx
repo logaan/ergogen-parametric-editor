@@ -1,5 +1,7 @@
 import {
   ChevronDown,
+  Grid2X2,
+  Columns3,
   Code2,
   Crosshair,
   FileCode2,
@@ -9,6 +11,7 @@ import {
 import Prism from 'prismjs'
 import 'prismjs/components/prism-yaml'
 import type { inspectorHandlers, Scope } from '../controllers/inspector'
+import type { Vector } from '../models/transform'
 import type { Key } from '../models/design'
 import './inspector.css'
 
@@ -16,6 +19,8 @@ type Handlers = ReturnType<typeof inspectorHandlers>
 type Props = Readonly<{
   busy: boolean
   count: number
+  level: 'zone' | 'column' | 'key'
+  center?: Vector
   selected: Key | undefined
   scope: Scope
   draft: string
@@ -32,11 +37,42 @@ const fields = [
   { name: 'r', label: 'Rotation', unit: '°' },
 ] as const
 
+const groupLabels = {
+  x: 'Center X',
+  y: 'Center Y',
+  width: 'Key width',
+  height: 'Key height',
+  r: 'Key rotation',
+}
+
+const kinds = {
+  zone: {
+    label: 'Zone',
+    icon: Grid2X2,
+    hint: 'Select a zone or double-click it to work with columns.',
+  },
+  column: {
+    label: 'Column',
+    icon: Columns3,
+    hint: 'Select a column or double-click it to work with keys.',
+  },
+  key: {
+    label: 'Key',
+    icon: KeyRound,
+    hint: 'Select a key to edit its position, size, or rotation.',
+  },
+}
+
 function Selection({
   count,
+  level,
+  center,
   selected,
   handlers,
-}: Pick<Props, 'selected' | 'handlers' | 'count'>) {
+}: Pick<Props, 'selected' | 'handlers' | 'count' | 'level' | 'center'>) {
+  const { label, icon: Icon, hint } = kinds[level]
+  const name = level === 'key' ? selected?.name : selected?.[level]
+  const values = selected && { ...selected, ...center }
   return (
     <section
       className="inspector-selection"
@@ -44,31 +80,32 @@ function Selection({
     >
       <h2 id="inspector-selection" className="inspector-section-title">
         <Crosshair />
-        {count > 1 ? count + ' keys selected' : 'Selection'}
+        {count > 1
+          ? count + ' ' + label.toLowerCase() + 's selected'
+          : 'Selection'}
       </h2>
-      {selected ? (
+      {values ? (
         <>
           <div className="inspector-selected-key">
             <span className="inspector-key-icon">
-              <KeyRound />
+              <Icon />
             </span>
-            <span title={selected.name}>
-              {count > 1 ? 'Active key · ' : ''}
-              {selected.name}
+            <span title={name}>
+              {label} · {name}
             </span>
           </div>
           <div className="inspector-fields">
             {fields.map((field) => {
-              const value = Math.round(selected[field.name] * 1000) / 1000
+              const value = Math.round(values[field.name] * 1000) / 1000
               return (
                 <label className="inspector-field" key={field.name}>
                   <span>
                     {field.name === 'r' && <RotateCw />}
-                    {field.label}
+                    {center ? groupLabels[field.name] : field.label}
                   </span>
                   <span className="inspector-input">
                     <input
-                      key={selected.name + ':' + value}
+                      key={values.name + ':' + value}
                       name={field.name}
                       type="number"
                       step="any"
@@ -85,9 +122,7 @@ function Selection({
           </div>
         </>
       ) : (
-        <p className="inspector-no-selection">
-          Select a key to edit its position, size, or rotation.
-        </p>
+        <p className="inspector-no-selection">{hint}</p>
       )}
     </section>
   )
@@ -131,6 +166,8 @@ function YamlEditor({ draft, handlers }: Pick<Props, 'draft' | 'handlers'>) {
 
 export function Inspector({
   count,
+  level,
+  center,
   busy,
   selected,
   scope,
@@ -141,7 +178,13 @@ export function Inspector({
 }: Props) {
   return (
     <aside inert={busy} className="inspector" aria-label="Inspector">
-      <Selection count={count} selected={selected} handlers={handlers} />
+      <Selection
+        level={level}
+        center={center}
+        count={count}
+        selected={selected}
+        handlers={handlers}
+      />
       <section className="inspector-config" aria-labelledby="inspector-config">
         <h2 id="inspector-config" className="inspector-section-title">
           <Code2 />
@@ -151,10 +194,10 @@ export function Inspector({
           <span>Scope</span>
           <span className="inspector-scope-select">
             <select value={scope} onChange={handlers.scopeChange}>
-              <option value="key" disabled={!selected}>
+              <option value="key" disabled={!selected || level !== 'key'}>
                 Key
               </option>
-              <option value="column" disabled={!selected}>
+              <option value="column" disabled={!selected || level === 'zone'}>
                 Column
               </option>
               <option value="zone" disabled={!selected}>
