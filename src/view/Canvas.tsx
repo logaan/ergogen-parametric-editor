@@ -36,6 +36,7 @@ type Props = Readonly<{
   selection: List<Path>
   area?: string | number
   gridAngle: number
+  gridOrigin: Vector
   grid: Grid
   gridControls: ReturnType<typeof gridHandlers>
   children?: React.ReactNode
@@ -386,22 +387,19 @@ function majorGridTile(spacing: Vector, maximum: number) {
 }
 
 function MajorGrid({
-  frame,
+  center,
   extent,
-  angle,
   transform,
   coverage,
   spacing,
 }: Readonly<{
-  frame: Frame
+  center: Vector
   extent: number
-  angle: number
   transform: string
   coverage: Frame
   spacing: Vector
 }>) {
   const tile = majorGridTile(spacing, extent * 2)
-  const center = rotate({ x: frame.x, y: -frame.y }, angle)
   const sparse = {
     x: tile.largeX ? spacing.x : undefined,
     y: tile.largeY ? spacing.y : undefined,
@@ -438,9 +436,16 @@ function MajorGrid({
 function BoardGrid({
   frame,
   angle,
+  origin,
   zoom,
   grid,
-}: Readonly<{ frame: Frame; angle: number; zoom: number; grid: Grid }>) {
+}: Readonly<{
+  frame: Frame
+  angle: number
+  origin: Vector
+  zoom: number
+  grid: Grid
+}>) {
   const extent = Math.max(frame.width, frame.height)
   const reach = extent * 32
   const major = readableSpacing({ x: grid.width, y: grid.height }, extent / 140)
@@ -451,7 +456,8 @@ function BoardGrid({
     width: reach * 2,
     height: reach * 2,
   }
-  const transform = `rotate(${-angle})`
+  const transform = `translate(${origin.x} ${-origin.y}) rotate(${-angle})`
+  const center = rotate({ x: frame.x - origin.x, y: origin.y - frame.y }, angle)
   const minorTile = Math.max(minor.x, minor.y) <= extent * 2
   return (
     <g className="board-grid" aria-hidden="true">
@@ -476,9 +482,8 @@ function BoardGrid({
       </defs>
       {minorTile && <rect {...rect} fill="url(#board-grid-dots)" />}
       <MajorGrid
-        frame={frame}
+        center={center}
         extent={extent}
-        angle={angle}
         transform={transform}
         coverage={rect}
         spacing={major}
@@ -493,6 +498,7 @@ export function Canvas({
   selection,
   area,
   gridAngle,
+  gridOrigin,
   grid,
   gridControls,
   children,
@@ -547,6 +553,7 @@ export function Canvas({
             <BoardGrid
               frame={frame}
               angle={gridAngle}
+              origin={gridOrigin}
               zoom={viewport.zoom}
               grid={grid}
             />
