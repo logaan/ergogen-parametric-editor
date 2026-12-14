@@ -7,6 +7,7 @@ import { keyLegend, type Key } from '../models/design'
 import { keycapDimensions } from '../models/keycapDimensions'
 import { keyLabels, pointNetLabels } from '../models/keyLabels'
 import type { Pcb } from '../models/pcb'
+import { hasPreprocessing } from '../models/preprocess'
 import { keycapSizes } from './keycapEngine'
 
 function hasHelperTag(tags: unknown): boolean {
@@ -69,6 +70,7 @@ export async function generate(config: object) {
   return {
     keys,
     units: result.units,
+    canonical: hasPreprocessing(config) ? result.canonical : undefined,
     anchors: pointAnchors(result),
     mirrors: pointMirrors(result),
     rotations: pointRotations(result),
