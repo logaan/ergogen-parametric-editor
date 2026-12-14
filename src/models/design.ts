@@ -15,6 +15,12 @@ export type Key = Readonly<{
   height: number
 }>
 export type Board = Readonly<{
+  anchors: OrderedMap<string, { x: number; y: number; r: number }>
+  mirrors: OrderedMap<string, number>
+  rotations: OrderedMap<string, number>
+  units: OrderedMap<string, number>
+  shapes: import('./shapes').ShapeGeometry
+  pcb: readonly import('./pcb').Pcb[]
   keys: List<Key>
   outlines: OrderedMap<string, string>
 }>

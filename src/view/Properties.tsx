@@ -1,0 +1,368 @@
+import { List, OrderedMap } from 'immutable'
+import {
+  ArrowDown,
+  ArrowUp,
+  Plus,
+  Trash2,
+  X,
+  Check,
+  Settings2,
+} from 'lucide-react'
+import type { ToolProps } from '../controllers/tools'
+import type { PropertyHandlers } from '../controllers/properties'
+import { conversions, editable, missing, options } from '../models/fields'
+import { groups, items, type Workspace } from '../models/objects'
+import { entries, type Path } from '../models/tree'
+import './properties.css'
+
+type Props = ToolProps & { handlers: PropertyHandlers }
+type FieldProps = Props & { field: Path }
+const encode = JSON.stringify
+
+function Extras({ field, handlers, config }: FieldProps) {
+  const fields = missing(config, field)
+  return (
+    <div className="extras">
+      {fields.length > 0 && (
+        <select
+          data-path={encode(field)}
+          aria-label="Add property"
+          value=""
+          onChange={handlers.addField}
+        >
+          <option disabled value="">
+            + Add property
+          </option>
+          {fields.map(([key]) => (
+            <option key={key}>{key}</option>
+          ))}
+        </select>
+      )}
+      <details>
+        <summary>Custom field</summary>
+        <form data-path={encode(field)} onSubmit={handlers.custom}>
+          <input
+            required
+            name="field"
+            aria-label="Property name"
+            placeholder="Name"
+          />
+          <select
+            name="kind"
+            aria-label="Type"
+            defaultValue={field[0] === 'units' ? 'number' : 'text'}
+          >
+            {['text', 'number', 'boolean', 'map', 'list'].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+          <button title="Add field">
+            <Plus />
+          </button>
+        </form>
+      </details>
+    </div>
+  )
+}
+
+function Scalar({ config, field, handlers }: FieldProps) {
+  const value = config.getIn(field)
+  const attrs = { 'aria-label': field.join('.'), 'data-path': encode(field) }
+  const choices = options(config, field)
+  const leaf = String(field.at(-1))
+  if (typeof value === 'boolean')
+    return (
+      <input
+        {...attrs}
+        type="checkbox"
+        checked={value}
+        onChange={handlers.change}
+      />
+    )
+  if (choices.length)
+    return (
+      <select {...attrs} value={String(value)} onChange={handlers.change}>
+        {[...new Set([String(value), ...choices])].map((choice) => (
+          <option key={choice}>{choice}</option>
+        ))}
+      </select>
+    )
+  const list = ['ref', 'where', 'orient'].includes(leaf)
+    ? 'references'
+    : undefined
+  return (
+    <input
+      {...attrs}
+      list={list}
+      value={String(value ?? '')}
+      onChange={handlers.change}
+      spellCheck={false}
+    />
+  )
+}
+
+function Convert({ config, field, handlers }: FieldProps) {
+  const variants = Object.entries(conversions(field, config.getIn(field)))
+  if (!variants.length) return null
+  return (
+    <select
+      className="convert"
+      data-path={encode(field)}
+      value=""
+      aria-label={'Change ' + field.at(-1) + ' type'}
+      onChange={handlers.changeType}
+    >
+      <option disabled value="">
+        Type
+      </option>
+      {variants.map(([key, label]) => (
+        <option key={key} value={key}>
+          {label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function Field(props: FieldProps) {
+  const { field, config, handlers, board } = props
+  const leaf = field.at(-1)!
+  const value = config.getIn(field)
+  const nested = List.isList(value) || OrderedMap.isOrderedMap(value)
+  const label = typeof leaf === 'number' ? '#' + (leaf + 1) : leaf
+  const resolved =
+    field[0] === 'units' ? board.units.get(String(leaf)) : undefined
+  const remove = (
+    <button
+      className="remove-field"
+      title={'Remove ' + label}
+      data-path={encode(field)}
+      onClick={handlers.remove}
+    >
+      <X />
+    </button>
+  )
+  if (nested)
+    return (
+      <details className="branch" open={field.length <= props.path.length + 1}>
+        <summary>
+          <b>{label}</b>
+          <small>{value.size}</small>
+          <Convert {...props} />
+          {remove}
+        </summary>
+        <div className="nested">
+          <Fields {...props} />
+        </div>
+      </details>
+    )
+  return (
+    <div className="field">
+      <span title={String(label)}>
+        {label}
+        {resolved !== undefined && resolved !== value && (
+          <small> ≈ {Number(resolved.toFixed(3))}</small>
+        )}
+      </span>
+      <Scalar {...props} />
+      <Convert {...props} />
+      {remove}
+    </div>
+  )
+}
+
+function Fields(props: FieldProps) {
+  const { config, field, handlers } = props
+  const value = config.getIn(field)
+  const fields = entries(value).filter(([key]) => !omit(field, key))
+  return (
+    <>
+      {fields.map(([name]) => (
+        <Field {...props} key={name} field={[...field, name]} />
+      ))}
+      {List.isList(value) ? (
+        <button
+          className="line-action"
+          data-path={encode(field)}
+          onClick={handlers.append}
+        >
+          <Plus />
+          Add item
+        </button>
+      ) : (
+        <Extras {...props} />
+      )}
+    </>
+  )
+}
+
+function omit(field: Path, key: string | number) {
+  if (field[0] === 'points')
+    return ['zones', 'columns', 'rows'].includes(String(key))
+  return (
+    field[0] === 'pcbs' &&
+    field.length === 2 &&
+    ['footprints', 'outlines'].includes(String(key))
+  )
+}
+
+function Navigation({ config, path, handlers }: Props) {
+  const area = path[0] as Workspace
+  const parents = groups(config, area)
+  const base = path.slice(0, area === 'points' ? 3 : 2)
+  const children = items(config, path)
+  const selected = children.some((c) => encode(c.path) === encode(path))
+  return (
+    <div className="object-nav">
+      {parents.length > 0 && (
+        <select
+          aria-label="Object"
+          value={encode(base)}
+          onChange={handlers.navigate}
+        >
+          {area === 'points' && <option value='["points"]'>All points</option>}
+          {parents.map((p) => (
+            <option value={encode(p.path)} key={p.label}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {base.length > 1 && (
+        <select
+          aria-label="Part"
+          value={encode(path)}
+          onChange={handlers.navigate}
+        >
+          <option value={encode(base)}>
+            Whole {area === 'points' ? 'zone' : 'object'}
+          </option>
+          {!selected && path.length > base.length && (
+            <option value={encode(path)}>
+              {path.slice(base.length).join(' / ')}
+            </option>
+          )}
+          {children.map((p) => (
+            <option key={encode(p.path)} value={encode(p.path)}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  )
+}
+
+function ObjectActions({ config, path, handlers }: Props) {
+  const last = path.at(-1)!
+  const index = entries(config.getIn(path.slice(0, -1))).findIndex(
+    ([name]) => name === last,
+  )
+  if (path.length === 1 || index === -1) return null
+  return (
+    <div className="object-actions">
+      {typeof last === 'string' && (
+        <form
+          key={encode(path)}
+          data-path={encode(path)}
+          onSubmit={handlers.rename}
+        >
+          <input
+            aria-label="Object name"
+            name="name"
+            required
+            defaultValue={last}
+          />
+          <button title="Rename">
+            <Check />
+          </button>
+        </form>
+      )}
+      <button
+        title="Move earlier"
+        data-path={encode(path)}
+        data-step="-1"
+        onClick={handlers.move}
+      >
+        <ArrowUp />
+      </button>
+      <button
+        title="Move later"
+        data-path={encode(path)}
+        data-step="1"
+        onClick={handlers.move}
+      >
+        <ArrowDown />
+      </button>
+      <button
+        title="Delete object"
+        data-path={encode(path)}
+        onClick={handlers.removeObject}
+      >
+        <Trash2 />
+      </button>
+    </div>
+  )
+}
+
+function Contents(props: Props) {
+  const { path, handlers, config } = props
+  const value = config.getIn(path)
+  if (
+    path.length === 1 &&
+    ['pcbs', 'outlines', 'cases'].includes(String(path[0]))
+  )
+    return <p>Create an object with the toolbar above the canvas.</p>
+  if (path.length === 2 && ['outlines', 'cases'].includes(String(path[0])))
+    return (
+      <div className="part-list">
+        {items(config, path).map((child) => (
+          <button
+            key={child.label}
+            data-path={encode(child.path)}
+            onClick={handlers.selectObject}
+          >
+            {child.label}
+          </button>
+        ))}
+      </div>
+    )
+  return <Fields {...props} field={path} />
+}
+
+export function Properties(props: Props & { error: string; busy: boolean }) {
+  const { board, path, config, tool, error, handlers, busy } = props
+  const source = editable(tool.edits ?? config, path)
+  return (
+    <aside className="properties" aria-label="Properties" inert={busy}>
+      <div className="properties-head">
+        <strong>
+          <Settings2 />
+          Properties
+        </strong>
+        <Navigation {...props} />
+      </div>
+      <div className="property-scroll" key={encode(path)}>
+        <ObjectActions {...props} />
+        <Contents {...props} config={source} />
+        <datalist id="references">
+          {board.keys.map((key) => (
+            <option key={key.name} value={key.name} />
+          ))}
+        </datalist>
+      </div>
+      <div className="apply-properties">
+        {(tool.error || error) && <p role="alert">{tool.error || error}</p>}
+        <button
+          disabled={!tool.edits && !error && !tool.error}
+          onClick={handlers.reset}
+        >
+          Reset
+        </button>
+        <button disabled={!tool.edits} onClick={handlers.apply}>
+          Apply changes
+        </button>
+      </div>
+    </aside>
+  )
+}

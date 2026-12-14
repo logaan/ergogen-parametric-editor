@@ -1,0 +1,26 @@
+import { List, Record } from 'immutable'
+import type { Board, Config } from '../models/design'
+import type { Path } from '../models/tree'
+export type { Path }
+
+export const makeTool = Record({
+  path: [] as Path,
+  action: '',
+  edits: null as Config | null,
+  rename: '',
+  instance: 0,
+  pcbLayer: 'all',
+  drag: undefined as unknown,
+  vertices: List<{ x: number; y: number }>(),
+  error: '',
+})
+export type Tool = ReturnType<typeof makeTool>
+export type ToolProps = {
+  config: Config
+  board: Board
+  path: Path
+  tool: Tool
+  setTool: (tool: Tool) => void
+  commit: (config: Config, path: Path) => void
+  choose: (path: Path) => void
+}

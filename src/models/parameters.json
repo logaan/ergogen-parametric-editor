@@ -1,0 +1,528 @@
+{
+  "ceoloide/battery_connector_jst_ph_2": {
+    "designator": "JST",
+    "side": "F",
+    "reversible": false,
+    "include_traces": true,
+    "use_rectangular_jumpers": false,
+    "trace_width": 0.25,
+    "include_silkscreen": true,
+    "include_fabrication": true,
+    "include_courtyard": true,
+    "battery_connector_3dmodel_filename": "",
+    "battery_connector_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "battery_connector_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "battery_connector_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "BAT_P": "BAT_P",
+    "BAT_N": "GND"
+  },
+  "ceoloide/diode_tht_sod123": {
+    "designator": "D",
+    "side": "B",
+    "reversible": false,
+    "include_traces_vias": false,
+    "trace_distance": 1.2,
+    "trace_width": 0.25,
+    "via_size": 0.6,
+    "via_drill": 0.3,
+    "include_tht": false,
+    "include_thru_hole_smd_pads": false,
+    "diode_3dmodel_filename": "",
+    "diode_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "diode_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "diode_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "from": "",
+    "to": ""
+  },
+  "ceoloide/display_nice_view": {
+    "designator": "DISP",
+    "side": "F",
+    "reversible": false,
+    "include_traces": true,
+    "gnd_trace_width": 0.25,
+    "signal_trace_width": 0.25,
+    "invert_jumpers_position": false,
+    "invert_labels_position": false,
+    "include_silkscreen": true,
+    "include_labels": true,
+    "include_courtyard": true,
+    "niceview_3dmodel_filename": "",
+    "niceview_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "niceview_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "niceview_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "pin_socket_3dmodel_filename": "",
+    "pin_socket_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "pin_socket_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "pin_socket_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "pin_header_3dmodel_filename": "",
+    "pin_header_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "pin_header_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "pin_header_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "MOSI": "MOSI",
+    "SCK": "SCK",
+    "VCC": "VCC",
+    "GND": "GND",
+    "CS": "CS"
+  },
+  "ceoloide/mcu_nice_nano": {
+    "designator": "MCU",
+    "side": "F",
+    "reversible": false,
+    "reverse_mount": false,
+    "include_traces": true,
+    "include_extra_pins": false,
+    "invert_jumpers_position": false,
+    "only_required_jumpers": false,
+    "use_rectangular_jumpers": false,
+    "via_size": 0.8,
+    "via_drill": 0.4,
+    "show_instructions": true,
+    "show_silk_labels": true,
+    "show_silk_labels_on_both_sides": false,
+    "show_via_labels": true,
+    "mcu_3dmodel_filename": "",
+    "mcu_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "mcu_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "mcu_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "RAW_label": "",
+    "GND_label": "",
+    "RST_label": "",
+    "VCC_label": "",
+    "P21_label": "",
+    "P20_label": "",
+    "P19_label": "",
+    "P18_label": "",
+    "P15_label": "",
+    "P14_label": "",
+    "P16_label": "",
+    "P10_label": "",
+    "P1_label": "",
+    "P0_label": "",
+    "P2_label": "",
+    "P3_label": "",
+    "P4_label": "",
+    "P5_label": "",
+    "P6_label": "",
+    "P7_label": "",
+    "P8_label": "",
+    "P9_label": "",
+    "P101_label": "",
+    "P102_label": "",
+    "P107_label": "",
+    "RAW": "RAW",
+    "GND": "GND",
+    "RST": "RST",
+    "VCC": "VCC",
+    "P21": "P21",
+    "P20": "P20",
+    "P19": "P19",
+    "P18": "P18",
+    "P15": "P15",
+    "P14": "P14",
+    "P16": "P16",
+    "P10": "P10",
+    "P1": "P1",
+    "P0": "P0",
+    "P2": "P2",
+    "P3": "P3",
+    "P4": "P4",
+    "P5": "P5",
+    "P6": "P6",
+    "P7": "P7",
+    "P8": "P8",
+    "P9": "P9",
+    "P101": "P101",
+    "P102": "P102",
+    "P107": "P107"
+  },
+  "ceoloide/mcu_supermini_nrf52840": {
+    "designator": "MCU",
+    "side": "F",
+    "reversible": false,
+    "reverse_mount": false,
+    "include_traces": true,
+    "include_extra_pins": false,
+    "invert_jumpers_position": false,
+    "only_required_jumpers": false,
+    "use_rectangular_jumpers": false,
+    "via_size": 0.8,
+    "via_drill": 0.4,
+    "show_instructions": true,
+    "show_silk_labels": true,
+    "show_silk_labels_on_both_sides": false,
+    "show_via_labels": true,
+    "mcu_3dmodel_filename": "",
+    "mcu_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "mcu_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "mcu_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "RAW_label": "",
+    "GND_label": "",
+    "RST_label": "",
+    "VCC_label": "",
+    "P21_label": "",
+    "P20_label": "",
+    "P19_label": "",
+    "P18_label": "",
+    "P15_label": "",
+    "P14_label": "",
+    "P16_label": "",
+    "P10_label": "",
+    "P1_label": "",
+    "P0_label": "",
+    "P2_label": "",
+    "P3_label": "",
+    "P4_label": "",
+    "P5_label": "",
+    "P6_label": "",
+    "P7_label": "",
+    "P8_label": "",
+    "P9_label": "",
+    "P101_label": "",
+    "P102_label": "",
+    "P107_label": "",
+    "RAW": "RAW",
+    "GND": "GND",
+    "RST": "RST",
+    "VCC": "VCC",
+    "P21": "P21",
+    "P20": "P20",
+    "P19": "P19",
+    "P18": "P18",
+    "P15": "P15",
+    "P14": "P14",
+    "P16": "P16",
+    "P10": "P10",
+    "P1": "P1",
+    "P0": "P0",
+    "P2": "P2",
+    "P3": "P3",
+    "P4": "P4",
+    "P5": "P5",
+    "P6": "P6",
+    "P7": "P7",
+    "P8": "P8",
+    "P9": "P9",
+    "P101": "P101",
+    "P102": "P102",
+    "P107": "P107"
+  },
+  "ceoloide/mounting_hole_npth": {
+    "designator": "MH",
+    "side": "F",
+    "hole_size": "2.2",
+    "hole_drill": "2.2"
+  },
+  "ceoloide/power_switch_smd_side": {
+    "designator": "PWR",
+    "side": "F",
+    "reversible": false,
+    "invert_behavior": false,
+    "include_silkscreen": true,
+    "include_courtyard": false,
+    "switch_3dmodel_filename": "",
+    "switch_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "switch_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "switch_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "from": "BAT_P",
+    "to": "RAW"
+  },
+  "ceoloide/reset_switch_tht_top": {
+    "designator": "RST",
+    "side": "F",
+    "reversible": false,
+    "include_silkscreen": true,
+    "from": "GND",
+    "to": "RST"
+  },
+  "ceoloide/switch_choc_v1_v2": {
+    "designator": "S",
+    "side": "B",
+    "reversible": false,
+    "hotswap_pads_same_side": false,
+    "include_traces_vias": true,
+    "trace_width": 0.2,
+    "via_size": 0.6,
+    "via_drill": 0.3,
+    "locked_traces_vias": false,
+    "hotswap": true,
+    "include_plated_holes": false,
+    "include_stabilizer_nets": false,
+    "include_centerhole_net": false,
+    "solder": false,
+    "outer_pad_width_front": 2.6,
+    "outer_pad_width_back": 2.6,
+    "include_keycap": false,
+    "keycap_width": 18,
+    "keycap_height": 18,
+    "include_corner_marks": false,
+    "include_choc_v1_led_cutout_marks": false,
+    "include_choc_v2_led_cutout_marks": false,
+    "include_stabilizer_pad": true,
+    "oval_stabilizer_pad": false,
+    "choc_v1_support": true,
+    "choc_v2_support": true,
+    "choc_v1_stabilizers_diameter": 1.9,
+    "center_hole_diameter": 0,
+    "allow_soldermask_bridges": true,
+    "switch_3dmodel_filename": "",
+    "switch_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "switch_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "switch_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "hotswap_3dmodel_filename": "",
+    "hotswap_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "hotswap_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "hotswap_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "keycap_3dmodel_filename": "",
+    "keycap_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "keycap_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "keycap_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "from": "",
+    "to": "",
+    "CENTERHOLE": "GND",
+    "LEFTSTAB": "D1",
+    "RIGHTSTAB": "D2"
+  },
+  "ceoloide/switch_mx": {
+    "designator": "S",
+    "side": "B",
+    "reversible": false,
+    "hotswap": true,
+    "hotswap_pads_same_side": false,
+    "include_traces_vias": true,
+    "trace_width": 0.2,
+    "via_size": 0.6,
+    "via_drill": 0.3,
+    "locked_traces_vias": false,
+    "include_plated_holes": false,
+    "include_stabilizer_nets": false,
+    "include_centerhole_net": false,
+    "solder": false,
+    "outer_pad_width_front": 2.6,
+    "outer_pad_width_back": 2.6,
+    "outer_pad_height": 2.5,
+    "stabilizers_diameter": 1.9,
+    "include_keycap": false,
+    "keycap_width": 18,
+    "keycap_height": 18,
+    "include_corner_marks": false,
+    "include_silkscreen": true,
+    "switch_3dmodel_filename": "",
+    "switch_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "switch_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "switch_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "hotswap_3dmodel_filename": "",
+    "hotswap_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "hotswap_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "hotswap_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "keycap_3dmodel_filename": "",
+    "keycap_3dmodel_xyz_offset": [
+      0,
+      0,
+      0
+    ],
+    "keycap_3dmodel_xyz_rotation": [
+      0,
+      0,
+      0
+    ],
+    "keycap_3dmodel_xyz_scale": [
+      1,
+      1,
+      1
+    ],
+    "from": "",
+    "to": "",
+    "CENTERHOLE": "GND",
+    "LEFTSTAB": "D1",
+    "RIGHTSTAB": "D2"
+  },
+  "ceoloide/trrs_pj320a": {
+    "designator": "TRRS",
+    "side": "F",
+    "reversible": false,
+    "symmetric": false,
+    "TP": "TP",
+    "R1": "R1",
+    "R2": "R2",
+    "SL": "SL"
+  },
+  "ceoloide/utility_ergogen_logo": {
+    "designator": "LOGO",
+    "side": "F",
+    "layer": "SilkS",
+    "reversible": false,
+    "scale": 1
+  },
+  "ceoloide/utility_text": {
+    "designator": "TXT",
+    "side": "F",
+    "layer": "SilkS",
+    "reversible": false,
+    "thickness": 0.15,
+    "height": 1,
+    "width": 1,
+    "mirrored": false,
+    "knockout": false,
+    "bold": false,
+    "italic": false,
+    "align": "",
+    "face": "",
+    "text": ""
+  }
+}

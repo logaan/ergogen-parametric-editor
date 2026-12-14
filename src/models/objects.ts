@@ -1,0 +1,271 @@
+import { List, OrderedMap } from 'immutable'
+import type { Config, Board } from './design'
+import { entries, unique, write, type Path } from './tree'
+import { footprintDefaults } from './pcb'
+
+export const workspaces = {
+  keys: 'Keys',
+  points: 'Points',
+  outlines: 'Outlines',
+  pcbs: 'PCBs',
+  cases: 'Cases',
+  units: 'Units',
+  meta: 'Meta',
+}
+export type Workspace = keyof typeof workspaces
+export type Item = { path: Path; label: string }
+export type Change = { config: Config; path: Path }
+
+export function partInfo(value: unknown) {
+  if (typeof value !== 'string') return value
+  const op: Record<string, string> = {
+    '+': 'add',
+    '-': 'subtract',
+    '~': 'intersect',
+    '^': 'stack',
+  }
+  const operation = op[value[0]]
+  return OrderedMap({
+    what: 'outline',
+    name: operation ? value.slice(1) : value,
+    operation: operation ?? 'add',
+  })
+}
+
+function partLabel(value: unknown) {
+  const part = partInfo(value) as Config
+  if (!OrderedMap.isOrderedMap(part)) return 'Part'
+  const what = String(part.get('what', 'outline'))
+  return [part.get('operation'), part.get('name', what)]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function items(config: Config, path: Path): Item[] {
+  const [area, name] = path
+  if (area === 'points') return pointItems(config, path)
+  if (area === 'pcbs')
+    return ['footprints', 'outlines'].flatMap((group) =>
+      entries(config.getIn([area, name, group])).map(([key]) => ({
+        path: [area, name, group, key],
+        label: group === 'outlines' ? 'Edge · ' + key : String(key),
+      })),
+    )
+  return entries(config.getIn([area, name])).map(([key, value]) => ({
+    path: [area, name, key],
+    label: (typeof key === 'number' ? key + 1 : key) + ' · ' + partLabel(value),
+  }))
+}
+
+function pointItems(config: Config, path: Path): Item[] {
+  const zone = path.slice(0, 3)
+  if (zone.length !== 3) return []
+  const children = (base: Path, group: string) =>
+    entries(config.getIn([...base, group])).map(([name]) => [
+      ...base,
+      group,
+      name,
+    ])
+  const columns = children(zone, 'columns')
+  const columnItems = columns.flatMap((col) => [
+    { path: col, label: 'Column · ' + col[4] },
+    ...children(col, 'rows').map((row) => ({
+      path: row,
+      label: col[4] + ' / ' + row[6],
+    })),
+  ])
+  return [
+    ...children(zone, 'rows').map((row) => ({
+      path: row,
+      label: 'Row · ' + row[4],
+    })),
+    ...columnItems,
+  ]
+}
+
+export function groups(config: Config, area: Workspace): Item[] {
+  const base = area === 'points' ? ['points', 'zones'] : [area]
+  if (['units', 'meta', 'keys'].includes(area)) return []
+  return entries(config.getIn(base)).map(([name]) => ({
+    path: [...base, name],
+    label: String(name),
+  }))
+}
+
+export function workspacePath(config: Config, area: Workspace): Path {
+  if (area === 'keys') return []
+  const options = groups(config, area)
+  const target = options.find((o) => !o.label.startsWith('_')) ?? options[0]
+  if (!target) return [area]
+  if (area === 'points') return target.path
+  return items(config, target.path)[0]?.path ?? target.path
+}
+
+function newOutline(config: Config, board: Board): Change {
+  const path = ['outlines', unique(config.get('outlines'), 'outline'), 0]
+  const key = board.keys.first()!
+  return {
+    path,
+    config: write(config, path, {
+      what: 'rectangle',
+      where: true,
+      size: [key.width, key.height],
+      corner: 1,
+    }),
+  }
+}
+
+function outlineSource(config: Config, board: Board) {
+  const source =
+    groups(config, 'outlines').findLast((o) => !o.label.startsWith('_')) ??
+    groups(config, 'outlines')[0]
+  if (source) return { config, name: source.label }
+  const change = newOutline(config, board)
+  return { config: change.config, name: String(change.path[1]) }
+}
+
+function newCase(
+  config: Config,
+  board: Board,
+  path: Path,
+  create: boolean,
+): Change {
+  const source = outlineSource(config, board)
+  const name = create ? unique(config.get('cases'), 'case') : path[1]
+  return append(source.config, ['cases', name], {
+    what: 'outline',
+    name: source.name,
+    extrude: 1.6,
+  })
+}
+
+function append(config: Config, group: Path, part: unknown): Change {
+  const parts = config.getIn(group)
+  const index = OrderedMap.isOrderedMap(parts)
+    ? unique(parts, 'part')
+    : entries(parts).length
+  const path = [...group, index]
+  return { config: write(config, path, part), path }
+}
+
+function addPcb(config: Config): Change {
+  const path = ['pcbs', unique(config.get('pcbs'), 'board')]
+  return {
+    config: write(config, path, { template: 'kicad8', footprints: {} }),
+    path,
+  }
+}
+
+function pcbPart(
+  config: Config,
+  board: Board,
+  path: Path,
+  kind: string,
+): Change {
+  const base = path.slice(0, 2)
+  const group = [...base, kind === 'edge' ? 'outlines' : 'footprints']
+  if (kind === 'edge') {
+    const source = outlineSource(config, board)
+    return append(source.config, group, {
+      outline: source.name,
+      layer: 'Edge.Cuts',
+    })
+  }
+  const params = footprintDefaults[kind]
+  if (!params) throw Error('Choose a footprint')
+  const key = board.keys.first()!
+  const node = config.getIn(group)
+  const index = List.isList(node)
+    ? node.size
+    : unique(node, kind.split('/').at(-1)!)
+  const target = [...group, index]
+  return {
+    config: write(config, target, {
+      what: kind,
+      where: { ref: key.name },
+      params,
+    }),
+    path: target,
+  }
+}
+
+function primitive(board: Board, kind: string) {
+  const first = board.keys.first()!
+  const where = { shift: [first.x, first.y] }
+  const what = kind
+  if (kind === 'rectangle') return { what, where, size: [22, 18], corner: 1 }
+  if (kind === 'circle') return { what, where, radius: 6 }
+  if (kind === 'hull' && board.keys.size >= 3)
+    return {
+      what,
+      points: board.keys.map((k) => k.name).toArray(),
+      concavity: 50,
+    }
+  const points = [
+    [-12, -12],
+    [24, 0],
+    [0, 24],
+    [-24, 0],
+  ].map((shift) => ({ shift }))
+  return { what, where, points }
+}
+
+function newPart(config: Config, board: Board, path: Path, kind: string) {
+  const group = path.slice(0, 2)
+  if (kind === 'keycaps')
+    return append(config, group, {
+      what: 'rectangle',
+      where: true,
+      size: 18,
+      corner: 1,
+    })
+  if (kind !== 'outline') return append(config, group, primitive(board, kind))
+  const source = groups(config, 'outlines')
+    .slice(
+      0,
+      groups(config, 'outlines').findIndex((o) => o.label === group[1]),
+    )
+    .at(-1)
+  if (!source)
+    throw Error('Create a second outline to reference an earlier outline.')
+  return append(config, group, {
+    what: 'outline',
+    name: source.label,
+    operation: 'add',
+  })
+}
+
+export function create(
+  config: Config,
+  board: Board,
+  path: Path,
+  kind: string,
+): Change {
+  if (kind === 'new-outline') return newOutline(config, board)
+  if (kind === 'new-pcb') return addPcb(config)
+  if (path[0] === 'cases')
+    return newCase(config, board, path, kind === 'new-case')
+  if (path[0] === 'pcbs') return pcbPart(config, board, path, kind)
+  return newPart(config, board, path, kind)
+}
+
+export function reorder(config: Config, path: Path, direction: number) {
+  const parent = path.slice(0, -1)
+  const node = config.getIn(parent)
+  const pairs = List(entries(node))
+  const index = pairs.findIndex(([key]) => key === path.at(-1))
+  const next = index + direction
+  if (index < 0 || next < 0 || next >= pairs.size)
+    throw Error('Already at the edge')
+  const moved = pairs.delete(index).insert(next, pairs.get(index)!)
+  if (List.isList(node))
+    return {
+      config: write(
+        config,
+        parent,
+        moved.map(([, v]) => v),
+      ),
+      path: [...parent, next],
+    }
+  return { config: write(config, parent, OrderedMap(moved)), path }
+}

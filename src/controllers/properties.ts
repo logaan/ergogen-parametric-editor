@@ -1,0 +1,170 @@
+import { List } from 'immutable'
+import type { ChangeEvent, FormEvent, MouseEvent } from 'react'
+import {
+  additional,
+  editable,
+  listAddition,
+  renameNode,
+  scalar,
+} from '../models/fields'
+import {
+  create,
+  reorder,
+  workspacePath,
+  type Change,
+  type Workspace,
+} from '../models/objects'
+import { write, type Path } from '../models/tree'
+import type { ToolProps } from './tools'
+
+type Click = MouseEvent<HTMLButtonElement>
+type Input = ChangeEvent<HTMLSelectElement | HTMLInputElement>
+const parsePath = (raw: string) => JSON.parse(raw) as Path
+const target = (event: Click | Input) =>
+  parsePath(event.currentTarget.dataset.path!)
+const data = (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault()
+  return new FormData(event.currentTarget)
+}
+
+function convert(kind: string, previous: unknown, first: string): unknown {
+  const defaults: Record<string, unknown> = {
+    map: {},
+    list: [],
+    number: 0,
+    boolean: true,
+    text: '',
+    all: true,
+    filter: first,
+    anchor: { ref: first },
+    pair: [previous, previous],
+    axis: { ref: first, distance: 20 },
+    tags: ['key'],
+    filters: [first],
+  }
+  return defaults[kind]
+}
+
+export function propertiesHandlers(props: ToolProps) {
+  const { tool, board, path, config, commit, setTool, choose } = props
+  const source = editable(tool.edits ?? config, path)
+  const fail = (error: unknown) => setTool(tool.set('error', String(error)))
+  function applyChange(build: () => Change) {
+    try {
+      const change = build()
+      commit(change.config, change.path)
+    } catch (error) {
+      fail(error)
+    }
+  }
+  function edit(field: Path, value: unknown) {
+    try {
+      setTool(tool.merge({ edits: write(source, field, value), error: '' }))
+    } catch (error) {
+      fail(error)
+    }
+  }
+  function createPart(kind: string) {
+    applyChange(() => create(config, board, path, kind))
+  }
+  return {
+    switchArea(event: Click) {
+      choose(
+        workspacePath(config, event.currentTarget.dataset.area as Workspace),
+      )
+    },
+    navigate(event: ChangeEvent<HTMLSelectElement>) {
+      choose(parsePath(event.currentTarget.value))
+    },
+    selectObject(event: Click) {
+      choose(target(event))
+    },
+    create(event: Click) {
+      createPart(event.currentTarget.dataset.kind!)
+    },
+    addPart(event: ChangeEvent<HTMLSelectElement>) {
+      createPart(event.currentTarget.value)
+    },
+    change(event: Input) {
+      const field = target(event)
+      const input = event.currentTarget
+      const value =
+        input instanceof HTMLInputElement && input.type === 'checkbox'
+          ? input.checked
+          : scalar(input.value, source.getIn(field), field)
+      edit(field, value)
+    },
+    addField(event: ChangeEvent<HTMLSelectElement>) {
+      const field = target(event)
+      const key = event.currentTarget.value
+      edit([...field, key], additional(source, field, key, board))
+    },
+    changeType(event: ChangeEvent<HTMLSelectElement>) {
+      const field = target(event)
+      edit(
+        field,
+        convert(
+          event.currentTarget.value,
+          source.getIn(field),
+          board.keys.first()!.name,
+        ),
+      )
+    },
+    append(event: Click) {
+      const field = target(event)
+      const group = source.getIn(field)
+      if (List.isList(group))
+        edit([...field, group.size], listAddition(source, field, board))
+    },
+    remove(event: Click) {
+      setTool(tool.merge({ edits: source.deleteIn(target(event)), error: '' }))
+    },
+    custom(event: FormEvent<HTMLFormElement>) {
+      const values = data(event)
+      const field = parsePath(event.currentTarget.dataset.path!)
+      const name = String(values.get('field')).trim()
+      if (!name || name.includes('.') || source.hasIn([...field, name]))
+        return fail('Choose a new field name without dots')
+      const kind = String(values.get('kind'))
+      edit([...field, name], convert(kind, undefined, board.keys.first()!.name))
+      event.currentTarget.reset()
+    },
+    rename(event: FormEvent<HTMLFormElement>) {
+      const input = data(event)
+      const name = String(input.get('name')).trim()
+      const field = parsePath(event.currentTarget.dataset.path!)
+      applyChange(() => ({
+        config: renameNode(config, field, name),
+        path: [...field.slice(0, -1), name, ...path.slice(field.length)],
+      }))
+    },
+    move(event: Click) {
+      applyChange(() =>
+        reorder(
+          config,
+          target(event),
+          Number(event.currentTarget.dataset.step),
+        ),
+      )
+    },
+    removeObject(event: Click) {
+      const field = target(event)
+      const next = config.deleteIn(field)
+      const parent = field.slice(0, -1)
+      const fallback = workspacePath(next, path[0] as Workspace)
+      const group = path[0] === 'points' ? 3 : 2
+      applyChange(() => ({
+        config: next,
+        path: parent.length >= group ? path.slice(0, group) : fallback,
+      }))
+    },
+    apply() {
+      if (tool.edits) commit(tool.edits, path)
+    },
+    reset() {
+      setTool(tool.merge({ edits: null, error: '' }))
+    },
+  }
+}
+
+export type PropertyHandlers = ReturnType<typeof propertiesHandlers>
