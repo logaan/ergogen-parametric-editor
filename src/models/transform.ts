@@ -77,7 +77,7 @@ export function padFrame(frame?: Frame): Frame {
   if (!frame) return { x: 0, y: 0, width: 100, height: 100 }
   return {
     ...frame,
-    width: Math.max(52, frame.width + Math.max(34, frame.width * 0.24)),
+    width: Math.max(52, frame.width + Math.max(42, frame.width * 0.24)),
     height: Math.max(52, frame.height + Math.max(34, frame.height * 0.32)),
   }
 }

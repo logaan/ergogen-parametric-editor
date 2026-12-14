@@ -46,3 +46,17 @@
 .board-canvas[data-mode='pan'] .row-target {
   cursor: grab;
 }
+
+.row-target-end {
+  fill: #78746a;
+  pointer-events: none;
+}
+
+.row-target:is(:hover, :focus-visible, [aria-pressed='true']) .row-target-leader {
+  stroke: #c64117;
+  stroke-width: 1.6px;
+}
+
+.row-target:is(:hover, :focus-visible, [aria-pressed='true']) .row-target-end {
+  fill: #c64117;
+}

@@ -71,7 +71,7 @@ export function syncArrangement(
   const changed =
     layout.size !== state.layout.size || ids.some((id) => !state.layout.has(id))
   update((prev) => prev.merge({ layout, drag: undefined }))
-  if (changed && (layout.size > 1 || state.layout.size > 1)) {
+  if (changed) {
     view((prev) =>
       prev.merge({
         frame: padFrame(workspaceFrame(layout)),

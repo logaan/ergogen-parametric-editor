@@ -63,6 +63,7 @@ type Props = Readonly<{
   pose?: BoardPose
   companions?: List<Companion>
   onActivate?: React.PointerEventHandler<SVGGElement>
+  rowOverlay?: React.ReactNode
   keyboardOverlay?: React.ReactNode
   orderedKeys?: List<Key>
   selected: Key | undefined
@@ -628,6 +629,7 @@ export function Canvas({
   pose,
   companions,
   onActivate,
+  rowOverlay,
   keyboardOverlay,
   orderedKeys,
   selected,
@@ -711,6 +713,7 @@ export function Canvas({
             </g>
           </g>
           <g className="overlay" transform={transform}>{children}</g>
+          {rowOverlay}
           {keyboardOverlay}
         </svg>
         {crumbs}

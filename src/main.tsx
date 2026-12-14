@@ -64,7 +64,7 @@ import {
   syncArrangement,
   placementHandlers,
 } from './controllers/arrangement'
-import { boardPose, toWorkspace } from './models/arrangement'
+import { boardPose, toWorkspace, workspaceFrame, type Layout } from './models/arrangement'
 import { KeyboardOverlay, KeyboardGeometry } from './view/KeyboardPlacement'
 import { makeTool } from './controllers/tools'
 import { pointPaintOrder } from './models/layerTree'
@@ -182,10 +182,15 @@ function rowTargets(
   state: Editor,
   hierarchy: ReturnType<typeof hierarchyHandlers>,
   editing: boolean,
+  layout: Layout,
+  placement?: Placement,
 ) {
-  if (work.comparing || state.tool.action || !editing) return null
+  const workspace = workspaceFrame(layout)
+  if (!workspace || work.comparing || state.tool.action || !editing) return null
   return (
     <RowTargets
+      workspace={workspace}
+      placement={placement}
       board={state.current.board}
       config={state.current.config}
       hidden={work.tree.hidden}
@@ -237,7 +242,7 @@ function App() {
   useLayoutEffect(() => {
     if (screen === 'editor')
       syncArrangement(session.ids, arrangement, setArrangement, setViewport)
-  }, [session.ids, screen, id, state.current])
+  }, [session.ids, screen, id, state.current, keyboards.trees, viewport.flipped])
   useEffect(() => {
     setDetails((previous) =>
       previous.set('tab', state.draft !== null ? 'yaml' : 'properties'),
@@ -462,6 +467,7 @@ function App() {
           activeBoardId={id}
           pose={display.pose}
           companions={companions}
+          rowOverlay={rowTargets(work, state, hierarchy, scene.editing, arrangement.layout, placement)}
           keyboardOverlay={display.overlay}
           capture={boardCapture(
             work,
@@ -488,7 +494,6 @@ function App() {
         >
           <PointOverlay {...scene} />
           <SceneActions {...scene} />
-          {rowTargets(work, state, hierarchy, scene.editing)}
           <Marquee tool={tools.tool} />
         </Canvas>
       </main>
