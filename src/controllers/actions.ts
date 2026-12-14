@@ -23,7 +23,7 @@ import type { shapeHandlers } from './shapes'
 import { canPlaceFootprint, type pcbHandlers } from './pcb'
 import type { editorHandlers, Editor } from './editor'
 import type { canvasHandlers } from './canvas'
-import type { Path } from '../models/tree'
+import { isKeyDefaults, type Path } from '../models/tree'
 import type { Vector } from '../models/transform'
 
 type Bound = Action & { run: () => void }
@@ -131,7 +131,9 @@ function clipboardActions({
     const selected = copy()
     const result = cutMany(config, selected)
     if (cut) setClips(selected)
-    const parent = path.slice(0, path[0] === 'points' ? 3 : 2)
+    const parent = isKeyDefaults(path)
+      ? path.slice(0, -1)
+      : path.slice(0, path[0] === 'points' ? 3 : 2)
     const next = result.config.hasIn(parent)
       ? parent
       : workspacePath(result.config, (path[0] ?? 'keys') as Workspace)
@@ -201,7 +203,7 @@ const oppositeHorizontal: Record<string, string> = {
 function movementActions({ handlers, canvas, dirty, state, keyboard }: Inputs) {
   const { board, path, tool } = handlers.tools
   const enabled =
-    tool.selection.size > 0 &&
+    tool.selection.some((item) => !isKeyDefaults(item)) &&
     (!path.length ||
       path[0] === 'points' ||
       path.length === 3 ||
@@ -296,14 +298,15 @@ function workspaceActions(input: Inputs) {
   const path = activePath ?? handlers.tools.path
   const point = bind('Points')
   const areas = configurationActions(input)
-  const hasZone = path[0] === 'points' && path.length >= 3
+  const pointTools = path[0] === 'points' && !isKeyDefaults(path)
+  const hasZone = pointTools && path.length >= 3
   const pointModes = pointActions.map((name) =>
     point(
       'point-' + name,
       name === 'zone' ? 'Place a zone' : 'Set ' + name,
       name === 'zone' ? 'Z' : undefined,
       () => setTool(tool.set('action', 'points-' + name)),
-      path[0] !== 'points',
+      !pointTools,
     ),
   )
   function add(

@@ -7,6 +7,7 @@ import type { Key } from '../models/design'
 export type Scope =
   | 'key'
   | 'column'
+  | 'row'
   | 'zone'
   | 'config'
   | 'units'

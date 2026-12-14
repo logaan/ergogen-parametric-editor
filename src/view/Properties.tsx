@@ -4,7 +4,7 @@ import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, missing, options } from '../models/fields'
 import { items } from '../models/objects'
-import { entries, type Path } from '../models/tree'
+import { entries, isKeyDefaults, type Path } from '../models/tree'
 import './properties.css'
 
 type Props = ToolProps & { handlers: PropertyHandlers }
@@ -201,9 +201,15 @@ function Fields(props: FieldProps) {
   )
 }
 
+const pointCollections: Partial<Record<number, string[]>> = {
+  1: ['zones'],
+  3: ['columns', 'rows'],
+  5: ['rows'],
+}
+
 function omit(field: Path, key: string | number) {
-  if (field[0] === 'points')
-    return ['zones', 'columns', 'rows'].includes(String(key))
+  if (isKeyDefaults([...field, 'key']))
+    return key === 'key' || pointCollections[field.length]?.includes(String(key))
   return (
     field[0] === 'pcbs' &&
     field.length === 2 &&
@@ -213,13 +219,14 @@ function omit(field: Path, key: string | number) {
 
 function ObjectActions({ config, path, handlers }: Props) {
   const last = path.at(-1)!
+  const defaults = isKeyDefaults(path)
   const index = entries(config.getIn(path.slice(0, -1))).findIndex(
     ([name]) => name === last,
   )
   if (path.length === 1 || index === -1) return null
   return (
     <div className="object-actions">
-      {typeof last === 'string' && (
+      {!defaults && typeof last === 'string' && (
         <form
           key={encode(path)}
           data-path={encode(path)}
@@ -237,24 +244,28 @@ function ObjectActions({ config, path, handlers }: Props) {
           </button>
         </form>
       )}
+      {!defaults && (
+        <>
+          <button
+            title="Move earlier"
+            data-path={encode(path)}
+            data-step="-1"
+            onClick={handlers.move}
+          >
+            <ArrowUp />
+          </button>
+          <button
+            title="Move later"
+            data-path={encode(path)}
+            data-step="1"
+            onClick={handlers.move}
+          >
+            <ArrowDown />
+          </button>
+        </>
+      )}
       <button
-        title="Move earlier"
-        data-path={encode(path)}
-        data-step="-1"
-        onClick={handlers.move}
-      >
-        <ArrowUp />
-      </button>
-      <button
-        title="Move later"
-        data-path={encode(path)}
-        data-step="1"
-        onClick={handlers.move}
-      >
-        <ArrowDown />
-      </button>
-      <button
-        title="Delete object (Delete)"
+        title={defaults ? 'Delete key defaults (Delete)' : 'Delete object (Delete)'}
         data-path={encode(path)}
         onClick={handlers.removeObject}
       >

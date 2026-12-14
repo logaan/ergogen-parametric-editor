@@ -8,7 +8,7 @@ import {
 } from './design'
 import { transformKey, type Geometry } from './edit'
 import { samePath } from './shapes'
-import { write, type Path } from './tree'
+import { isKeyDefaults, write, type Path } from './tree'
 import { editable } from './fields'
 import { items } from './objects'
 import { nudge } from './nudge'
@@ -179,6 +179,7 @@ function changes(
 function fieldFamily(config: Config, path: Path) {
   const [area, , category] = path
   if (area === 'points') {
+    if (isKeyDefaults(path)) return 'points:key-defaults'
     if (path.at(-1) === 'mirror') return 'points:mirror'
     const { scope } = pointGroup(path)
     return 'points:' + (scope === 'key' ? 'row' : scope)

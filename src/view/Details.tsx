@@ -5,6 +5,7 @@ import type {
   MouseEventHandler,
 } from 'react'
 import type { PanelResize as Panel } from '../controllers/panelResize'
+import { isKeyDefaults } from '../models/tree'
 import { PointGeometry, SelectionYaml, type InspectorProps } from './Inspector'
 import { PanelResize } from './PanelResize'
 import { Properties } from './Properties'
@@ -146,6 +147,8 @@ function GeometryContent({
         Keyboard metadata and units are available in Properties.
       </p>
     )
+  if (isKeyDefaults(properties.path))
+    return <p className="details-empty">Edit key defaults in Properties or YAML.</p>
   if (!points) return <Properties {...properties} geometry />
   if (properties.tool.edits)
     return (

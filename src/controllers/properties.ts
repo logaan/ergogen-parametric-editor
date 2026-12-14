@@ -14,7 +14,7 @@ import {
   type Change,
   type Workspace,
 } from '../models/objects'
-import { write, type Path } from '../models/tree'
+import { isKeyDefaults, write, type Path } from '../models/tree'
 import type { ToolProps } from './tools'
 
 type Click = MouseEvent<HTMLButtonElement>
@@ -150,7 +150,9 @@ export function propertiesHandlers(props: ToolProps) {
       const group = path[0] === 'points' ? 3 : 2
       applyChange(() => ({
         config: next,
-        path: parent.length >= group ? path.slice(0, group) : fallback,
+        path: isKeyDefaults(field)
+          ? parent
+          : parent.length >= group ? path.slice(0, group) : fallback,
       }))
     },
     apply() {

@@ -1,7 +1,7 @@
 import { Record, type List } from 'immutable'
 import type { Dispatch, KeyboardEvent, MouseEvent, SetStateAction } from 'react'
 import type { Key } from '../models/design'
-import type { Path } from '../models/tree'
+import { isKeyDefaults, type Path } from '../models/tree'
 import type { DetailsTab } from '../view/Details'
 import { workspaces, type Workspace } from '../models/objects'
 
@@ -47,7 +47,13 @@ export function detailHandlers(
   }
 }
 
+function keyDefaultsLabel(path: Path) {
+  const scope = path[4] ?? path[2] ?? 'Points'
+  return 'Key defaults · ' + scope
+}
+
 function pointLabel(path: Path, selected?: Key) {
+  if (isKeyDefaults(path)) return keyDefaultsLabel(path)
   if (path.at(-1) === 'mirror')
     return path.length > 2 ? 'Mirror · ' + path[2] : 'Mirror'
   if (path.length === 7)

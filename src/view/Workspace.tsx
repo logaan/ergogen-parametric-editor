@@ -7,6 +7,7 @@ import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
 import { footprintDefaults } from '../models/pcb'
+import { isKeyDefaults } from '../models/tree'
 import { Points, PointsTools, PointToolDetails } from './Points'
 import { PcbTools } from './Pcb'
 import { ShapeTools } from './Shapes'
@@ -122,7 +123,9 @@ export function WorkspaceTools(props: Props) {
   const area = props.path[0]
   return (
     <div className="workspace-tools">
-      {area === 'points' && <PointsTools {...props} handlers={props.points} />}
+      {area === 'points' && !isKeyDefaults(props.path) && (
+        <PointsTools {...props} handlers={props.points} />
+      )}
       {area === 'outlines' && <OutlineActions {...props} />}
       {area === 'cases' && <CaseActions {...props} />}
       {['outlines', 'cases'].includes(String(area)) && (
@@ -145,7 +148,7 @@ export function PointOverlay(
   props: Props & { hidden: Set<string>; editing: boolean },
 ) {
   const { board, hidden, path, editing } = props
-  if (path[0] !== 'points' || !editing) return null
+  if (path[0] !== 'points' || !editing || isKeyDefaults(path)) return null
   const mirror = path.slice(0, 3).concat('mirror')
   const keys = board.keys.filter((key) => !keyHidden(hidden, key, board))
   return (

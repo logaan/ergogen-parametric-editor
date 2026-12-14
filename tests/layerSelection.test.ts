@@ -1,9 +1,10 @@
 import { List, OrderedMap } from 'immutable'
 import { describe, expect, it } from 'vitest'
-import { editorHandlers, initialEditor } from '../src/controllers/editor'
+import { editorHandlers, initialEditor, inspection } from '../src/controllers/editor'
 import { pointTools, pointWorkspace } from '../src/controllers/pointWorkspace'
 import { layerSelection } from '../src/models/layerTree'
 import { generate } from '../src/controllers/engine'
+import { propertiesHandlers } from '../src/controllers/properties'
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import { pointSelectionKeys } from '../src/models/points'
 import { write, type Path } from '../src/models/tree'
@@ -58,6 +59,61 @@ function editor(source = config, layout = board) {
 }
 
 describe('Layers selection', () => {
+  it.each([
+    { layer: ['points', 'key'], focus: [] },
+    { layer: ['points', 'zones', 'matrix', 'key'], focus: ['points', 'zones', 'matrix'] },
+    { layer: ['points', 'zones', 'matrix', 'columns', 'left', 'key'], focus: home.slice(0, 5) },
+  ])('edits declared defaults at $layer without targeting parent geometry', async ({ layer, focus }) => {
+    const base = write(config, layer, { width: 15 })
+    const app = editor(base)
+    app.select(layer)
+    expect(app.state.tool.focus).toEqual(focus)
+    expect(app.state.scope).toBe('config')
+    expect(app.state.selected).toBe('')
+    expect(inspection(app.state)).toMatchObject({ path: layer, source: 'width: 15\n' })
+    app.handlers.move({ x: 1, y: 0 })
+    expect(app.state.pending).toBeNull()
+
+    const props = () => propertiesHandlers(app.handlers.tools)
+    props().addField({
+      currentTarget: { dataset: { path: JSON.stringify(layer) }, value: 'height' },
+    } as unknown as Parameters<ReturnType<typeof props>['addField']>[0])
+    props().apply()
+    expect(app.state.pending?.config).toEqual(write(base, [...layer, 'height'], 18))
+    expect(app.state.pending?.next?.path).toEqual(layer)
+
+    app.handlers.setDraft('width: 17')
+    app.handlers.apply()
+    expect(app.state.pending?.config).toEqual(write(base, [...layer, 'width'], 17))
+    const updated = await render(app.state.pending!.config)
+    expect(updated.keys.find(key => key.name === 'matrix_left_home')?.width).toBe(17)
+  })
+
+  it('inspects a zone row at row scope and keeps an explicit empty column row empty', () => {
+    const base = write(write(config, row, { width: 16 }), home, {})
+    const app = editor(base)
+    app.select(row)
+    expect(app.state.scope).toBe('row')
+    expect(app.state.tool.focus).toEqual(row.slice(0, 3))
+    expect(inspection(app.state)).toMatchObject({ path: row, source: 'width: 16\n' })
+    app.select(home)
+    expect(inspection(app.state)).toMatchObject({ path: home, source: '{}\n' })
+  })
+
+  it('deletes a column defaults block and returns to the containing column', () => {
+    const column = home.slice(0, 5)
+    const block = [...column, 'key']
+    const base = write(config, block, { width: 15 })
+    const app = editor(base)
+    app.select(block)
+    const props = propertiesHandlers(app.handlers.tools)
+    props.removeObject({
+      currentTarget: { dataset: { path: JSON.stringify(block) } },
+    } as unknown as Parameters<typeof props.removeObject>[0])
+    expect(app.state.pending?.config).toEqual(base.deleteIn(block))
+    expect(app.state.pending?.next?.path).toEqual(column)
+  })
+
   it('opens a generated point directly and can write its first override', async () => {
     const app = editor()
     expect(config.hasIn(home)).toBe(false)

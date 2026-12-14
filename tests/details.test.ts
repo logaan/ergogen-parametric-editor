@@ -4,15 +4,16 @@ import { expect, it } from 'vitest'
 import { initialEditor } from '../src/controllers/editor'
 import { propertiesHandlers } from '../src/controllers/properties'
 import { makeTool, type ToolProps } from '../src/controllers/tools'
-import { read } from '../src/models/design'
+import { read, type Config } from '../src/models/design'
+import type { Path } from '../src/models/tree'
 import { Details, type DetailsTab } from '../src/view/Details'
 
 function renderDetails(
   tab: DetailsTab,
-  options: { edits?: boolean; dirty?: boolean } = {},
+  options: { edits?: boolean; dirty?: boolean; path?: Path; config?: Config } = {},
 ) {
-  const path = ['outlines', 'plate', 0]
-  const config = read('outlines: {plate: [{what: circle, radius: 9}]}')
+  const path = options.path ?? ['outlines', 'plate', 0]
+  const config = options.config ?? read('outlines: {plate: [{what: circle, radius: 9}]}')
   const props: ToolProps = {
     board: initialEditor.current.board,
     config,
@@ -74,4 +75,33 @@ it('keeps staged field and YAML changes from overwriting each other', () => {
   expect(renderDetails('yaml', { edits: true })).not.toContain('<textarea')
   expect(renderDetails('properties', { dirty: true })).not.toContain('<input')
   expect(renderDetails('geometry', { dirty: true })).not.toContain('<input')
+})
+
+it('shows scoped defaults only in their own Properties view', () => {
+  const config = read(`
+points:
+  key: {width: 17}
+  zones:
+    grid:
+      key: {height: 16}
+      columns:
+        outer:
+          key: {stagger: 2}
+`)
+  const scopes = [
+    { parent: ['points'], field: 'width' },
+    { parent: ['points', 'zones', 'grid'], field: 'height' },
+    { parent: ['points', 'zones', 'grid', 'columns', 'outer'], field: 'stagger' },
+  ]
+  for (const { parent, field } of scopes) {
+    const path = [...parent, 'key']
+    const name = `aria-label="${[...path, field].join('.')}"`
+    const markup = renderDetails('properties', { path, config })
+    expect(renderDetails('properties', { path: parent, config })).not.toContain(name)
+    expect(markup).toContain(name)
+    expect(markup).toContain('Delete key defaults (Delete)')
+    expect(markup).not.toContain('Rename object')
+    expect(markup).not.toContain('Move earlier')
+    expect(renderDetails('geometry', { path, config })).toContain('Edit key defaults in Properties or YAML.')
+  }
 })

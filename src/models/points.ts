@@ -2,7 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import { editableKeys, keyPath, type Board, type Config, type Key } from './design'
 import { transformKey } from './edit'
 import { keysFrame, type Vector } from './transform'
-import { entries, unique, write, type Path } from './tree'
+import { entries, isKeyDefaults, unique, write, type Path } from './tree'
 
 export type Pose = Vector & { r: number }
 export type PointChange = Readonly<{ config: Config, path: Path }>
@@ -57,7 +57,7 @@ export function pointGroup(path: Path): Group {
 
 export function groupKeys(board: Board, path: Path) {
   const { scope, zone, column, row } = pointGroup(path)
-  if (scope === 'all') return List<Key>()
+  if (scope === 'all' || isKeyDefaults(path)) return List<Key>()
   return editableKeys(board.keys).filter(key => key.zone === zone &&
     (column === undefined || column === key.column) && (row === undefined || row === key.row))
 }
@@ -77,8 +77,11 @@ export function groupPivot(board: Board, path: Path): Vector | undefined {
 }
 
 function selectedGroups(path: Path, selection: List<Path>) {
-  const groups = selection.filter(item => item[0] === 'points').map(pointGroup).filter(group => group.scope !== 'all')
-  if (groups.isEmpty()) return List([pointGroup(path)])
+  const groups = selection
+    .filter(item => item[0] === 'points' && !isKeyDefaults(item))
+    .map(pointGroup)
+    .filter(group => group.scope !== 'all')
+  if (groups.isEmpty()) return isKeyDefaults(path) ? List<Group>() : List([pointGroup(path)])
   return groups.groupBy(group => List(group.path)).valueSeq().map(entries => entries.first()!).toList()
 }
 

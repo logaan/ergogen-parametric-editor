@@ -6,7 +6,7 @@ import { anchorPose, groupKeys, pointGroup } from './points'
 import { rotate, samePath } from './shapes'
 import { caseGuides } from './shapesCase'
 import { keysFrame } from './transform'
-import type { Path } from './tree'
+import { isKeyDefaults, type Path } from './tree'
 
 type Axes = Readonly<{ x: number; y: number; r: number }>
 const zero: Axes = { x: 0, y: 0, r: 0 }
@@ -101,7 +101,7 @@ export function selectionAxes(
   instance: number,
   focus: Path = [],
 ): Axes {
-  const path = selection.last()
+  const path = selection.findLast((item) => !isKeyDefaults(item))
   if (!path) return zero
   switch (path[0]) {
     case 'keys':

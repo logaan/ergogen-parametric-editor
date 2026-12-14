@@ -16,7 +16,7 @@ import { addZone, section, type Geometry } from '../models/edit'
 import {
   groupKeys, pointGroup, pointSelectionKeys, type PointDrag,
 } from '../models/points'
-import { ordered, write } from '../models/tree'
+import { isKeyDefaults, ordered, write } from '../models/tree'
 import {
   applyFields,
   changeKeys,
@@ -88,10 +88,15 @@ function layerPresent({ config, board }: Snapshot, path: Path) {
 }
 
 function layerFocus(path: Path): Path {
+  if (isKeyDefaults(path)) return canonicalFocus(path.slice(0, -1))
   const { scope, path: group } = pointGroup(path)
   if (scope === 'key') return group.slice(0, 5)
   if (scope === 'column' || scope === 'row') return group.slice(0, 3)
   return []
+}
+
+function layerScope(path: Path): Scope {
+  return pointGroup(path).scope === 'row' ? 'row' : scopeFor(layerFocus(path))
 }
 
 function pointsFocus(path: Path, selection: List<Path>): Path {
@@ -497,7 +502,7 @@ export function editorHandlers(
         patch({
           tool: makeTool({ path, selection, focus, pcbLayer: tool.pcbLayer }),
           selected: key?.name ?? '',
-          scope: key ? scopeFor(layerFocus(path)) : 'config',
+          scope: key ? layerScope(path) : 'config',
           draft: null,
           error: '',
         })
