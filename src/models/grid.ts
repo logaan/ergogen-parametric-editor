@@ -1,5 +1,5 @@
 import { Record } from 'immutable'
-import { rotate } from './shapes'
+import { add, rotate, subtract } from './shapes'
 import type { Vector } from './transform'
 
 export const presets = {
@@ -24,7 +24,14 @@ export const initialGrid = Record({
 })()
 
 export type Grid = typeof initialGrid
-export type SnapGrid = Readonly<{ grid: Grid; angle: number }>
+export type SnapGrid = Readonly<{
+  grid: Grid
+  angle: number
+  origin?: Vector
+  pivot?: Vector
+}>
+
+const worldOrigin: Vector = { x: 0, y: 0 }
 
 export function setPreset(grid: Grid, preset: Preset): Grid {
   const { width, height } = preset === 'custom' ? grid : presets[preset]
@@ -45,14 +52,19 @@ function nearest(value: number, spacing: number) {
   return Math.round(value / spacing) * spacing
 }
 
+function gridCoordinates(point: Vector, { angle, origin = worldOrigin }: SnapGrid) {
+  return rotate(subtract(point, origin), -angle)
+}
+
 export function snapPoint(point: Vector, settings?: SnapGrid): Vector {
   if (!settings?.grid.snap) return point
-  const local = rotate(point, -settings.angle)
+  const local = gridCoordinates(point, settings)
   const spacing = minorSpacing(settings.grid)
-  return rotate(
+  const aligned = rotate(
     { x: nearest(local.x, spacing.x), y: nearest(local.y, spacing.y) },
     settings.angle,
   )
+  return add(aligned, settings.origin ?? worldOrigin)
 }
 
 export function snapDelta(
@@ -77,8 +89,9 @@ function lineStep(value: number, spacing: number, direction: number) {
   return next * spacing - value
 }
 
-export function snappedStep(anchor: Vector, direction: Vector, major: boolean, { grid, angle }: SnapGrid): Vector {
-  const local = rotate(anchor, -angle)
+export function snappedStep(anchor: Vector, direction: Vector, major: boolean, settings: SnapGrid): Vector {
+  const { grid, angle } = settings
+  const local = gridCoordinates(anchor, settings)
   const spacing = major ? { x: grid.width, y: grid.height } : minorSpacing(grid)
   const axis = direction.x ? 'x' : 'y'
   const distance = lineStep(local[axis], spacing[axis], direction[axis])

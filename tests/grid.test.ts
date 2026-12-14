@@ -8,7 +8,7 @@ import {
   snapDelta,
   snapPoint,
 } from '../src/models/grid'
-import { rotate } from '../src/models/shapes'
+import { add, rotate, subtract } from '../src/models/shapes'
 
 describe('grid dimensions and snapping', () => {
   it('starts with the MX quarter pitch and snapping disabled', () => {
@@ -53,6 +53,24 @@ describe('grid dimensions and snapping', () => {
       expect(again.y).toBeCloseTo(expected.y, 9)
     },
   )
+
+  it('snaps to a rotated lattice translated away from world zero', () => {
+    const settings = {
+      grid: setPreset(initialGrid, 'choc1').merge({ divisions: 10, snap: true }),
+      angle: 31,
+      origin: { x: -13.3, y: 6.75 },
+    }
+    const target = add(settings.origin, rotate({ x: -5.1, y: 8.7 }, settings.angle))
+    const expected = add(settings.origin, rotate({ x: -5.4, y: 8.5 }, settings.angle))
+    const anchor = { x: 22.5, y: -5.1 }
+    const world = snapPoint(target, settings)
+    const viaDelta = add(anchor, snapDelta(anchor, subtract(target, anchor), settings))
+    expect(snapPoint(settings.origin, settings)).toEqual(settings.origin)
+    expect(world.x).toBeCloseTo(expected.x, 9)
+    expect(world.y).toBeCloseTo(expected.y, 9)
+    expect(viaDelta.x).toBeCloseTo(expected.x, 9)
+    expect(viaDelta.y).toBeCloseTo(expected.y, 9)
+  })
 })
 
 function controls() {

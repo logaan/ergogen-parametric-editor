@@ -127,7 +127,7 @@ function dragGeometry(
     return movement && resizeKey(key, movement, corner)
   }
   if (drag.kind === 'move') {
-    const movement = snappedMovement(drag.key, delta, settings)
+    const movement = snappedMovement(settings?.pivot ?? drag.key, delta, settings)
     return movement && moveKey(drag.key, movement)
   }
   const start = drag.origin.world

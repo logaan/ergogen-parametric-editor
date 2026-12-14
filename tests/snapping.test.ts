@@ -75,6 +75,18 @@ describe('key pointer snapping', () => {
     const disabled = { grid: grid.set('snap', false), angle: 0 }
     expect(pointer(drag, { x: 1, y: 1 }, disabled).preview).toEqual({ x: 6, y: 6 })
   })
+
+  it('snaps a grouped move by its pivot even when the grabbed key is off the grid', async () => {
+    const pivot = { x: 3, y: 16.5 }
+    const active = { ...settings, origin: pivot, pivot }
+    const drag = { pointerId: 1, origin, key, kind: 'move' } as const
+    expect(pointer(drag, { x: 1.5, y: 1.75 }, active).transform).not.toHaveBeenCalled()
+    const moved = pointer(drag, { x: 3.2, y: 3.1 }, active)
+    expect(moved.preview).toEqual({ x: 8, y: 12 })
+    const selection = moved.board.keys.map(point => ['keys', point.name])
+    const output = await generate(changeKeys(config, moved.board, selection, key, moved.preview!).toJS())
+    expect(output.keys.map(({ x, y }) => ({ x, y }))).toEqual([{ x: 8, y: 12 }, { x: 8, y: 31 }])
+  })
 })
 
 function keyboard(position: Key, options: SnapGrid, pending?: Vector) {
@@ -109,7 +121,7 @@ describe('keyboard snapping', () => {
     expect(first.move.mock.calls[0][0]).toMatchObject({ x: -2, y: expect.closeTo(0, 12) })
     const next = keyboard(position, options, { x: -2, y: 0 })
     next.execute('nudgeArrowUpfalse')
-    expect(next.move.mock.calls[0][0]).toMatchObject({ x: -3, y: expect.closeTo(0, 12) })
+    expect(next.move.mock.calls[0][0]).toMatchObject({ x: expect.closeTo(-3, 12), y: expect.closeTo(0, 12) })
     const major = keyboard(position, options)
     major.execute('nudgeArrowUptrue')
     expect(major.move.mock.calls[0][0]).toMatchObject({ x: -5, y: expect.closeTo(0, 12) })
@@ -121,6 +133,19 @@ describe('keyboard snapping', () => {
     rounded.execute('nudgeArrowLeftfalse')
     expect(rounded.move.mock.calls[0][0].x).toBeCloseTo(-5.0001, 8)
     expect(rounded.move.mock.calls[0][0].y).toBe(0)
+  })
+
+  it('steps from the selected origin and keeps it fixed across queued moves', () => {
+    const position = { ...key, x: -7, y: 2, r: 90 }
+    const options = { grid: grid.set('height', 12), angle: 90, origin: position }
+    const first = keyboard(position, options)
+    first.execute('nudgeArrowUpfalse')
+    expect(first.move.mock.calls[0][0]).toMatchObject({ x: -3, y: expect.closeTo(0, 12) })
+    const next = keyboard(position, options, { x: -3, y: 4 })
+    next.execute('nudgeArrowUpfalse')
+    expect(next.move.mock.calls[0][0]).toMatchObject({ x: expect.closeTo(-3, 12), y: expect.closeTo(0, 12) })
+    next.execute('nudgeArrowUptrue')
+    expect(next.move.mock.calls[1][0]).toMatchObject({ x: expect.closeTo(-9, 12), y: expect.closeTo(0, 12) })
   })
 
   it('keeps S for snapping and modifier-S for downloading', () => {
