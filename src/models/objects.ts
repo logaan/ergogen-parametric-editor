@@ -103,14 +103,16 @@ export function workspacePath(config: Config, area: Workspace): Path {
 
 function newOutline(config: Config, board: Board): Change {
   const path = ['outlines', unique(config.get('outlines'), 'outline'), 0]
-  const key = board.keys.first()!
+  const key = board.keys.first()
+  const width = Math.max(1, key?.width ?? 18)
+  const height = Math.max(1, key?.height ?? 18)
   return {
     path,
     config: write(config, path, {
       what: 'rectangle',
       where: true,
-      size: [key.width, key.height],
-      corner: 1,
+      size: [width, height],
+      corner: Math.min(1, width / 4, height / 4),
     }),
   }
 }
@@ -195,11 +197,12 @@ function primitive(board: Board, kind: string) {
   const what = kind
   if (kind === 'rectangle') return { what, where, size: [22, 18], corner: 1 }
   if (kind === 'circle') return { what, where, radius: 6 }
-  if (kind === 'hull' && board.keys.size >= 3)
+  if (kind === 'hull')
     return {
       what,
       points: board.keys.map((k) => k.name).toArray(),
       concavity: 50,
+      symmetric: board.keys.size >= 3,
     }
   const points = [
     [-12, -12],
