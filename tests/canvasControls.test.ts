@@ -21,7 +21,7 @@ function renderCanvas(
   orderedKeys?: List<Key>,
   selected?: Key,
   companions?: List<Companion>,
-  layers: Pick<Partial<ComponentProps<typeof Canvas>>, 'faded' | 'outlined' | 'hidden' | 'visibility'> = {},
+  layers: Pick<Partial<ComponentProps<typeof Canvas>>, 'faded' | 'outlined' | 'hidden' | 'visibility' | 'gridPose'> = {},
 ) {
   const grid = initialGrid.set('expanded', expanded)
   const viewport = initialViewport.set('flipped', flipped)
@@ -66,11 +66,18 @@ it('groups selection, grid settings and zoom in that order', () => {
   )
   expect(markup).not.toContain('Show grid')
   expect(markup).not.toContain('Snap to grid')
-  expect(markup).toContain('board-grid-margin')
+  expect(markup).not.toContain('board-grid-major')
   expect(renderCanvas(true)).not.toMatch(/Major grid preset|Grid width|Grid height/)
   expect(renderCanvas(true)).toMatch(
     /id="canvas-grid-settings".*Show grid.*Snap to grid/,
   )
+})
+
+it('renders the grid at the entered zone anchor', () => {
+  const gridPose = { x: 18, y: -17, r: 25 }
+  const markup = renderCanvas(false, false, false, undefined, undefined, undefined, undefined, { gridPose })
+  expect(markup).toContain('translate(18,17) rotate(-25)')
+  expect(markup).toContain('board-grid-margin')
 })
 
 it('describes the visibility shortcut and reflects all four layer states', () => {

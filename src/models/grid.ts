@@ -50,8 +50,8 @@ export function focusedGrid(grid: Grid, board: Board, focus: Path, comparing = f
   return grid.merge(board.gridSizes.get(zone, board.gridSizes.get('', {})), { anchor })
 }
 
-export function gridPose(grid: Grid, placement?: Placement): Pose {
-  if (!grid.anchor) return { x: 0, y: 0, r: 0 }
+export function gridPose(grid: Grid, placement?: Placement): Pose | undefined {
+  if (!grid.anchor) return
   return { ...toWorkspace(grid.anchor, placement), r: grid.anchor.r + (placement?.angle ?? 0) }
 }
 

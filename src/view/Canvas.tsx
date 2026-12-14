@@ -684,7 +684,7 @@ function MajorGrid({
 }
 
 function BoardGrid({
-  pose = { x: 0, y: 0, r: 0 },
+  pose,
   frame,
   zoom,
   grid,
@@ -694,6 +694,7 @@ function BoardGrid({
   zoom: number
   grid: Grid
 }>) {
+  if (!pose) return null
   const extent = Math.max(frame.width, frame.height)
   const reach = extent * 32
   const local = rotate({ x: frame.x - pose.x, y: frame.y - pose.y }, -(pose.r ?? 0))
@@ -784,6 +785,7 @@ function PlanCanvas({
 }: Omit<Props, 'caseView'> & { caseControl?: React.ReactNode }) {
   const shared = !!companions?.size
   const empty = emptyBoard(board)
+  const visibleGrid = viewport.grid ? gridPose : undefined
   const transform = boardTransform(pose)
   const layers = canvasVisibility(hidden, faded, outlined)
   const frame = viewFrame(
@@ -796,7 +798,7 @@ function PlanCanvas({
     <section
       data-area={area}
       className="board-canvas"
-      data-grid={viewport.grid}
+      data-grid={!!visibleGrid}
       data-grid-settings={grid.expanded}
       data-mode={viewport.mode}
       data-drag={viewport.drag?.kind}
@@ -830,14 +832,7 @@ function PlanCanvas({
               <stop offset="1" stopColor="#f3f0ea" />
             </linearGradient>
           </defs>
-          {viewport.grid && (
-            <BoardGrid
-              pose={gridPose}
-              frame={frame}
-              zoom={viewport.zoom}
-              grid={grid}
-            />
-          )}
+          <BoardGrid pose={visibleGrid} frame={frame} zoom={viewport.zoom} grid={grid} />
           <g data-scene-bounds="true">
             {companions?.map((companion) => (
               <CompanionBoard key={companion.id} companion={companion} viewport={viewport} onActivate={onActivate} />

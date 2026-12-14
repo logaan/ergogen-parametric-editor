@@ -17,7 +17,7 @@ export function GridControls({ grid, handlers, visible, onGrid }: PanelProps) {
       <div className="canvas-grid-toggles">
         <button
           type="button"
-          title="Toggle grid (G)"
+          title="Show the grid inside entered zones (G)"
           aria-keyshortcuts="G"
           aria-pressed={visible}
           onClick={onGrid}
