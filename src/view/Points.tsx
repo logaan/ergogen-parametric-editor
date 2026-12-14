@@ -2,11 +2,11 @@ import {
   Cable, Columns3, Crosshair, FlipHorizontal2, Grid2X2, MousePointer2, Plus, Rows3, Tag, X,
 } from 'lucide-react'
 import type { SVGProps } from 'react'
-import { dragSpin, pointAction, pointDrag, type pointsHandlers } from '../controllers/points'
+import type { pointsHandlers } from '../controllers/points'
 import type { ToolProps } from '../controllers/tools'
 import {
-  anchorPose, canSetColumnField, groupKeys, groupPivot, mirrorAngle, mirrorScope, pointGroup,
-  referenceKeys, rotation,
+  canSetColumnField, dragSpin, mirrorAngle, mirrorScope, pointAction, pointGroup,
+  pointSelectionKeys, pointSelectionPivot, referenceKeys, rotation, type PointDrag,
 } from '../models/points'
 import { keysFrame, padFrame } from '../models/transform'
 import './points.css'
@@ -26,7 +26,7 @@ const instructions = {
 
 export function PointsTools({ config, path, tool, handlers }: Props) {
   const group = pointGroup(path)
-  const action = pointAction(tool)
+  const action = pointAction(tool.action)
   const metadata = action === 'tags' || action === 'bind'
   return <div className="points-tools" onKeyDown={handlers.onKeyDown}>
     <button type="button" title="Select points" aria-label="Select points" aria-pressed={!action} onClick={handlers.onAction}><MousePointer2 /></button>
@@ -57,17 +57,18 @@ export function PointsTools({ config, path, tool, handlers }: Props) {
 
 function Group({ props, events }: { props: Props, events: Events }) {
   const { board, path, tool } = props
-  const keys = groupKeys(board, path)
+  const keys = pointSelectionKeys(board, path, tool.selection)
   const frame = keysFrame(keys)
-  const pivot = groupPivot(board, path)
-  const drag = pointDrag(tool)
+  const pivot = pointSelectionPivot(board, path, tool.selection)
+  const drag = tool.drag as PointDrag | undefined
   if (!frame || !pivot) return null
   const left = frame.x - frame.width / 2
   const top = -frame.y - frame.height / 2
   const { spin, dx, dy } = preview(drag)
-  const anchor = pointGroup(path).scope === 'zone'
+  const anchor = tool.selection.size < 2 && pointGroup(path).scope === 'zone'
+  const ghost = drag?.kind && drag.kind !== 'mirror'
   return <g className="points-group" transform={`translate(${dx},${dy}) rotate(${-spin} ${pivot.x} ${-pivot.y})`}>
-    {drag && drag.kind !== 'mirror' && keys.map(key => <rect className="points-ghost" key={key.name}
+    {keys.map(key => <rect className={ghost ? 'points-ghost' : 'points-member'} key={key.name}
       x={-key.width / 2} y={-key.height / 2} width={key.width} height={key.height} rx={1.5}
       transform={`translate(${key.x},${-key.y}) rotate(${-key.r})`} />)}
     <rect className="points-group-frame" x={left - 1.6} y={top - 1.6}
@@ -85,7 +86,7 @@ function Group({ props, events }: { props: Props, events: Events }) {
   </g>
 }
 
-function preview(drag: ReturnType<typeof pointDrag>) {
+function preview(drag: PointDrag | undefined) {
   if (!drag || drag.kind === 'mirror') return { spin: 0, dx: 0, dy: 0 }
   if (drag.kind === 'rotate' || drag.kind === 'splay') return { spin: dragSpin(drag), dx: 0, dy: 0 }
   return { spin: 0, dx: drag.end.x - drag.start.x, dy: drag.start.y - drag.end.y }
@@ -93,7 +94,7 @@ function preview(drag: ReturnType<typeof pointDrag>) {
 
 function Mirror({ props, events }: { props: Props, events: Events }) {
   const { board, path, tool } = props
-  const drag = pointDrag(tool)
+  const drag = tool.drag as PointDrag | undefined
   const angle = mirrorAngle(board, path)
   const axis = drag?.kind === 'mirror'
     ? rotation(drag.end, -angle).x
@@ -113,7 +114,7 @@ function Mirror({ props, events }: { props: Props, events: Events }) {
 
 function Placement({ props, events }: { props: Props, events: Events }) {
   const { config, board, path, tool } = props
-  const action = pointAction(tool)
+  const action = pointAction(tool.action)
   if (!action || action === 'bind' || action === 'tags') return null
   const zone = pointGroup(path).zone
   const references = action === 'anchor' && zone ? referenceKeys(config, board, zone) : []
@@ -132,7 +133,7 @@ function Placement({ props, events }: { props: Props, events: Events }) {
 
 export function Points(props: Props) {
   const { tool, handlers } = props
-  const action = pointAction(tool)
+  const action = pointAction(tool.action)
   const events: Events = {
     onPointerDown: handlers.onPointerDown,
     onPointerMove: handlers.onPointerMove,

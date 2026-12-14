@@ -84,6 +84,7 @@
 
 .points-group-frame,
 .points-ghost,
+.points-member,
 .points-rotate-stem {
   fill: none;
   stroke: var(--points-accent);
@@ -99,6 +100,11 @@
 
 .points-ghost {
   fill: #ec71392a;
+}
+
+.points-member {
+  fill: #e9713911;
+  stroke-opacity: .7;
 }
 
 .points-handle rect,

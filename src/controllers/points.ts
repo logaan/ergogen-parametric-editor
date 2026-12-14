@@ -1,25 +1,14 @@
 import type { FormEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
-  anchorPose, changeColumnField, createColumn, createPointZone, createRow, groupPivot, groupTransform,
-  mirrorAt, placeAnchor, pointGroup, pointMetadata, referenceKeys, rotation,
-  type ColumnField, type PointChange,
+  anchorPose, changeColumnField, createColumn, createPointZone, createRow, dragSpin,
+  mirrorAt, placeAnchor, pointAction, pointGroup, pointSelectionMetadata, pointSelectionPivot,
+  pointSelectionTransform, referenceKeys, rotation, type PointAction, type PointChange,
+  type PointDrag, type PointHandle,
 } from '../models/points'
-import { rotateKey, type Vector } from '../models/transform'
-import type { Tool, ToolProps } from './tools'
+import type { Vector } from '../models/transform'
+import type { ToolProps } from './tools'
 
-export const pointActions = ['zone', 'point', 'anchor', 'mirror', 'spread', 'stagger', 'splay', 'tags', 'bind'] as const
-type Action = typeof pointActions[number]
-type Handle = 'move' | 'rotate' | 'mirror' | ColumnField
-type Drag = Readonly<{ kind: Handle, pointerId: number, start: Vector, end: Vector, pivot: Vector, scale: number }>
-
-export function pointAction(tool: Tool) {
-  return pointActions.find(action => tool.action === 'points-' + action)
-}
-
-export function pointDrag(tool: Tool) {
-  const drag = tool.drag as Drag | undefined
-  return drag
-}
+export { pointActions } from '../models/points'
 
 const dragModes = new Set<string>(['mirror', 'spread', 'stagger', 'splay'])
 
@@ -32,20 +21,18 @@ function pointer(event: PointerEvent<SVGElement>) {
 
 const difference = (start: Vector, end: Vector) => ({ x: end.x - start.x, y: end.y - start.y })
 
-export function dragSpin(drag: Drag) {
-  return rotateKey({ ...drag.pivot, r: 0 } as Parameters<typeof rotateKey>[0], drag.start, drag.end).r ?? 0
-}
-
-function fieldDelta(drag: Drag, angle: number) {
+function fieldDelta(drag: PointDrag, angle: number) {
   if (drag.kind === 'splay') return dragSpin(drag)
   const aligned = rotation(difference(drag.start, drag.end), -angle)
   return drag.kind === 'spread' ? aligned.x : aligned.y
 }
 
-function dragCommit({ config, board, path }: ToolProps, drag: Drag): PointChange | undefined {
+function dragCommit({ config, board, path, tool }: ToolProps, drag: PointDrag): PointChange | undefined {
   if (drag.kind === 'mirror') return mirrorAt(config, board, path, drag.end)
-  if (drag.kind === 'move') return groupTransform(config, board, path, drag.pivot, difference(drag.start, drag.end), 0)
-  if (drag.kind === 'rotate') return groupTransform(config, board, path, drag.pivot, { x: 0, y: 0 }, dragSpin(drag))
+  if (drag.kind === 'move')
+    return pointSelectionTransform(config, board, path, tool.selection, drag.pivot, difference(drag.start, drag.end), 0)
+  if (drag.kind === 'rotate')
+    return pointSelectionTransform(config, board, path, tool.selection, drag.pivot, { x: 0, y: 0 }, dragSpin(drag))
   const zone = pointGroup(path).zone ?? ''
   const angle = anchorPose(board, zone)?.r ?? 0
   return changeColumnField(config, board, path, drag.kind, fieldDelta(drag, angle))
@@ -53,7 +40,8 @@ function dragCommit({ config, board, path }: ToolProps, drag: Drag): PointChange
 
 export function pointsHandlers(props: ToolProps) {
   const { config, board, path, tool, setTool, commit } = props
-  const action = pointAction(tool)
+  const action = pointAction(tool.action)
+  const drag = tool.drag as PointDrag | undefined
   const group = pointGroup(path)
 
   function submit(create: () => PointChange | undefined) {
@@ -67,12 +55,12 @@ export function pointsHandlers(props: ToolProps) {
   }
 
   function onAction(event: MouseEvent<HTMLButtonElement>) {
-    const requested = event.currentTarget.dataset.action as Action | undefined
+    const requested = event.currentTarget.dataset.action as PointAction | undefined
     setTool(tool.merge({ action: requested && requested !== action ? 'points-' + requested : '', drag: undefined, error: '' }))
   }
 
-  function begin(event: PointerEvent<SVGElement>, kind: Handle, position: Vector, scale: number) {
-    const pivot = groupPivot(board, path) ?? position
+  function begin(event: PointerEvent<SVGElement>, kind: PointHandle, position: Vector, scale: number) {
+    const pivot = pointSelectionPivot(board, path, tool.selection) ?? position
     event.currentTarget.setPointerCapture(event.pointerId)
     setTool(tool.merge({ drag: { kind, pointerId: event.pointerId, start: position, end: position, pivot, scale }, error: '' }))
   }
@@ -87,20 +75,19 @@ export function pointsHandlers(props: ToolProps) {
   }
 
   function onPointerDown(event: PointerEvent<SVGElement>) {
-    if (event.button !== 0 || pointDrag(tool)) return
+    if (event.button !== 0 || drag) return
     const located = pointer(event)
     if (!located) return
     const { position, scale } = located
-    const handle = event.currentTarget.dataset.pointsHandle as Handle | undefined
+    const handle = event.currentTarget.dataset.pointsHandle as PointHandle | undefined
     event.stopPropagation()
     event.preventDefault()
     if (handle) return begin(event, handle, position, scale)
-    if (action && dragModes.has(action)) return begin(event, action as Handle, position, scale)
+    if (action && dragModes.has(action)) return begin(event, action as PointHandle, position, scale)
     submit(() => place(position, event.currentTarget.dataset.pointsRef))
   }
 
   function onPointerMove(event: PointerEvent<SVGElement>) {
-    const drag = pointDrag(tool)
     if (drag?.pointerId !== event.pointerId) return
     const position = pointer(event)?.position
     if (!position) return
@@ -109,7 +96,6 @@ export function pointsHandlers(props: ToolProps) {
   }
 
   function onPointerUp(event: PointerEvent<SVGElement>) {
-    const drag = pointDrag(tool)
     if (drag?.pointerId !== event.pointerId) return
     event.stopPropagation()
     const end = pointer(event)?.position ?? drag.end
@@ -122,13 +108,13 @@ export function pointsHandlers(props: ToolProps) {
   }
 
   function onPointerCancel(event: PointerEvent<SVGElement>) {
-    if (pointDrag(tool)?.pointerId !== event.pointerId) return
+    if (drag?.pointerId !== event.pointerId) return
     event.stopPropagation()
     setTool(tool.set('drag', undefined))
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || (!action && !pointDrag(tool))) return
+    if (event.key !== 'Escape' || (!action && !drag)) return
     event.stopPropagation()
     event.preventDefault()
     setTool(tool.merge({ action: '', drag: undefined, error: '' }))
@@ -138,7 +124,7 @@ export function pointsHandlers(props: ToolProps) {
     event.preventDefault()
     if (action !== 'tags' && action !== 'bind') return
     const value = String(new FormData(event.currentTarget).get('metadata') ?? '').trim()
-    submit(() => pointMetadata(config, path, action, value))
+    submit(() => pointSelectionMetadata(config, path, tool.selection, action, value))
   }
 
   return {

@@ -7,7 +7,28 @@ import { entries, unique, write, type Path } from './tree'
 export type Pose = Vector & { r: number }
 export type PointChange = Readonly<{ config: Config, path: Path }>
 export type ColumnField = 'spread' | 'stagger' | 'splay'
+export const pointActions = ['zone', 'point', 'anchor', 'mirror', 'spread', 'stagger', 'splay', 'tags', 'bind'] as const
+export type PointAction = typeof pointActions[number]
+export type PointHandle = 'move' | 'rotate' | 'mirror' | ColumnField
+export type PointDrag = Readonly<{
+  kind: PointHandle
+  pointerId: number
+  start: Vector
+  end: Vector
+  pivot: Vector
+  scale: number
+}>
 type Group = { scope: 'all' | 'zone' | 'column' | 'row' | 'key', path: Path, zone?: string, column?: string, row?: string }
+
+export function pointAction(value: string) {
+  return pointActions.find(action => value === 'points-' + action)
+}
+
+export function dragSpin({ pivot, start, end }: PointDrag) {
+  const a = Math.atan2(start.y - pivot.y, start.x - pivot.x)
+  const b = Math.atan2(end.y - pivot.y, end.x - pivot.x)
+  return ((b - a) * 180 / Math.PI + 540) % 360 - 180
+}
 
 export function rotation(point: Vector, degrees: number): Vector {
   const angle = degrees * Math.PI / 180
@@ -54,6 +75,25 @@ export function groupPivot(board: Board, path: Path): Vector | undefined {
     if (anchor) return anchor
   }
   return keysFrame(groupKeys(board, path))
+}
+
+function selectedGroups(path: Path, selection: List<Path>) {
+  const groups = selection.filter(item => item[0] === 'points').map(pointGroup).filter(group => group.scope !== 'all')
+  if (groups.size < 2) return List([pointGroup(path)])
+  return groups.groupBy(group => List(group.path)).valueSeq().map(entries => entries.first()!).toList()
+}
+
+export function pointSelectionKeys(board: Board, path: Path, selection: List<Path>) {
+  const keys = selectedGroups(path, selection).flatMap(group => groupKeys(board, group.path))
+  return keys.groupBy(key => List(keyPath(key))).valueSeq().map(matches =>
+    matches.find(key => !key.mirrored) ?? matches.first()!,
+  ).toList()
+}
+
+export function pointSelectionPivot(board: Board, path: Path, selection: List<Path>): Vector | undefined {
+  return selectedGroups(path, selection).size === 1
+    ? groupPivot(board, path)
+    : keysFrame(pointSelectionKeys(board, path, selection))
 }
 
 export function createPointZone(config: Config, board: Board, position: Vector, individual: boolean): PointChange {
@@ -139,11 +179,22 @@ export function groupTransform(
   const group = pointGroup(path)
   if (group.scope === 'zone' && group.zone)
     return { config: moveZone(config, board, group.zone, delta, spin), path: group.path }
-  const moved = groupKeys(board, path).reduce((changed, key) => {
+  return { config: transformPoints(config, groupKeys(board, path), pivot, delta, spin), path: group.path }
+}
+
+function transformPoints(config: Config, keys: List<Key>, pivot: Vector, delta: Vector, spin: number): Config {
+  return keys.reduce((changed, key) => {
     const relative = rotation({ x: key.x - pivot.x, y: key.y - pivot.y }, spin)
     return transformKey(changed, key, { x: pivot.x + relative.x + delta.x, y: pivot.y + relative.y + delta.y, r: key.r + spin })
   }, config)
-  return { config: moved, path: group.path }
+}
+
+export function pointSelectionTransform(
+  config: Config, board: Board, path: Path, selection: List<Path>, pivot: Vector, delta: Vector, spin: number,
+): PointChange {
+  if (selectedGroups(path, selection).size === 1) return groupTransform(config, board, path, pivot, delta, spin)
+  const keys = pointSelectionKeys(board, path, selection)
+  return { config: transformPoints(config, keys, pivot, delta, spin), path }
 }
 
 function previousZoneNames(config: Config, zone: string) {
@@ -231,4 +282,13 @@ export function pointMetadata(
     return { config: write(config, destination, tags.includes(value) ? tags : tags.push(value)), path: destination }
   }
   return { config: write(config, tag, true), path: destination }
+}
+
+export function pointSelectionMetadata(
+  config: Config, path: Path, selection: List<Path>, field: 'tags' | 'bind', value: string,
+): PointChange {
+  const groups = selectedGroups(path, selection)
+  if (groups.size === 1) return pointMetadata(config, path, field, value)
+  const changed = groups.reduce((next, group) => pointMetadata(next, group.path, field, value).config, config)
+  return { config: changed, path }
 }

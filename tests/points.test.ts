@@ -2,10 +2,11 @@ import engine from 'ergogen'
 import { List, OrderedMap } from 'immutable'
 import { describe, expect, it } from 'vitest'
 import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/pointsEngine'
-import { read, type Board, type Config } from '../src/models/design'
+import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
   anchorPose, changeColumnField, createColumn, createPointZone, createRow, groupTransform,
-  mirrorAt, placeAnchor, referenceKeys,
+  mirrorAt, placeAnchor, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
+  pointSelectionTransform, referenceKeys,
 } from '../src/models/points'
 import { templates } from '../src/models/templates'
 
@@ -114,5 +115,53 @@ describe('stock points edits', () => {
     const { points, units } = read(templates.get('Corney Island')!).toJS()
     const result = await engine.process({ points, units }, { debug: true })
     expect(pointAnchors(result).map(([name]) => name)).toContain('corne_screw_1')
+  })
+})
+
+describe('multiple selected points', () => {
+  const config = read(`
+points:
+  zones:
+    base:
+      columns:
+        left:
+        right:
+        extra:
+  mirror: 60
+`)
+
+  it('moves and rotates the complete group around its shared center', async () => {
+    const board = await build(config)
+    const picked = board.keys.filter(key => ['base_left', 'base_right'].includes(key.name))
+    const selection = picked.map(keyPath)
+    const path = selection.last()!
+    const pivot = pointSelectionPivot(board, path, selection)!
+    const result = pointSelectionTransform(config, board, path, selection, pivot, { x: 5, y: 4 }, 90)
+    const after = await build(result.config)
+    expect(result.path).toEqual(path)
+    expect(pointSelectionKeys(board, path, selection).size).toBe(2)
+    for (const before of picked) {
+      const key = after.keys.find(key => key.name === before.name)!
+      expect(key.x).toBeCloseTo(pivot.x + 5, 3)
+      expect(key.y).toBeCloseTo(before.x - pivot.x + 4, 3)
+      expect(key.r).toBeCloseTo(90, 3)
+    }
+    expect(after.keys.find(key => key.name === 'base_extra')?.x).toBeCloseTo(38, 3)
+  })
+
+  it('applies binding and tags to each selected point and retains the selection path', async () => {
+    const board = await build(config)
+    const selection = board.keys.filter(key => ['base_left', 'base_extra'].includes(key.name)).map(keyPath)
+    const path = selection.last()!
+    const tagged = pointSelectionMetadata(config, path, selection, 'tags', 'switch')
+    const bound = pointSelectionMetadata(tagged.config, path, selection, 'bind', '1,2,3,4')
+    expect(bound.path).toEqual(path)
+    for (const target of selection) {
+      expect(bound.config.getIn([...target, 'tags', 'switch'])).toBe(true)
+      expect(bound.config.getIn([...target, 'bind'])).toEqual(List([1, 2, 3, 4]))
+    }
+    const untouched = keyPath(board.keys.find(key => key.name === 'base_right')!)
+    expect(bound.config.getIn([...untouched, 'tags'])).toBeUndefined()
+    expect((await build(bound.config)).keys.size).toBe(board.keys.size)
   })
 })
