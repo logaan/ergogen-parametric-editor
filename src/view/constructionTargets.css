@@ -1,0 +1,66 @@
+.construction-target {
+  outline: none;
+  cursor: pointer;
+}
+
+.construction-target-box {
+  fill: #fffdfa;
+  stroke: #78746a;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+}
+
+.construction-target-leader {
+  fill: none;
+  stroke: #9a968c;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.construction-target-label {
+  fill: #565249;
+  font:
+    500 2.65px 'IBM Plex Mono',
+    'SFMono-Regular',
+    Consolas,
+    monospace;
+  pointer-events: none;
+}
+
+.board-drawing[data-flipped] .construction-target-label {
+  transform: scaleX(-1);
+}
+
+.construction-target:is(:hover, :focus-visible, [aria-pressed='true'])
+  .construction-target-box {
+  fill: #fff1eb;
+  stroke: #c64117;
+  stroke-width: 1.5px;
+}
+
+.construction-target:is(:hover, :focus-visible, [aria-pressed='true'])
+  .construction-target-label {
+  fill: #a73313;
+}
+
+.board-canvas[data-mode='pan'] .construction-target {
+  cursor: grab;
+}
+
+.construction-target-end {
+  fill: #78746a;
+  pointer-events: none;
+}
+
+.construction-target:is(:hover, :focus-visible, [aria-pressed='true'])
+  .construction-target-leader {
+  stroke: #c64117;
+  stroke-width: 1.6px;
+}
+
+.construction-target:is(:hover, :focus-visible, [aria-pressed='true'])
+  .construction-target-end {
+  fill: #c64117;
+}
