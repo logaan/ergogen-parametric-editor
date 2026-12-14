@@ -49,16 +49,26 @@ export function Header({
         >
           <CircleHelp />
         </button>
-        <button onClick={onNew}>
+        <button onClick={onNew} title="New board (N)">
           <FilePlus2 />
           New
         </button>
-        <label className="open">
+        <label className="open" title="Open configuration (Mod+O)">
           <Upload />
           Open
-          <input type="file" accept=".yaml,.yml,.json" onChange={onUpload} />
+          <input
+            type="file"
+            title="Open configuration (Mod+O)"
+            accept=".yaml,.yml,.json"
+            onChange={onUpload}
+          />
         </label>
-        <button disabled={disabled} className="primary" onClick={onDownload}>
+        <button
+          disabled={disabled}
+          className="primary"
+          title="Download configuration (Mod+S)"
+          onClick={onDownload}
+        >
           <Download />
           Download
         </button>

@@ -29,21 +29,21 @@ export function PointsTools({ config, path, tool, handlers }: Props) {
   const action = pointAction(tool.action)
   return <div className="points-tool-panel" onKeyDown={handlers.onKeyDown}>
     <div className="points-tools" role="toolbar" aria-label="Point tools">
-    <button type="button" title="Select points" aria-label="Select points" aria-pressed={!action} onClick={handlers.onAction}><MousePointer2 /></button>
-    <button type="button" data-action="zone" aria-pressed={action === 'zone'} onClick={handlers.onAction}><Grid2X2 />Zone</button>
-    <button type="button" data-action="point" aria-pressed={action === 'point'} onClick={handlers.onAction}><Plus />Point</button>
-    <button type="button" disabled={!group.zone} onClick={handlers.addColumn}><Columns3 />Column</button>
-    <button type="button" disabled={!group.zone} onClick={handlers.addRow}><Rows3 />Row</button>
+    <button type="button" title="Select points (V)" aria-label="Select points" aria-pressed={!action} onClick={handlers.onAction}><MousePointer2 /></button>
+    <button type="button" data-action="zone" title="Place a zone (Z)" aria-pressed={action === 'zone'} onClick={handlers.onAction}><Grid2X2 />Zone</button>
+    <button type="button" data-action="point" title="Place a standalone point" aria-pressed={action === 'point'} onClick={handlers.onAction}><Plus />Point</button>
+    <button type="button" disabled={!group.zone} title="Add a column (Shift+C)" onClick={handlers.addColumn}><Columns3 />Column</button>
+    <button type="button" disabled={!group.zone} title="Add a row (Shift+R)" onClick={handlers.addRow}><Rows3 />Row</button>
     <span className="points-divider" />
-    <button type="button" data-action="anchor" disabled={!group.zone} aria-pressed={action === 'anchor'} onClick={handlers.onAction}><Crosshair />Anchor</button>
-    <button type="button" data-action="mirror" aria-pressed={action === 'mirror'} onClick={handlers.onAction}><FlipHorizontal2 />Mirror</button>
+    <button type="button" data-action="anchor" title={instructions.anchor} disabled={!group.zone} aria-pressed={action === 'anchor'} onClick={handlers.onAction}><Crosshair />Anchor</button>
+    <button type="button" data-action="mirror" title={instructions.mirror} aria-pressed={action === 'mirror'} onClick={handlers.onAction}><FlipHorizontal2 />Mirror</button>
     {(['spread', 'stagger', 'splay'] as const).map(field => <button
-      key={field} type="button" data-action={field} aria-pressed={action === field}
+      key={field} type="button" data-action={field} title={instructions[field]} aria-pressed={action === field}
       disabled={!canSetColumnField(config, path, field)} onClick={handlers.onAction}
     >{field[0].toUpperCase() + field.slice(1)}</button>)}
     <span className="points-divider" />
-    <button type="button" data-action="tags" aria-pressed={action === 'tags'} onClick={handlers.onAction}><Tag />Tag</button>
-    <button type="button" data-action="bind" aria-pressed={action === 'bind'} onClick={handlers.onAction}><Cable />Bind</button>
+    <button type="button" data-action="tags" title="Tag selected points" aria-pressed={action === 'tags'} onClick={handlers.onAction}><Tag />Tag</button>
+    <button type="button" data-action="bind" title="Set binding margins for selected points" aria-pressed={action === 'bind'} onClick={handlers.onAction}><Cable />Bind</button>
     </div>
     <PointToolDetails action={action} error={tool.error} handlers={handlers} />
   </div>
@@ -60,9 +60,9 @@ function PointToolDetails({ action, error, handlers }: {
   return <div className="points-tool-details">
     {metadata && <form className="points-metadata" key={action} onSubmit={handlers.onMetadata}>
       <label htmlFor="points-metadata">{action === 'tags' ? 'Tag name' : 'Binding margins'}</label>
-      <input id="points-metadata" name="metadata" required autoFocus placeholder={action === 'tags' ? 'switch' : '1 or 1,2,1,2 mm'} />
-      <button type="submit">Apply</button>
-      <button type="button" title="Cancel" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
+      <input id="points-metadata" name="metadata" title={action === 'tags' ? 'Enter a tag name (Enter to apply, Esc to cancel)' : 'Enter binding margins in mm (Enter to apply, Esc to cancel)'} required autoFocus placeholder={action === 'tags' ? 'switch' : '1 or 1,2,1,2 mm'} />
+      <button type="submit" title="Apply to selected points (Enter)">Apply</button>
+      <button type="button" title="Cancel point tool (Esc)" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
     </form>}
     {hint && <output className="points-hint">{hint}</output>}
     {error && <output className="points-error" role="alert">{error}</output>}
@@ -88,7 +88,7 @@ function Group({ props, events }: { props: Props, events: Events }) {
     <rect className="points-group-frame" x={left - 1.6} y={top - 1.6}
       width={frame.width + 3.2} height={frame.height + 3.2} rx={2.6} />
     <g className="points-handle points-move" data-points-handle="move" {...events}>
-      <title>{anchor ? 'Move zone anchor' : 'Move selection'}</title>
+      <title>{anchor ? 'Move zone anchor (arrow keys to nudge, Shift+arrow keys for larger steps)' : 'Move selection (arrow keys to nudge, Shift+arrow keys for larger steps)'}</title>
       <rect x={pivot.x - 2.4} y={-pivot.y - 2.4} width={4.8} height={4.8} rx={0.7} />
       <path d={`M ${pivot.x - 1.15} ${-pivot.y} h 2.3 M ${pivot.x} ${-pivot.y - 1.15} v 2.3`} />
     </g>
@@ -133,7 +133,9 @@ function Placement({ props, events }: { props: Props, events: Events }) {
   const zone = pointGroup(path).zone
   const references = action === 'anchor' && zone ? referenceKeys(config, board, zone) : []
   return <g className="points-placement">
-    <rect x={-1e7} y={-1e7} width={2e7} height={2e7} className="points-placement-target" {...events} />
+    <rect x={-1e7} y={-1e7} width={2e7} height={2e7} className="points-placement-target" {...events}>
+      <title>{instructions[action]}</title>
+    </rect>
     {Array.from(references, key => <g
       key={key.name} data-points-ref={key.name} className="points-reference"
       transform={`translate(${key.x},${-key.y}) rotate(${-key.r})`} {...events}
@@ -145,8 +147,8 @@ function Placement({ props, events }: { props: Props, events: Events }) {
   </g>
 }
 
-export function Points(props: Props) {
-  const { tool, handlers } = props
+export function Points(props: Props & { showGroup?: boolean; showMirror?: boolean }) {
+  const { tool, handlers, showGroup = true, showMirror = true } = props
   const action = pointAction(tool.action)
   const events: Events = {
     onPointerDown: handlers.onPointerDown,
@@ -156,8 +158,8 @@ export function Points(props: Props) {
     onLostPointerCapture: handlers.onPointerCancel,
   }
   return <g className="points-overlay" onKeyDown={handlers.onKeyDown}>
-    {!!tool.selection.size && <Group props={props} events={events} />}
-    <Mirror props={props} events={events} />
+    {showGroup && !!tool.selection.size && <Group props={props} events={events} />}
+    {showMirror && <Mirror props={props} events={events} />}
     <Placement props={props} events={events} />
     {action && action in instructions && <title>{instructions[action as keyof typeof instructions]}</title>}
   </g>

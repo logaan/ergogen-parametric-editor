@@ -77,6 +77,7 @@ function GalleryActions({
       <button
         type="button"
         className="gallery-start"
+        title="Start an empty YAML configuration"
         data-name={emptyTemplate}
         onClick={onChoose}
         disabled={pending}
@@ -90,7 +91,11 @@ function GalleryActions({
         </span>
         <ArrowRight className="gallery-arrow" aria-hidden="true" />
       </button>
-      <label className="open gallery-upload" data-disabled={pending}>
+      <label
+        className="open gallery-upload"
+        title="Open configuration (Mod+O)"
+        data-disabled={pending}
+      >
         <span className="gallery-action-icon">
           <Upload aria-hidden="true" />
         </span>
@@ -101,6 +106,7 @@ function GalleryActions({
         <ArrowRight className="gallery-arrow" aria-hidden="true" />
         <input
           type="file"
+          title="Open configuration (Mod+O)"
           accept=".yaml,.yml,.json"
           onChange={onUpload}
           disabled={pending}
@@ -133,6 +139,7 @@ export function Gallery({
               <button
                 type="button"
                 className="gallery-return"
+                title="Return to editor (Esc)"
                 onClick={onClose}
                 disabled={disabled}
               >
@@ -175,6 +182,7 @@ export function Gallery({
               <button
                 type="button"
                 className="gallery-card"
+                title={`Open the ${name} example`}
                 key={name}
                 data-name={name}
                 onClick={onChoose}

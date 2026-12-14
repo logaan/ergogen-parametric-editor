@@ -23,12 +23,18 @@ export function Discard({ onDiscard, onCancel }: Props) {
         <button
           type="button"
           ref={focusDiscard}
+          title="Keep editing"
           aria-describedby="discard-title discard-description"
           onClick={onCancel}
         >
           Keep editing
         </button>
-        <button type="button" className="discard-confirm" onClick={onDiscard}>
+        <button
+          type="button"
+          className="discard-confirm"
+          title="Discard unapplied changes"
+          onClick={onDiscard}
+        >
           Discard changes
         </button>
       </div>

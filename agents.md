@@ -9,3 +9,5 @@ Keep models in src/models pure and independent of React, browser events, and UI 
 Use standard Ergogen configuration and the stock engine. Persist designs only through explicit config file upload and download. Keep every stable example covered by tests. Run npm test and npm run build before pushing. Cyclomatic complexity above 7 warns and above 12 fails the build.
 
 Never use popups, modal overlays, dialogs, or browser alert, confirm, and prompt calls. Keep brief confirmations inline in the existing layout. Give other popup-style interactions a dedicated screen with a URL and History API navigation. Support Back and Forward, preserve in-session editor work, and keep design data out of history and URLs. Start new visits on New Board, with Empty YAML Configuration separate from example boards.
+
+Give every interactive control a descriptive native tooltip. Include applicable keyboard bindings in the tooltip and keep it in sync when bindings change.

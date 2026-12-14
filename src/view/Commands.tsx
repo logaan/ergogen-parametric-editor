@@ -84,6 +84,7 @@ function SearchActions({ state, handlers }: Pick<Props, 'state' | 'handlers'>) {
         <input
           autoFocus
           aria-label="Search actions"
+          title="Search actions. Use ↑ or ↓ to move through results, Enter to run, and Esc to go back."
           aria-controls="command-results"
           aria-activedescendant={
             index >= 0 ? 'command-option-' + index : undefined
@@ -128,6 +129,11 @@ function SearchActions({ state, handlers }: Pick<Props, 'state' | 'handlers'>) {
               tabIndex={-1}
               disabled={action.disabled}
               aria-selected={position === index}
+              title={
+                action.shortcut
+                  ? `${action.label} (${action.shortcut})`
+                  : action.label
+              }
               onClick={handlers.onChoose}
             >
               <span className="command-result-name">
@@ -168,6 +174,7 @@ export function Commands({ state, handlers }: Props) {
             className="commands-back"
             autoFocus={!search}
             aria-keyshortcuts="Escape"
+            title="Back (Esc)"
             onClick={handlers.onBack}
           >
             <ArrowLeft aria-hidden="true" /> Back

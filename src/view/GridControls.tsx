@@ -16,6 +16,7 @@ function DimensionField({ grid, handlers, axis }: Props & { axis: Dimension }) {
           type="number"
           inputMode="decimal"
           aria-label={`Grid ${axis} (mm)`}
+          title={`Set grid ${axis} in mm (Enter to apply, Esc to reset)`}
           aria-describedby="canvas-grid-error"
           required
           min={gridDimensionLimits.min}
@@ -60,6 +61,7 @@ export function GridControls({ grid, handlers }: Props) {
         <select
           autoFocus
           aria-label="Major grid preset"
+          title="Choose the major grid spacing"
           value={grid.preset}
           onChange={handlers.onPreset}
           onKeyDown={handlers.onDiscreteKey}
@@ -82,10 +84,14 @@ export function GridControls({ grid, handlers }: Props) {
         <legend>Minor grid spacing</legend>
         <div>
           {[4, 8, 10].map((count) => (
-            <label key={count}>
+            <label
+              key={count}
+              title={`Divide each major grid interval into ${count} parts`}
+            >
               <input
                 type="radio"
                 name="canvas-grid-divisions"
+                title={`Divide each major grid interval into ${count} parts`}
                 value={count}
                 checked={grid.divisions === count}
                 onChange={handlers.onDivisions}

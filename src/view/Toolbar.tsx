@@ -1,4 +1,4 @@
-import { PanelLeft, Undo2, Redo2, Plus, Trash2 } from 'lucide-react'
+import { PanelLeft, Undo2, Redo2 } from 'lucide-react'
 import type { editorHandlers } from '../controllers/editor'
 
 type Props = {
@@ -8,7 +8,6 @@ type Props = {
   modes: React.ReactNode
   tools: React.ReactNode
   handlers: ReturnType<typeof editorHandlers>
-  selected: boolean
   undo: boolean
   redo: boolean
   pending: boolean
@@ -21,7 +20,6 @@ export function Toolbar({
   modes,
   tools,
   handlers,
-  selected,
   undo,
   redo,
   pending,
@@ -42,7 +40,7 @@ export function Toolbar({
         </button>
         <button
           type="button"
-          title="Undo"
+          title="Undo (Mod+Z)"
           disabled={!undo || pending}
           onClick={handlers.undo}
         >
@@ -50,7 +48,7 @@ export function Toolbar({
         </button>
         <button
           type="button"
-          title="Redo"
+          title="Redo (Mod+Shift+Z or Mod+Y)"
           disabled={!redo || pending}
           onClick={handlers.redo}
         >
@@ -60,23 +58,7 @@ export function Toolbar({
         {modes}
         {crumbs}
       </div>
-      {tools ?? (
-        <div className="workspace-tools">
-          <button type="button" onClick={handlers.add} disabled={pending}>
-            <Plus />
-            Add zone
-          </button>
-          <button
-            type="button"
-            onClick={handlers.remove}
-            disabled={!selected || pending}
-            title="Skip selected point"
-          >
-            <Trash2 />
-            Skip point
-          </button>
-        </div>
-      )}
+      {tools}
     </>
   )
 }

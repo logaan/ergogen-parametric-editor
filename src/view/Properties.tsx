@@ -27,6 +27,7 @@ function Extras({ field, handlers, config }: FieldProps) {
         <select
           data-path={encode(field)}
           aria-label="Add property"
+          title="Add a known property"
           value=""
           onChange={handlers.addField}
         >
@@ -39,24 +40,30 @@ function Extras({ field, handlers, config }: FieldProps) {
         </select>
       )}
       <details>
-        <summary>{field[0] === 'units' ? 'Add unit' : 'Custom field'}</summary>
+        <summary
+          title={field[0] === 'units' ? 'Add a unit' : 'Add a custom field'}
+        >
+          {field[0] === 'units' ? 'Add unit' : 'Custom field'}
+        </summary>
         <form data-path={encode(field)} onSubmit={handlers.custom}>
           <input
             required
             name="field"
             aria-label="Property name"
+            title="Name of the new property (Enter to add)"
             placeholder="Name"
           />
           <select
             name="kind"
             aria-label="Type"
+            title="Value type of the new property"
             defaultValue={field[0] === 'units' ? 'number' : 'text'}
           >
             {['text', 'number', 'boolean', 'map', 'list'].map((name) => (
               <option key={name}>{name}</option>
             ))}
           </select>
-          <button title="Add field">
+          <button title="Add field (Enter)">
             <Plus />
           </button>
         </form>
@@ -67,7 +74,11 @@ function Extras({ field, handlers, config }: FieldProps) {
 
 function Scalar({ config, field, handlers }: FieldProps) {
   const value = config.getIn(field)
-  const attrs = { 'aria-label': field.join('.'), 'data-path': encode(field) }
+  const attrs = {
+    'aria-label': field.join('.'),
+    'data-path': encode(field),
+    title: `Edit ${field.join('.')} (Mod+Enter to apply changes)`,
+  }
   const choices = options(config, field)
   const leaf = String(field.at(-1))
   if (typeof value === 'boolean')
@@ -110,6 +121,7 @@ function Convert({ config, field, handlers }: FieldProps) {
       data-path={encode(field)}
       value=""
       aria-label={'Change ' + field.at(-1) + ' type'}
+      title={`Change the value type of ${field.at(-1)}`}
       onChange={handlers.changeType}
     >
       <option disabled value="">
@@ -145,7 +157,7 @@ function Field(props: FieldProps) {
   if (nested)
     return (
       <details className="branch" open={field.length <= props.path.length + 1}>
-        <summary>
+        <summary title={`Expand or collapse ${label}`}>
           <b>{label}</b>
           <small>{value.size}</small>
           <Convert {...props} />
@@ -183,6 +195,7 @@ function Fields(props: FieldProps) {
       {List.isList(value) ? (
         <button
           className="line-action"
+          title="Add an item to this list"
           data-path={encode(field)}
           onClick={handlers.append}
         >
@@ -217,6 +230,7 @@ function Navigation({ config, path, handlers }: Props) {
       {parents.length > 0 && (
         <select
           aria-label="Object"
+          title="Choose an object to inspect"
           value={encode(base)}
           onChange={handlers.navigate}
         >
@@ -231,6 +245,7 @@ function Navigation({ config, path, handlers }: Props) {
       {base.length > 1 && (
         <select
           aria-label="Part"
+          title="Choose a part of this object to inspect"
           value={encode(path)}
           onChange={handlers.navigate}
         >
@@ -269,11 +284,12 @@ function ObjectActions({ config, path, handlers }: Props) {
         >
           <input
             aria-label="Object name"
+            title="Edit the object name (Enter to rename)"
             name="name"
             required
             defaultValue={last}
           />
-          <button title="Rename">
+          <button title="Rename object (Enter)">
             <Check />
           </button>
         </form>
@@ -319,6 +335,7 @@ function Contents(props: Props) {
         {items(config, path).map((child) => (
           <button
             key={child.label}
+            title={`Inspect ${child.label}`}
             data-path={encode(child.path)}
             onClick={handlers.selectObject}
           >
@@ -355,11 +372,16 @@ export function Properties(props: Props & { error: string; busy: boolean }) {
         {(tool.error || error) && <p role="alert">{tool.error || error}</p>}
         <button
           disabled={!tool.edits && !error && !tool.error}
+          title="Reset unapplied property changes"
           onClick={handlers.reset}
         >
           Reset
         </button>
-        <button disabled={!tool.edits} onClick={handlers.apply}>
+        <button
+          disabled={!tool.edits}
+          title="Apply changes (Mod+Enter)"
+          onClick={handlers.apply}
+        >
           Apply changes
         </button>
       </div>

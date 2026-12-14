@@ -107,6 +107,7 @@ function Selection({
                     <input
                       key={values.name + ':' + value}
                       name={field.name}
+                      title={`Set ${(center ? groupLabels[field.name] : field.label).toLowerCase()} (${field.unit}). Enter applies the value. Esc resets it.`}
                       type="number"
                       step="any"
                       min={'minimum' in field ? field.minimum : undefined}
@@ -151,6 +152,7 @@ function YamlEditor({ draft, handlers }: Pick<Props, 'draft' | 'handlers'>) {
         <textarea
           className="inspector-source"
           aria-label="Ergogen YAML"
+          title="Edit Ergogen YAML (Mod+Enter to apply)"
           autoCapitalize="off"
           autoComplete="off"
           spellCheck={false}
@@ -193,7 +195,11 @@ export function Inspector({
         <label className="inspector-scope">
           <span>Scope</span>
           <span className="inspector-scope-select">
-            <select value={scope} onChange={handlers.scopeChange}>
+            <select
+              title="Choose which part of the configuration to edit"
+              value={scope}
+              onChange={handlers.scopeChange}
+            >
               <option value="key" disabled={!selected || level !== 'key'}>
                 Key
               </option>
@@ -230,6 +236,7 @@ export function Inspector({
           <button
             type="button"
             className="inspector-apply"
+            title="Apply changes (Mod+Enter)"
             disabled={!dirty}
             onClick={handlers.apply}
           >
