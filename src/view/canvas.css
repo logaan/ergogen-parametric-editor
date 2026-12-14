@@ -12,7 +12,7 @@
 }
 
 .board-canvas[data-grid-settings='true'] {
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .canvas-stage {
@@ -139,46 +139,28 @@
   cursor: nesw-resize;
 }
 
-.canvas-tool-dock {
+.canvas-tools {
   position: absolute;
-  top: 18px;
-  left: 16px;
-  bottom: 18px;
-  display: flex;
-  align-items: flex-start;
-  max-width: calc(100% - 32px);
-  gap: 8px;
-  pointer-events: none;
-}
-
-.canvas-tool-dock > * {
-  pointer-events: auto;
-}
-
-.canvas-tools,
-.canvas-zoom {
+  inset-inline: 0;
+  bottom: 16px;
   display: flex;
   align-items: center;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin-inline: auto;
   padding: 4px;
+  gap: 2px;
   border: 1px solid #e7e5df;
   border-radius: 9px;
   background: #fff;
   box-shadow:
     0 2px 4px #32312808,
     0 6px 16px #3231280c;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
-.canvas-tools {
-  max-height: 100%;
-  flex: none;
-  flex-direction: column;
-  gap: 3px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.canvas-tools button,
-.canvas-zoom button {
+.canvas-tools button {
   display: grid;
   flex: none;
   min-width: 32px;
@@ -192,8 +174,7 @@
   cursor: pointer;
 }
 
-.canvas-tools button:hover,
-.canvas-zoom button:hover {
+.canvas-tools button:hover {
   background: #f3f2ed;
 }
 
@@ -203,23 +184,31 @@
   color: #c64117;
 }
 
-.canvas-tools button:focus-visible,
-.canvas-zoom button:focus-visible {
+.canvas-tools button:focus-visible {
   outline: 2px solid #e95222;
   outline-offset: -2px;
 }
 
-.canvas-tools svg,
-.canvas-zoom svg {
+.canvas-tools svg {
   width: 17px;
   height: 17px;
   stroke-width: 1.7;
 }
 
+.canvas-tools output {
+  flex: none;
+  min-width: 45px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 .canvas-tool-divider {
-  width: 21px;
-  height: 1px;
-  margin: 2px 0;
+  flex: none;
+  width: 1px;
+  height: 21px;
+  margin-inline: 2px;
   background: #efede7;
 }
 
@@ -231,7 +220,7 @@
   max-height: min(170px, 31dvh);
   padding: 8px 14px 9px;
   gap: 7px 12px;
-  border-bottom: 1px solid #e7e3d9;
+  border-top: 1px solid #e7e3d9;
   background: #fffefa;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -246,7 +235,14 @@
   font-weight: 660;
 }
 
-.canvas-grid-snap {
+.canvas-grid-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  gap: 4px;
+}
+
+.canvas-grid-toggles button {
   display: flex;
   align-items: center;
   align-self: center;
@@ -261,19 +257,19 @@
   white-space: nowrap;
 }
 
-.canvas-grid-snap:hover,
-.canvas-grid-snap[aria-pressed='true'] {
+.canvas-grid-toggles button:hover,
+.canvas-grid-toggles button[aria-pressed='true'] {
   border-color: #efd6c8;
   background: #fff0e8;
   color: #a63815;
 }
 
-.canvas-grid-snap:focus-visible {
+.canvas-grid-toggles button:focus-visible {
   outline: 2px solid #d7542a;
   outline-offset: 1px;
 }
 
-.canvas-grid-snap svg {
+.canvas-grid-toggles svg {
   width: 14px;
   height: 14px;
 }
@@ -436,24 +432,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.canvas-zoom {
-  position: absolute;
-}
-
-.canvas-zoom {
-  right: 16px;
-  bottom: 16px;
-  gap: 2px;
-}
-
-.canvas-zoom output {
-  min-width: 45px;
-  text-align: center;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
 .canvas-empty {
   position: absolute;
   top: 50%;
@@ -477,8 +455,8 @@
     grid-column: 1 / -1;
   }
 
-  .canvas-grid-snap {
-    justify-self: end;
+  .canvas-grid-toggles {
+    grid-column: 1 / -1;
   }
 
   .canvas-grid-fields,
@@ -486,25 +464,17 @@
     width: auto;
   }
 
-  .canvas-tool-dock {
-    top: 10px;
-    right: 10px;
-    bottom: auto;
-    left: 10px;
-    max-width: none;
-  }
-
   .canvas-tools {
-    flex: 0 1 auto;
-    flex-direction: row;
-    max-width: 100%;
-    overflow-x: auto;
+    bottom: 10px;
+  }
+}
+
+@container (max-width: 290px) {
+  .canvas-tools button {
+    min-width: 26px;
   }
 
-  .canvas-tool-divider {
-    width: 1px;
-    height: 21px;
-    margin: 0 2px;
+  .canvas-tools output {
+    min-width: 38px;
   }
-
 }

@@ -1,8 +1,9 @@
-import { Magnet } from 'lucide-react'
+import { Grid3X3, Magnet } from 'lucide-react'
 import { gridDimensionLimits, type gridHandlers } from '../controllers/grid'
 import { minorSpacing, presets, type Grid } from '../models/grid'
 
 type Props = Readonly<{ grid: Grid; handlers: ReturnType<typeof gridHandlers> }>
+type PanelProps = Props & Readonly<{ visible: boolean; onGrid: () => void }>
 type Dimension = 'width' | 'height'
 
 function DimensionField({ grid, handlers, axis }: Props & { axis: Dimension }) {
@@ -35,7 +36,7 @@ function DimensionField({ grid, handlers, axis }: Props & { axis: Dimension }) {
   )
 }
 
-export function GridControls({ grid, handlers }: Props) {
+export function GridControls({ grid, handlers, visible, onGrid }: PanelProps) {
   if (!grid.expanded) return null
   const spacing = minorSpacing(grid)
   return (
@@ -45,17 +46,28 @@ export function GridControls({ grid, handlers }: Props) {
       aria-labelledby="canvas-grid-heading"
     >
       <h2 id="canvas-grid-heading">Grid settings</h2>
-      <button
-        type="button"
-        className="canvas-grid-snap"
-        title="Snap to grid (S)"
-        aria-keyshortcuts="S"
-        aria-pressed={grid.snap}
-        onClick={handlers.toggleSnap}
-      >
-        <Magnet aria-hidden="true" />
-        Snap to grid
-      </button>
+      <div className="canvas-grid-toggles">
+        <button
+          type="button"
+          title="Toggle grid (G)"
+          aria-keyshortcuts="G"
+          aria-pressed={visible}
+          onClick={onGrid}
+        >
+          <Grid3X3 aria-hidden="true" />
+          Show grid
+        </button>
+        <button
+          type="button"
+          title="Snap to grid (S)"
+          aria-keyshortcuts="S"
+          aria-pressed={grid.snap}
+          onClick={handlers.toggleSnap}
+        >
+          <Magnet aria-hidden="true" />
+          Snap to grid
+        </button>
+      </div>
       <label className="canvas-grid-field">
         Major grid preset
         <select

@@ -1,8 +1,6 @@
 import {
   Focus,
-  Grid3X3,
   Hand,
-  Magnet,
   Minus,
   MousePointer2,
   Plus,
@@ -41,6 +39,8 @@ type Props = Readonly<{
   grid: Grid
   gridControls: ReturnType<typeof gridHandlers>
   scene?: React.ReactNode
+  crumbs?: React.ReactNode
+  toolActive?: boolean
   children?: React.ReactNode
   hidden: Set<string>
   board: Board
@@ -173,103 +173,77 @@ function CanvasTools({
   handlers,
   grid,
   gridControls,
-}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls'>) {
+  toolActive,
+}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls' | 'toolActive'>) {
   return (
-    <>
-      <div className="canvas-tool-dock">
-        <div className="canvas-tools" role="toolbar" aria-label="Canvas tools">
-          <button
-            type="button"
-            aria-label="Select and move objects"
-            title="Select and move objects (V)"
-            aria-keyshortcuts="V"
-            aria-pressed={viewport.mode === 'select'}
-            data-mode="select"
-            onClick={handlers.onMode}
-          >
-            <MousePointer2 />
-          </button>
-          <button
-            type="button"
-            aria-label="Pan canvas"
-            title="Pan canvas (H) · Scroll in either direction or Shift+wheel to pan horizontally"
-            aria-keyshortcuts="H"
-            aria-pressed={viewport.mode === 'pan'}
-            data-mode="pan"
-            onClick={handlers.onMode}
-          >
-            <Hand />
-          </button>
-          <span className="canvas-tool-divider" />
-          <button
-            type="button"
-            aria-label="Fit board"
-            title="Fit board (F)"
-            aria-keyshortcuts="F"
-            onClick={handlers.onFit}
-          >
-            <Focus />
-          </button>
-          <button
-            type="button"
-            aria-label="Show grid"
-            title="Toggle grid (G)"
-            aria-keyshortcuts="G"
-            aria-pressed={viewport.grid}
-            onClick={handlers.onGrid}
-          >
-            <Grid3X3 />
-          </button>
-          <button
-            type="button"
-            aria-label="Grid settings"
-            title="Grid settings"
-            aria-expanded={grid.expanded}
-            aria-controls={grid.expanded ? 'canvas-grid-settings' : undefined}
-            onClick={gridControls.toggleControls}
-          >
-            <Settings2 />
-          </button>
-          {!grid.expanded && (
-            <button
-              type="button"
-              aria-label="Snap to grid"
-              title="Snap to grid (S)"
-              aria-keyshortcuts="S"
-              aria-pressed={grid.snap}
-              onClick={gridControls.toggleSnap}
-            >
-              <Magnet />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="canvas-zoom" role="toolbar" aria-label="Canvas zoom">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          title="Zoom out (-) · Pinch in or Ctrl/⌘+wheel down"
-          aria-keyshortcuts="-"
-          data-factor={1 / 1.2}
-          onClick={handlers.onZoom}
-        >
-          <Minus />
-        </button>
-        <output aria-label="Zoom level">
-          {Math.round(viewport.zoom * 100)}%
-        </output>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          title="Zoom in (+) · Pinch out or Ctrl/⌘+wheel up"
-          aria-keyshortcuts="+"
-          data-factor={1.2}
-          onClick={handlers.onZoom}
-        >
-          <Plus />
-        </button>
-      </div>
-    </>
+    <div className="canvas-tools" role="group" aria-label="Canvas controls">
+      <button
+        type="button"
+        aria-label="Select and move objects"
+        title="Select and move objects (V)"
+        aria-keyshortcuts="V"
+        aria-pressed={viewport.mode === 'select' && !toolActive}
+        data-mode="select"
+        onClick={handlers.onMode}
+      >
+        <MousePointer2 />
+      </button>
+      <button
+        type="button"
+        aria-label="Pan canvas"
+        title="Pan canvas (H) · Scroll in either direction or Shift+wheel to pan horizontally"
+        aria-keyshortcuts="H"
+        aria-pressed={viewport.mode === 'pan'}
+        data-mode="pan"
+        onClick={handlers.onMode}
+      >
+        <Hand />
+      </button>
+      <span className="canvas-tool-divider" aria-hidden="true" />
+      <button
+        type="button"
+        aria-label="Grid settings"
+        title="Grid settings"
+        aria-expanded={grid.expanded}
+        aria-controls={grid.expanded ? 'canvas-grid-settings' : undefined}
+        onClick={gridControls.toggleControls}
+      >
+        <Settings2 />
+      </button>
+      <span className="canvas-tool-divider" aria-hidden="true" />
+      <button
+        type="button"
+        aria-label="Fit board"
+        title="Fit board (F)"
+        aria-keyshortcuts="F"
+        onClick={handlers.onFit}
+      >
+        <Focus />
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom out"
+        title="Zoom out (-) · Pinch in or Ctrl/⌘+wheel down"
+        aria-keyshortcuts="-"
+        data-factor={1 / 1.2}
+        onClick={handlers.onZoom}
+      >
+        <Minus />
+      </button>
+      <output aria-label="Zoom level">
+        {Math.round(viewport.zoom * 100)}%
+      </output>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        title="Zoom in (+) · Pinch out or Ctrl/⌘+wheel up"
+        aria-keyshortcuts="+"
+        data-factor={1.2}
+        onClick={handlers.onZoom}
+      >
+        <Plus />
+      </button>
+    </div>
   )
 }
 
@@ -532,6 +506,8 @@ export function Canvas({
   grid,
   gridControls,
   scene,
+  crumbs,
+  toolActive,
   children,
   hidden,
   board,
@@ -555,7 +531,6 @@ export function Canvas({
       data-drag={viewport.drag?.kind}
       aria-label="Board canvas"
     >
-      <GridControls grid={grid} handlers={gridControls} />
       <div className="canvas-stage">
         <svg
           {...capture}
@@ -605,6 +580,7 @@ export function Canvas({
           </g>
           <g className="overlay">{children}</g>
         </svg>
+        {crumbs}
         {board.keys.isEmpty() && board.outlines.isEmpty() && !board.pcb.length && !board.shapes.cases.length && (
           <p className="canvas-empty">No geometry in this configuration</p>
         )}
@@ -613,8 +589,15 @@ export function Canvas({
           handlers={handlers}
           grid={grid}
           gridControls={gridControls}
+          toolActive={toolActive}
         />
       </div>
+      <GridControls
+        grid={grid}
+        handlers={gridControls}
+        visible={viewport.grid}
+        onGrid={handlers.onGrid}
+      />
     </section>
   )
 }
