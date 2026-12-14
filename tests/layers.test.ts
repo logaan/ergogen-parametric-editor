@@ -137,6 +137,18 @@ describe('Layers', () => {
     expect(rows.find((row) => row.active)?.path).toEqual(edge)
   })
 
+  it('projects an unchanged canvas key set to the selected hierarchy level', async () => {
+    const board = await layout()
+    const keys = List<Path>([
+      ['keys', 'matrix_main_top'],
+      ['keys', 'matrix_main_home'],
+    ])
+    expect(layerSelection(board, keys, []).toArray()).toEqual([zone])
+    expect(layerSelection(board, keys, zone).toArray()).toEqual([column])
+    expect(layerSelection(board, keys, column).toArray()).toEqual([top, home])
+    expect(layerSelection(board, List(), []).isEmpty()).toBe(true)
+  })
+
   it('reveals a newly selected layer while preserving manual collapse until the selection changes', async () => {
     const board = await layout()
     const selected = List<Path>([top])

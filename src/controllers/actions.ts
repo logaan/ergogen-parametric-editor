@@ -8,10 +8,12 @@ import {
   workspaces,
   type Workspace,
 } from '../models/objects'
-import { ascend, scopedHits } from '../models/hierarchy'
+import { ascend, projectSelection } from '../models/hierarchy'
 import { allItems } from '../models/selection'
 import { increment, directions } from '../models/nudge'
 import { selectionAxes } from '../models/axes'
+import { layerSelection } from '../models/layerTree'
+import { groupKeys } from '../models/points'
 import { snappedStep } from '../models/grid'
 import { add, rotate } from '../models/shapes'
 import { footprintDefaults, isFootprintPath } from '../models/pcb'
@@ -68,24 +70,33 @@ function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
     !selection.size || dirty || ['units', 'meta'].includes(String(path[0]))
   function all() {
     const paths = allItems(config, board, path)
-    const eligible = paths.filter(
-      (p) => !path.length || tool.focus.every((value, i) => p[i] === value),
-    )
-    const keys = eligible.filter((p) => {
-      if (p[0] !== 'keys') return true
-      const key = board.keys.find((k) => k.name === p[1])
-      return (
-        key &&
-        (!tool.focus[2] || key.zone === tool.focus[2]) &&
-        (!tool.focus[4] || key.column === tool.focus[4])
-      )
-    })
     const points = path[0] === 'points' || !path.length
     handlers.selectMany(
-      points ? scopedHits(board, !path.length, tool.focus, keys) : paths,
+      points
+        ? projectSelection(
+            board,
+            !path.length,
+            tool.focus,
+            selection,
+            paths,
+            'replace',
+          )
+        : paths,
     )
   }
-  const copy = () => copyMany(config, board, selection)
+  function copy() {
+    if (path.length) return copyMany(config, board, selection)
+    const groups = layerSelection(board, selection, tool.focus).filter(
+      (p) => p.length < 7,
+    )
+    const groupedNames = groups
+      .flatMap((p) => groupKeys(board, p).map((key) => key.name))
+      .toSet()
+    const individual = selection.filter(
+      (p) => p[0] === 'keys' && !groupedNames.has(String(p[1])),
+    )
+    return copyMany(config, board, groups.concat(individual))
+  }
   function remove(cut: boolean) {
     const selected = copy()
     const result = cutMany(config, selected)

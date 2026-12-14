@@ -101,6 +101,45 @@ describe('design clipboard', () => {
     }
   })
 
+  it.each([
+    ['default', ''],
+    ['only', '      columns: {only: {rows: {home: {skip: false}}}}'],
+  ])('cuts and restores the sole %s column without synthesizing another', async (column, columns) => {
+    const config = read(`
+points:
+  mirror: 80
+  zones:
+    matrix:
+      anchor.shift: [13, 7]
+      rows: {home: {}}
+${columns}
+    keep: {}
+`)
+    const initial = await board(config)
+    const path = ['points', 'zones', 'matrix', 'columns', column]
+    const clips = copyMany(config, initial, List([path]))
+    const removed = cutMany(config, clips)
+    const after = await board(removed.config)
+    expect(after.keys.some(key => key.zone === 'matrix')).toBe(false)
+    expect(after.keys.some(key => key.zone === 'keep')).toBe(true)
+    expect(paste(removed.config, clips.first()!, after).config.equals(config)).toBe(true)
+    const pasted = pasteMany(removed.config, clips, after)
+    expect(pasted.selection.toArray()).toEqual([path])
+    expect(pasted.config.equals(config)).toBe(true)
+    expect((await board(pasted.config)).keys).toEqual(initial.keys)
+  })
+
+  it('copies an implicit column into a distinct column without moving it', async () => {
+    const config = read('points.zones.matrix.anchor.shift: [13, 7]')
+    const initial = await board(config)
+    const path = ['points', 'zones', 'matrix', 'columns', 'default']
+    const pasted = paste(config, copy(config, initial, path))
+    const result = await board(pasted.config)
+    expect(result.keys.size).toBe(2)
+    expect(pasted.path).not.toEqual(path)
+    for (const key of result.keys) samePose(key, initial.keys.first()!)
+  })
+
   it('cuts and pastes multiple list items in their original order', async () => {
     const config = read(source)
     const layout = await board(config)

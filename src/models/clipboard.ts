@@ -64,12 +64,21 @@ function skipKey(config: Config, key: Key, mirroredCompanion: boolean): Config {
   return mirroredCompanion && !skipped.hasIn(mirrorSkip) ? write(skipped, mirrorSkip, false) : skipped
 }
 
+function cutColumn(config: Config, clip: Clip): Config | undefined {
+  if (pointGroup(clip.path).scope !== 'column' || clip.path[0] !== 'points' || clip.members.isEmpty()) return
+  if (entries(config.getIn(clip.path.slice(0, -1))).length > 1) return
+  return clip.members.reduce((next, key) => {
+    const path = keyPath(key)
+    return write(write(next, [...path, 'skip'], true), [...path, 'mirror', 'skip'], true)
+  }, config)
+}
+
 export function cut(config: Config, clip: Clip): ClipboardChange {
   if (clip.key) {
     const name = 'mirror_' + clip.key.name
     return { config: skipKey(config, clip.key, clip.board.keys.some(key => key.name === name)), path: clip.defaultKeys ? [] : clip.path.slice(0, -2) }
   }
-  return { config: deletePath(config, clip.path), path: clip.path.slice(0, -1) }
+  return { config: cutColumn(config, clip) ?? deletePath(config, clip.path), path: clip.path.slice(0, -1) }
 }
 
 function resetPose(x: number, y: number, r: number) {
@@ -117,15 +126,20 @@ function nodeTarget(config: Config, clip: Clip) {
   const parent = clip.path.slice(0, -1)
   const base = config.getIn(parent)
   const key = clip.path.at(-1)!
-  const afterCut = deletePath(clip.config, clip.path).getIn(parent)
-  if (is(base, afterCut) && !is(base, clip.config.getIn(parent))) {
-    return { parent, key, restore: true }
+  const restorePath = affectedParent(clip)
+  const afterCut = cut(clip.config, clip).config.getIn(restorePath)
+  const original = clip.config.getIn(restorePath)
+  if (!is(original, afterCut) && is(config.getIn(restorePath), afterCut)) {
+    return { parent, key, restorePath }
   }
-  if (List.isList(base)) return { parent, key: base.size, restore: false }
+  if (List.isList(base)) return { parent, key: base.size }
+  if (clip.path[0] === 'points' && pointGroup(clip.path).scope === 'column' && key === 'default' &&
+    !entries(base).length && config.hasIn(clip.path.slice(0, 3)))
+    return { parent, key: 'default_copy1', keepDefault: true }
   const member = typeof key === 'string' && OrderedMap.isOrderedMap(base) && base.has(key)
     ? unique(base, key + '_copy')
     : key
-  return { parent, key: member, restore: false }
+  return { parent, key: member }
 }
 
 function sourcePose(board: Board, key: Key) {
@@ -173,11 +187,12 @@ function copyZoneNames(config: Config, clip: Clip, path: Path) {
 
 function pasteNode(config: Config, clip: Clip, board: Board): ClipboardChange {
   if (clip.path.length === 1) return { config: write(config, clip.path, clip.value), path: clip.path }
-  const { parent, key, restore } = nodeTarget(config, clip)
+  const { parent, key, restorePath, keepDefault } = nodeTarget(config, clip)
   const path = [...parent, key]
-  if (restore) return { config: write(config, parent, clip.config.getIn(parent)), path }
+  if (restorePath) return { config: write(config, restorePath, clip.config.getIn(restorePath)), path }
   const value = clip.value === undefined ? OrderedMap() : clip.value
-  const pasted = write(config, path, value)
+  const destination = keepDefault ? write(config, [...parent, 'default'], {}) : config
+  const pasted = write(destination, path, value)
   if (path[0] !== 'points' || List(path).equals(List(clip.path))) return { config: pasted, path }
   if (path.length === 3) return { config: copyZoneNames(pasted, clip, path), path }
   return { config: adjustCopiedMembers(pasted, clip, path, board), path }
@@ -216,7 +231,10 @@ export function cutMany(config: Config, clips: List<Clip>): ClipboardChange {
 
 function affectedParent(clip: Clip): Path {
   if (clip.key) return ['points']
-  return clip.path.slice(0, -1)
+  const parent = clip.path.slice(0, -1)
+  if (clip.path[0] === 'points' && pointGroup(clip.path).scope === 'column' && !clip.config.hasIn(parent))
+    return parent.slice(0, -1)
+  return parent
 }
 
 function restoredSelection(clip: Clip): Path {

@@ -1,5 +1,6 @@
 import type { List } from 'immutable'
 import type { Board, Key } from './design'
+import { depth } from './hierarchy'
 import { isFootprintPath } from './pcb'
 import { anchorPose, groupKeys, pointGroup } from './points'
 import { rotate, samePath } from './shapes'
@@ -30,16 +31,30 @@ function keyGroupAxes(keys: List<Key>, representative: Key, vertical: boolean): 
   return { x: pivot.x, y: pivot.y, r: spanAngle(keys, representative.r, vertical) }
 }
 
-function keyAxes(board: Board, path: Path, selection: List<Path>, focus: Path): Axes {
+function keyAxes(
+  board: Board,
+  path: Path,
+  selection: List<Path>,
+  focus: Path,
+): Axes {
   const key = board.keys.find((item) => item.name === path[1])
   if (!key) return zero
-  const names = selection.filter((item) => item[0] === 'keys').map((item) => item[1]).toSet()
-  const zone = board.keys.filter((item) => item.zone === key.zone && names.has(item.name))
-  if (focus.length === 1) {
+  const level = depth(focus)
+  if (level === 7) return pose(key)
+  const names = selection
+    .filter((item) => item[0] === 'keys')
+    .map((item) => item[1])
+    .toSet()
+  const zone = board.keys.filter(
+    (item) => item.zone === key.zone && names.has(item.name),
+  )
+  if (level === 3) {
     const { x, y } = keysFrame(zone) ?? key
     return { x, y, r: anchorPose(board, key.zone)?.r ?? key.r }
   }
-  const column = zone.filter((item) => item.column === key.column && item.mirrored === key.mirrored)
+  const column = zone.filter(
+    (item) => item.column === key.column && item.mirrored === key.mirrored,
+  )
   if (column.size < 2) return pose(key)
   return keyGroupAxes(column, column.first()!, true)
 }
@@ -80,15 +95,26 @@ function caseAxes(board: Board, path: Path): Axes {
   return { ...caseGuides(part).center, r: part.rotate[2] }
 }
 
-export function selectionAxes(board: Board, selection: List<Path>, instance: number, focus: Path = []): Axes {
+export function selectionAxes(
+  board: Board,
+  selection: List<Path>,
+  instance: number,
+  focus: Path = [],
+): Axes {
   const path = selection.last()
   if (!path) return zero
   switch (path[0]) {
-    case 'keys': return keyAxes(board, path, selection, focus)
-    case 'points': return pointAxes(board, path)
-    case 'outlines': return outlineAxes(board, path, instance)
-    case 'pcbs': return pcbAxes(board, path, instance)
-    case 'cases': return caseAxes(board, path)
-    default: return zero
+    case 'keys':
+      return keyAxes(board, path, selection, focus)
+    case 'points':
+      return pointAxes(board, path)
+    case 'outlines':
+      return outlineAxes(board, path, instance)
+    case 'pcbs':
+      return pcbAxes(board, path, instance)
+    case 'cases':
+      return caseAxes(board, path)
+    default:
+      return zero
   }
 }

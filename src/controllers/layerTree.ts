@@ -124,6 +124,7 @@ export function treeHandlers(
 
   return {
     rows,
+    selection,
     focused,
     select,
     keyDown,

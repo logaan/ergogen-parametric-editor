@@ -109,6 +109,6 @@ describe('editable points on mirrored boards', () => {
       ]),
       [],
     )
-    expect(selected.toArray()).toEqual([keyPath(solo).slice(0, 5)])
+    expect(selected.toArray()).toEqual([keyPath(solo).slice(0, 3)])
   })
 })

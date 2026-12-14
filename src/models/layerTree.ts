@@ -50,6 +50,7 @@ export function layerPath(path: Path): Path {
 
 export function layerSelection(board: Board, paths: List<Path>, focus: Path) {
   const keys = editableKeys(board.keys)
+  const level = depth(focus)
   const nodes = paths.flatMap((path) => {
     if (path[0] !== 'keys') {
       const layer = layerPath(path)
@@ -57,11 +58,13 @@ export function layerSelection(board: Board, paths: List<Path>, focus: Path) {
     }
     const key = keys.find((k) => k.name === path[1])
     if (!key) return []
-    const complete = groupSelection(board, key, focus).every((member) =>
-      paths.some((item) => samePath(member, item)),
-    )
     const keyLayer = keyPath(key)
-    return [complete ? keyLayer.slice(0, depth(focus)) : keyLayer]
+    const complete =
+      level < keyLayer.length &&
+      groupSelection(board, key, focus).every((member) =>
+        paths.some((item) => samePath(member, item)),
+      )
+    return [complete ? keyLayer.slice(0, level) : keyLayer]
   })
   return reviseSelection(List<Path>(), nodes.reverse(), 'replace').reverse()
 }

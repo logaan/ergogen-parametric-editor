@@ -8,6 +8,7 @@ import { pcbHandlers } from '../src/controllers/pcb'
 import { pointsHandlers } from '../src/controllers/points'
 import { shapeHandlers } from '../src/controllers/shapes'
 import { makeTool } from '../src/controllers/tools'
+import { pasteMany, type Clip } from '../src/models/clipboard'
 import { selectionAxes } from '../src/models/axes'
 import { keyPath, read, type Board } from '../src/models/design'
 import { rotate } from '../src/models/shapes'
@@ -74,7 +75,10 @@ const selected = (...paths: Path[]) => List(paths)
 describe('selection-local axes', () => {
   it('uses the rendered point pose and combines anchor, zone, and global rotations', () => {
     expect(selectionAxes(board, List(), 0)).toEqual({ x: 0, y: 0, r: 0 })
-    expect(selectionAxes(board, selected(zone), 0)).toEqual({ ...rotate({ x: 10, y: 8 }, 27), r: 45 })
+    expect(selectionAxes(board, selected(zone), 0)).toEqual({
+      ...rotate({ x: 10, y: 8 }, 27),
+      r: 45,
+    })
     const axes = selectionAxes(board, selected(point), 0)
     expect(axes).toEqual({ x: top.x, y: top.y, r: 127 })
   })
@@ -86,18 +90,26 @@ describe('selection-local axes', () => {
     expect(axes.y).toBeCloseTo(frame.y)
     expect(axes.r).toBeCloseTo(90)
     const keys = right.map((key) => ['keys', key.name])
-    expect(selectionAxes(board, keys, 0)).toEqual(axes)
-    expect(selectionAxes(board, selected(keys.last()!), 0).r).toBe(127)
+    expect(selectionAxes(board, keys, 0, zone)).toEqual(axes)
+    expect(selectionAxes(board, selected(keys.last()!), 0, column).r).toBe(127)
+    expect(selectionAxes(board, keys, 0, column).r).toBe(127)
   })
 
   it('keeps a whole zone’s axes when the lead key moves to another column', () => {
     const selection = board.keys.map<Path>((key) => ['keys', key.name])
     const frame = keysFrame(board.keys)!
     const axes = { x: frame.x, y: frame.y, r: 45 }
-    expect(selectionAxes(board, selection, 0, ['points'])).toEqual(axes)
-    expect(selectionAxes(board, selection.reverse(), 0, ['points'])).toEqual(axes)
-    const moved = { ...board, keys: board.keys.map((key) => ({ ...key, x: key.x + 3.4, y: key.y - 6.2 })) }
-    const after = selectionAxes(moved, selection, 0, ['points'])
+    expect(selectionAxes(board, selection, 0)).toEqual(axes)
+    expect(selectionAxes(board, selection.reverse(), 0)).toEqual(axes)
+    const moved = {
+      ...board,
+      keys: board.keys.map((key) => ({
+        ...key,
+        x: key.x + 3.4,
+        y: key.y - 6.2,
+      })),
+    }
+    const after = selectionAxes(moved, selection, 0)
     expect(after.x).toBeCloseTo(axes.x + 3.4)
     expect(after.y).toBeCloseTo(axes.y - 6.2)
     expect(after.r).toBe(axes.r)
@@ -132,24 +144,47 @@ describe('selection-local axes', () => {
 })
 
 describe('keyboard movement', () => {
-  function controller(path: Path, instance = 0, selection = selected(path), focus: Path = []) {
+  function controller(
+    path: Path,
+    instance = 0,
+    selection = selected(path),
+    focus: Path = [],
+  ) {
     const tool = makeTool({ path, instance, selection, focus })
-    const state = initialEditor.merge({ current: { config, board, name: 'Axes fixture' }, tool })
+    const state = initialEditor.merge({
+      current: { config, board, name: 'Axes fixture' },
+      tool,
+    })
     const noop = () => {}
     const freezeFrame = vi.fn()
     const move = vi.fn()
-    const handlers = { ...editorHandlers(state, noop, noop), move }
-    const canvas = { ...canvasHandlers(board, initialViewport, noop, noop, noop), freezeFrame }
+    const selectMany = vi.fn()
+    const change = vi.fn()
+    const setClips = vi.fn()
+    const handlers = {
+      ...editorHandlers(state, noop, noop),
+      move,
+      selectMany,
+      change,
+    }
+    const canvas = {
+      ...canvasHandlers(board, initialViewport, noop, noop, noop),
+      freezeFrame,
+    }
     const { execute } = actionsFor({
-      state, handlers, canvas,
+      state,
+      handlers,
+      canvas,
       points: pointsHandlers(handlers.tools),
       pcb: pcbHandlers(handlers.tools),
       shapes: shapeHandlers(handlers.tools),
-      clips: List(), setClips: noop, dirty: false,
+      clips: List(),
+      setClips,
+      dirty: false,
       pages: { search: noop, help: noop, onNew: noop },
       toggleLayers: noop,
     })
-    return { execute, move, freezeFrame }
+    return { execute, move, freezeFrame, selectMany, change, setClips }
   }
 
   it('rotates Up once, retains both step sizes, and freezes the frame first', () => {
@@ -172,8 +207,80 @@ describe('keyboard movement', () => {
 
   it('moves a Keys zone along its anchor axis rather than the last column’s splay', () => {
     const keys = board.keys.map<Path>((key) => ['keys', key.name])
-    const { execute, move } = controller([], 0, keys, ['points'])
+    const { execute, move } = controller([], 0, keys)
     execute('nudgeArrowUptrue')
     expect(move).toHaveBeenCalledExactlyOnceWith(rotate({ x: 0, y: 1 }, 45))
+  })
+  it('selects all editable members in the current Keys level', () => {
+    const topLevel = controller([], 0, List())
+    topLevel.execute('all')
+    expect(
+      topLevel.selectMany.mock.calls[0][0].map((path: Path) => path[1]).toSet(),
+    ).toEqual(board.keys.map((key) => key.name).toSet())
+
+    const drilled = controller([], 0, List(), column)
+    drilled.execute('all')
+    expect(
+      drilled.selectMany.mock.calls[0][0].map((path: Path) => path[1]).toSet(),
+    ).toEqual(right.map((key) => key.name).toSet())
+  })
+
+  it('selects zone, column and key layer paths at their respective Points levels', () => {
+    for (const [focus, expected] of [
+      [[], [zone]],
+      [zone, [zone.concat('columns', 'left'), column]],
+      [column, right.map(keyPath).toArray()],
+    ] as [Path, Path[]][]) {
+      const { execute, selectMany } = controller(['points'], 0, List(), focus)
+      execute('all')
+      expect(selectMany).toHaveBeenCalledWith(List(expected))
+    }
+  })
+
+  it('copies, cuts and deletes complete Keys zones and columns as semantic layers', async () => {
+    const selection = board.keys.map<Path>((key) => ['keys', key.name])
+    const root = controller([], 0, selection)
+    root.execute('copy')
+    expect(
+      root.setClips.mock.calls[0][0].map((clip: Clip) => clip.path).toArray(),
+    ).toEqual([zone])
+    const drilled = controller(
+      [],
+      0,
+      right.map<Path>((key) => ['keys', key.name]),
+      zone,
+    )
+    drilled.execute('cut')
+    const clips = drilled.setClips.mock.calls[0][0] as List<Clip>
+    expect(clips.map((clip) => clip.path).toArray()).toEqual([column])
+    const removed = drilled.change.mock.calls[0][0]
+    expect(removed.hasIn(column)).toBe(false)
+    const restored = pasteMany(removed, clips, board)
+    expect(restored.config.equals(config)).toBe(true)
+    expect((await generate(restored.config.toJS())).keys).toEqual(result.keys)
+    root.execute('delete')
+    expect(root.change.mock.calls[0][0].hasIn(zone)).toBe(false)
+  })
+
+  it('preserves key clipboard clips when drilled to keys', () => {
+    const selectedKey: Path = ['keys', top.name]
+    const drilled = controller([], 0, selected(selectedKey), column)
+    drilled.execute('copy')
+    const [clip] = drilled.setClips.mock.calls[0][0]
+    expect(clip).toMatchObject({ path: point, key: top, defaultKeys: true })
+  })
+
+  it('clears a selected item before climbing out and exits a zone to root', () => {
+    const inside = controller([], 0, selected(['keys', top.name]), column)
+    inside.execute('cancel')
+    expect(inside.selectMany).toHaveBeenCalledWith(List())
+
+    const exitColumn = controller([], 0, List(), column)
+    exitColumn.execute('cancel')
+    expect(exitColumn.selectMany).toHaveBeenCalledWith(List(), zone)
+
+    const exitZone = controller([], 0, List(), zone)
+    exitZone.execute('cancel')
+    expect(exitZone.selectMany).toHaveBeenCalledWith(List(), [])
   })
 })
