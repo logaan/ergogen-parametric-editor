@@ -1,25 +1,25 @@
-import { List, OrderedMap } from "immutable";
-import { describe, expect, it } from "vitest";
-import type { PointerEvent } from "react";
-import { initialViewport } from "../src/controllers/canvas";
+import { List, OrderedMap } from 'immutable'
+import { describe, expect, it } from 'vitest'
+import type { PointerEvent } from 'react'
+import { initialViewport } from '../src/controllers/canvas'
 import {
   editorHandlers,
   initialEditor,
   inspection,
-} from "../src/controllers/editor";
-import { generate } from "../src/controllers/engine";
-import { hierarchyHandlers } from "../src/controllers/hierarchy";
-import { read, keyPath, type Board } from "../src/models/design";
+} from '../src/controllers/editor'
+import { generate } from '../src/controllers/engine'
+import { hierarchyHandlers } from '../src/controllers/hierarchy'
+import { read, keyPath, type Board } from '../src/models/design'
 import {
   ascend,
   depth,
   groupSelection,
   inside,
   projectSelection,
-} from "../src/models/hierarchy";
-import { changeKeys, moveItems, applyFields } from "../src/models/selection";
-import { increment } from "../src/models/nudge";
-import { write, type Path } from "../src/models/tree";
+} from '../src/models/hierarchy'
+import { changeKeys, moveItems, applyFields } from '../src/models/selection'
+import { increment } from '../src/models/nudge'
+import { write, type Path } from '../src/models/tree'
 
 const config = read(`
 points:
@@ -34,8 +34,8 @@ points:
         top:
     thumb:
       anchor.shift: [19,-20]
-`);
-const layout = await generate(config.toJS());
+`)
+const layout = await generate(config.toJS())
 const board: Board = {
   keys: List(layout.keys),
   outlines: OrderedMap(layout.outlines),
@@ -45,153 +45,162 @@ const board: Board = {
   rotations: OrderedMap(layout.rotations),
   shapes: layout.shapes,
   pcb: layout.pcb,
-};
-const first = layout.keys[0];
-const column = keyPath(first).slice(0, 5);
-const zone = column.slice(0, 3);
-const group = groupSelection(board, first, zone);
+}
+const first = layout.keys[0]
+const column = keyPath(first).slice(0, 5)
+const zone = column.slice(0, 3)
+const group = groupSelection(board, first, zone)
 
-describe("selection levels", () => {
-  it("selects whole zones at the root, columns within a zone, and keys within a column", () => {
-    expect(groupSelection(board, first, []).size).toBe(6);
-    expect(group.size).toBe(3);
-    expect(group.last()).toEqual(["keys", first.name]);
-    expect(groupSelection(board, first, column).size).toBe(1);
-    expect(inside(layout.keys[3], column)).toBe(false);
-    expect(inside(layout.keys[3], ascend(column))).toBe(true);
-    expect(ascend(zone)).toEqual([]);
-    expect(depth([])).toBe(3);
-    expect(depth(["points"])).toBe(3);
-  });
-  it("updates the inspector scope while drilling down and clears selection when exiting", () => {
-    let state = initialEditor.set("current", { config, name: "Layout", board });
+describe('selection levels', () => {
+  it('selects whole zones at the root, columns within a zone, and keys within a column', () => {
+    expect(groupSelection(board, first, []).size).toBe(6)
+    expect(group.size).toBe(3)
+    expect(group.last()).toEqual(['keys', first.name])
+    expect(groupSelection(board, first, column).size).toBe(1)
+    expect(inside(layout.keys[3], column)).toBe(false)
+    expect(inside(layout.keys[3], ascend(column))).toBe(true)
+    expect(ascend(zone)).toEqual([])
+    expect(depth([])).toBe(3)
+    expect(depth(['points'])).toBe(3)
+  })
+  it('updates the inspector scope while drilling down and clears selection when exiting', () => {
+    let state = initialEditor.set('current', { config, name: 'Layout', board })
     const handlers = () =>
       hierarchyHandlers(
         editorHandlers(
           state,
           (next) => {
-            state = typeof next === "function" ? next(state) : next;
+            state = typeof next === 'function' ? next(state) : next
           },
           () => {},
         ),
         initialViewport,
-      );
-    handlers().select(first);
-    expect(state.tool.selection.size).toBe(6);
-    expect(inspection(state).scope).toBe("zone");
-    handlers().select(first, "enter");
-    expect(state.tool.focus).toEqual(zone);
-    expect(state.tool.selection.isEmpty()).toBe(true);
-    expect(inspection(state).selected).toBeUndefined();
-    handlers().select(first);
-    expect(state.tool.selection.size).toBe(3);
-    expect(inspection(state).scope).toBe("column");
-    handlers().select(first, "enter");
-    expect(state.tool.focus).toEqual(column);
-    expect(state.tool.selection.isEmpty()).toBe(true);
-    expect(inspection(state).selected).toBeUndefined();
-    handlers().select(first);
-    expect(state.tool.selection.toArray()).toEqual([["keys", first.name]]);
-    expect(inspection(state).scope).toBe("key");
-    handlers().up();
-    expect(state.tool.focus).toEqual(zone);
-    expect(state.tool.selection.isEmpty()).toBe(true);
-    expect(inspection(state).selected).toBeUndefined();
-    expect(inspection(state).scope).toBe("config");
-    handlers().up();
-    expect(state.tool.focus).toEqual([]);
-  });
-  it.each([{ area: [] }, { area: ["points"] }])(
-    "resets every level on a blank click in workspace $area",
-    ({ area }) => {
+      )
+    handlers().select(first)
+    expect(state.tool.selection.size).toBe(6)
+    expect(inspection(state).scope).toBe('zone')
+    handlers().select(first, 'enter')
+    expect(state.tool.focus).toEqual(zone)
+    expect(state.tool.selection.isEmpty()).toBe(true)
+    expect(inspection(state).selected).toBeUndefined()
+    handlers().select(first)
+    expect(state.tool.selection.size).toBe(3)
+    expect(inspection(state).scope).toBe('column')
+    handlers().select(first, 'enter')
+    expect(state.tool.focus).toEqual(column)
+    expect(state.tool.selection.isEmpty()).toBe(true)
+    expect(inspection(state).selected).toBeUndefined()
+    handlers().select(first)
+    expect(state.tool.selection.toArray()).toEqual([['keys', first.name]])
+    expect(inspection(state).scope).toBe('key')
+    handlers().up()
+    expect(state.tool.focus).toEqual(zone)
+    expect(state.tool.selection.isEmpty()).toBe(true)
+    expect(inspection(state).selected).toBeUndefined()
+    expect(inspection(state).scope).toBe('config')
+    handlers().up()
+    expect(state.tool.focus).toEqual([])
+  })
+  it.each([
+    { area: [], outside: 'blank' },
+    { area: [], outside: 'faded' },
+    { area: ['points'], outside: 'blank' },
+    { area: ['points'], outside: 'faded' },
+  ])(
+    'resets every level on a $outside click in workspace $area',
+    ({ area, outside }) => {
       let state = initialEditor.merge({
-        current: { config, name: "Layout", board },
-        tool: initialEditor.tool.set("path", area),
-      });
+        current: { config, name: 'Layout', board },
+        tool: initialEditor.tool.set('path', area),
+      })
       const handlers = () =>
         hierarchyHandlers(
           editorHandlers(
             state,
             (next) => {
-              state = typeof next === "function" ? next(state) : next;
+              state = typeof next === 'function' ? next(state) : next
             },
             () => {},
           ),
           initialViewport,
-        );
-      handlers().select(first, "enter");
-      handlers().select(first, "enter");
-      handlers().select(first);
-      expect(state.tool.focus).toEqual(column);
-      expect(state.tool.selection.size).toBe(1);
-      const point = { x: 0, y: 0 };
-      state = state.set(
-        "tool",
-        state.tool.set("marquee", {
-          kind: "marquee",
-          pointer: 1,
-          mode: "replace",
-          start: point,
-          end: point,
-          screen: point,
-        }),
-      );
-      handlers().capture.onPointerUpCapture({
-        currentTarget: { getScreenCTM: () => null },
-        stopPropagation() {},
-        pointerId: 1,
-        clientX: 0,
-        clientY: 0,
-      } as unknown as PointerEvent<SVGSVGElement>);
-      expect(state.tool.path).toEqual(area);
-      expect(state.tool.focus).toEqual([]);
-      expect(state.tool.selection.isEmpty()).toBe(true);
-      expect(state.selected).toBe("");
+        )
+      handlers().select(first, 'enter')
+      handlers().select(first, 'enter')
+      handlers().select(first)
+      expect(state.tool.focus).toEqual(column)
+      expect(state.tool.selection.size).toBe(1)
+      if (outside === 'faded') {
+        handlers().select(layout.keys[3])
+      } else {
+        const point = { x: 0, y: 0 }
+        state = state.set(
+          'tool',
+          state.tool.set('marquee', {
+            kind: 'marquee',
+            pointer: 1,
+            mode: 'replace',
+            start: point,
+            end: point,
+            screen: point,
+          }),
+        )
+        handlers().capture.onPointerUpCapture({
+          currentTarget: { getScreenCTM: () => null },
+          stopPropagation() {},
+          pointerId: 1,
+          clientX: 0,
+          clientY: 0,
+        } as unknown as PointerEvent<SVGSVGElement>)
+      }
+      expect(state.tool.path).toEqual(area)
+      expect(state.tool.focus).toEqual([])
+      expect(state.tool.selection.isEmpty()).toBe(true)
+      expect(state.selected).toBe('')
     },
-  );
-  it("filters marquee hits and adds and removes complete sibling groups", () => {
+  )
+  it('filters marquee hits and adds and removes complete sibling groups', () => {
     const hits = List<Path>([
-      ["keys", layout.keys[3].name],
-      ["keys", first.name],
-    ]);
-    const all = projectSelection(board, true, zone, group, hits, "add");
-    expect(all.size).toBe(6);
+      ['keys', layout.keys[3].name],
+      ['keys', first.name],
+    ])
+    const all = projectSelection(board, true, zone, group, hits, 'add')
+    expect(all.size).toBe(6)
     expect(
-      projectSelection(board, true, zone, all, hits.take(1), "remove").size,
-    ).toBe(3);
+      projectSelection(board, true, zone, all, hits.take(1), 'remove').size,
+    ).toBe(3)
     expect(
-      projectSelection(board, true, column, group, hits, "replace").size,
-    ).toBe(1);
-  });
+      projectSelection(board, true, column, group, hits, 'replace').size,
+    ).toBe(1)
+  })
   it.each([false, true])(
-    "moves three keys together with Shift=%s",
+    'moves three keys together with Shift=%s',
     async (large) => {
-      const delta = increment("ArrowLeft", large);
-      const next = moveItems(config, board, group, 0, delta);
-      const result = await generate(next.toJS());
-      expect(delta.x).toBe(large ? -1 : -0.1);
+      const delta = increment('ArrowLeft', large)
+      const next = moveItems(config, board, group, 0, delta)
+      const result = await generate(next.toJS())
+      expect(delta.x).toBe(large ? -1 : -0.1)
       result.keys.forEach((item, index) =>
         expect(item.x - layout.keys[index].x).toBeCloseTo(
           index < 3 ? delta.x : 0,
           4,
         ),
-      );
+      )
     },
-  );
-  it("rotates around a common center and resizes the whole group", async () => {
-    const next = changeKeys(config, board, group, first, { r: 90, width: 16 });
-    const { keys } = await generate(next.toJS());
-    expect(keys[0].r).toBe(90);
-    expect(keys[2].width).toBe(16);
-    expect(keys[2].y).toBeCloseTo(keys[0].y);
-    expect(keys[3]).toEqual(layout.keys[3]);
-  });
-  it("propagates changes while preserving unrelated settings", () => {
-    const right = keyPath(layout.keys[3]).slice(0, 5);
-    const base = write(config, [...right, "key", "stagger"], 2);
-    const edited = write(base, [...column, "key", "width"], 17);
-    const next = applyFields(base, edited, column, List([column, right]));
-    expect(next.getIn([...right, "key", "width"])).toBe(17);
-    expect(next.getIn([...right, "key", "stagger"])).toBe(2);
-  });
-});
+  )
+  it('rotates around a common center and resizes the whole group', async () => {
+    const next = changeKeys(config, board, group, first, { r: 90, width: 16 })
+    const { keys } = await generate(next.toJS())
+    expect(keys[0].r).toBe(90)
+    expect(keys[2].width).toBe(16)
+    expect(keys[2].y).toBeCloseTo(keys[0].y)
+    expect(keys[3]).toEqual(layout.keys[3])
+  })
+  it('propagates changes while preserving unrelated settings', () => {
+    const right = keyPath(layout.keys[3]).slice(0, 5)
+    const base = write(config, [...right, 'key', 'stagger'], 2)
+    const edited = write(base, [...column, 'key', 'width'], 17)
+    const next = applyFields(base, edited, column, List([column, right]))
+    expect(next.getIn([...right, 'key', 'width'])).toBe(17)
+    expect(next.getIn([...right, 'key', 'stagger'])).toBe(2)
+  })
+})
