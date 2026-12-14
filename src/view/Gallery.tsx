@@ -11,6 +11,7 @@ import {
 import type { ChangeEventHandler, MouseEventHandler, ReactNode } from 'react'
 import { templateHash, templates } from '../models/templates'
 import { acceptedDesignFiles } from '../models/imports'
+import githubMark from './github-mark.svg'
 import './gallery.css'
 
 const emptyTemplate = 'Empty YAML configuration'
@@ -24,20 +25,24 @@ const previews = import.meta.glob<string>('../templates/previews/*.png', {
   query: '?url',
 })
 
-const authors = Map<string, string>({
-  'A. Dux': 'tapioki',
-  Absolem: 'MrZealot',
-  Alpha: 'jcmkk3',
-  Atreus: 'MrZealot',
-  'Briefs 56': 'ceoloide',
-  'Corney Island': 'ceoloide',
-  'Curly-45': 'peterjc',
-  Plank: 'cache.works',
-  Reviung41: 'jcmkk3',
-  'Sweep-like': 'jcmkk3',
-  Tiny20: 'enzocoralc',
-  'Willy 50': 'ceoloide',
-  Wubbo: 'cache.works',
+function source(author: string, file: string) {
+  return { author, path: 'ergogen/ergogen-gui/blob/main/src/examples/' + file + '.ts' }
+}
+
+const credits = Map<string, Readonly<{ author: string; path: string }>>({
+  'A. Dux': { author: 'tapioki', path: 'tapioki/cephalopoda/tree/main/Architeuthis%20dux' },
+  Absolem: { author: 'MrZealot', path: 'mrzealot/absolem' },
+  Alpha: source('jcmkk3', 'alpha'),
+  Atreus: source('MrZealot', 'atreus'),
+  'Briefs 56': source('ceoloide', 'briefs56'),
+  'Corney Island': { author: 'ceoloide', path: 'ceoloide/corney-island' },
+  'Curly-45': source('peterjc', 'curly45'),
+  Plank: { author: 'cache.works', path: 'cacheworks/Plank' },
+  Reviung41: source('jcmkk3', 'reviung41'),
+  'Sweep-like': source('jcmkk3', 'sweeplike'),
+  Tiny20: { author: 'enzocoralc', path: 'enzocoralc/Tiny20' },
+  'Willy 50': source('ceoloide', 'willy50'),
+  Wubbo: { author: 'cache.works', path: 'cacheworks/Wubbo' },
 })
 
 type Props = Readonly<{
@@ -66,6 +71,49 @@ function Preview({ name }: { name: string }) {
         src={previews[`../templates/previews/${name}.png`]}
       />
     </span>
+  )
+}
+
+function ExampleCard({ name, disabled, onChoose }: {
+  name: string
+  disabled: boolean
+  onChoose: Props['onChoose']
+}) {
+  const { author, path } = credits.get(name)!
+  const target = path.includes('/blob/') ? 'Ergogen configuration' : 'keyboard repository'
+  const label = 'View ' + name + ' ' + target + ' on GitHub'
+  return (
+    <article className="gallery-example">
+      <a
+        className="gallery-card"
+        href={disabled ? undefined : templateHash(name)}
+        role={disabled ? 'link' : undefined}
+        aria-disabled={disabled || undefined}
+        title={'Open the ' + name + ' example'}
+        data-name={name}
+        onClick={disabled ? undefined : onChoose}
+      >
+        <Preview name={name} />
+        <span className="gallery-card-details">
+          <span>
+            <strong>{name}</strong>
+            <small>by {author}</small>
+          </span>
+          <ArrowRight className="gallery-arrow" aria-hidden="true" />
+        </span>
+      </a>
+      <a
+        className="gallery-credit"
+        href={'https://github.com/' + path}
+        title={label + ' in a new tab (Enter)'}
+        aria-label={label}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <img src={githubMark} alt="" />
+        <span>{path.split('/').slice(0, 2).join('/')}</span>
+      </a>
+    </article>
   )
 }
 
@@ -254,26 +302,8 @@ export function Gallery({
           <h2 id="gallery-examples">Keyboard examples</h2>
           <div className="gallery-grid">
             {examples.map((name) => (
-              <a
-                className="gallery-card"
-                href={disabled ? undefined : templateHash(name)}
-                role={disabled ? 'link' : undefined}
-                aria-disabled={disabled || undefined}
-                title={`Open the ${name} example`}
-                key={name}
-                data-name={name}
-                onClick={disabled ? undefined : onChoose}
-              >
-                <Preview name={name} />
-                <span className="gallery-card-details">
-                  <span>
-                    <strong>{name}</strong>
-                    <small>by {authors.get(name)}</small>
-                  </span>
-                  <ArrowRight className="gallery-arrow" aria-hidden="true" />
-                </span>
-              </a>
-            ))}
+            <ExampleCard key={name} name={name} disabled={disabled} onChoose={onChoose} />
+          ))}
           </div>
         </section>
       </main>
