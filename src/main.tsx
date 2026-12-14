@@ -10,7 +10,7 @@ import type { Clip } from './models/clipboard'
 import { initialCommands, commandHandlers } from './controllers/commands'
 import { actionsFor, listen } from './controllers/actions'
 import { Commands } from './view/Commands'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import './studio.css'
 import {
@@ -45,7 +45,7 @@ import {
 } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
-import { treeHandlers, startTree } from './controllers/layerTree'
+import { treeHandlers, startTree, openTree } from './controllers/layerTree'
 import { initialGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
@@ -93,8 +93,10 @@ function App() {
     () => syncPage(session, setSession, resetViewport),
     [screen, id, session.opened],
   )
-  useEffect(() => {
-    setTree((previous) => startTree().set('visible', previous.visible))
+  useLayoutEffect(() => {
+    setTree((previous) =>
+      openTree(previous, state.current.config, state.current.board),
+    )
     setDetails((previous) => previous.set('tab', 'properties'))
   }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
