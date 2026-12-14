@@ -8,6 +8,7 @@ import { makeTool, type Path } from '../src/controllers/tools'
 import { pcbGeometry } from '../src/controllers/pcbEngine'
 import { read, type Board, type Config } from '../src/models/design'
 import { editFootprint, footprintDefaults, groupPath, localFootprintChange, pcbGroupChanges, placeFootprint, previewFootprint } from '../src/models/pcb'
+import { footprintArt } from '../src/models/pcbKiCad'
 import { templates } from '../src/models/templates'
 import { Pcb } from '../src/view/Pcb'
 
@@ -61,8 +62,76 @@ describe('PCB geometry', () => {
     expect(pcb.footprints).toHaveLength(2)
     expect(pcb.footprints.every(footprint => footprint.group === '0')).toBe(true)
     expect(pcb.footprints.map(footprint => footprint.r)).toEqual([30, -30])
+    expect(pcb.footprints.map(footprint => footprint.pointName))
+      .toEqual(['matrix_first_top', 'mirror_matrix_first_top'])
     expect(pcb.footprints[0].pads[0]).toMatchObject({ plated: false, drill: { width: 2.2, height: 2.2 } })
+    expect(pcb.footprints[0].pads[0]).not.toHaveProperty('net')
     expect(structuredClone(pcb)).toEqual(pcb)
+  })
+
+  it('parses named, indexed, and unconnected KiCad pad nets', () => {
+    const { pads } = footprintArt(`
+(footprint "switch"
+  (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net 1 "Matrix/Row (1)"))
+  (pad "2" smd rect (at 0 1) (size 1 1) (layers "F.Cu") (net 2))
+  (pad "" np_thru_hole circle (at 0 2) (size 1 1) (drill 1) (layers "*.Cu") (net 0 ""))
+  (pad "3" smd rect (at 0 3) (size 1 1) (layers "F.Cu")))
+`, { x: 0, y: 0 }, 0, (index) => ['Internal', 'Other', 'Column 2'][index])
+    expect(pads.map(({ number, net }) => [number, net])).toEqual([
+      ['1', 'Matrix/Row (1)'],
+      ['2', 'Column 2'],
+      ['', undefined],
+      ['3', undefined],
+    ])
+  })
+
+  it('retains the source point when an adjustment refers to a different point', async () => {
+    const [pcb] = await preview(read(`
+points.zones:
+  source: {key: {signal: FromSource}}
+  target: {anchor: {shift: [15, 4]}, key: {signal: FromTarget}}
+pcbs.example:
+  template: kicad8
+  footprints:
+    switch:
+      what: ceoloide/switch_choc_v1_v2
+      where: {ref: source}
+      adjust: {ref: target}
+      params: {from: "{{signal}}", to: GND}
+    anonymous:
+      what: ceoloide/mounting_hole_npth
+      where: {shift: [3, 4]}
+`))
+    const [footprint, anonymous] = pcb.footprints
+    expect(footprint).toMatchObject({ pointName: 'source', x: 15, y: 4 })
+    expect(Set(footprint.pads.flatMap(({ net }) => net ? [net] : [])))
+      .toEqual(Set(['FromTarget', 'GND']))
+    expect(anonymous).not.toHaveProperty('pointName')
+  })
+
+  it('associates mirrored switch nets with the generated mirror point', async () => {
+    const [pcb] = await preview(read(`
+points:
+  mirror: 50
+  zones: {switch: {}}
+pcbs.example:
+  template: kicad8
+  footprints:
+    switches:
+      what: ceoloide/switch_mx
+      where: switch
+      asym: both
+      params:
+        from: Source
+        to: Common
+        mirror: {from: Mirrored}
+`))
+    expect(pcb.footprints.map(({ pointName, pads }) => [
+      pointName, Set(pads.flatMap(({ net }) => net ? [net] : [])),
+    ])).toEqual([
+      ['switch', Set(['Source', 'Common'])],
+      ['mirror_switch', Set(['Mirrored', 'Common'])],
+    ])
   })
 
   it('renders the facing silkscreen for reversible footprints and applies KiCad text mirroring', async () => {
@@ -220,10 +289,18 @@ pcbs.example.footprints:
   }))(
     'renders PCB placements from %s',
     async (_, source) => {
-      const pcbs = await preview(read(source))
-      expect(pcbs.flatMap(pcb => pcb.footprints)).not.toHaveLength(0)
-      expect(pcbs.flatMap(pcb => pcb.footprints).every(placement =>
+      const result = await engine.process(read(source).toJS(), { debug: true })
+      const footprints = pcbGeometry(result).flatMap(pcb => pcb.footprints)
+      expect(footprints).not.toHaveLength(0)
+      expect(footprints.every(placement =>
         placement.pads.length + placement.shapes.length + placement.texts.length > 0)).toBe(true)
+      const switches = footprints.filter(({ what }) =>
+        ['ceoloide/switch_choc_v1_v2', 'ceoloide/switch_mx'].includes(what),
+      )
+      for (const footprint of switches) {
+        expect(Object.hasOwn(result.points, footprint.pointName ?? '')).toBe(true)
+        expect(footprint.pads.some(({ number, net }) => number && net)).toBe(true)
+      }
     },
   )
 })

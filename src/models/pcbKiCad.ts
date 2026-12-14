@@ -4,6 +4,7 @@ import type { Vector } from './transform'
 type Expression = string | Expression[]
 type Form = Expression[]
 type Art = { shapes: PcbShape[], pads: PcbPad[], texts: PcbText[] }
+type NetName = (index: number) => string | undefined
 
 function forms(text: string): Form {
   const root: Form = []
@@ -113,7 +114,13 @@ function hole(form: Form) {
   return width ? { width, height, ...point(form, 'offset') } : undefined
 }
 
-function pad(form: Form, rotation: number): PcbPad {
+function padNet(form: Form, nameForNet?: NetName) {
+  const net = part(form, 'net')
+  const index = number(net, 1)
+  return atom(net, 2) || (index > 0 ? nameForNet?.(index) : undefined)
+}
+
+function pad(form: Form, rotation: number, nameForNet?: NetName): PcbPad {
   const at = part(form, 'at')
   const size = part(form, 'size')
   const width = number(size, 1)
@@ -121,6 +128,7 @@ function pad(form: Form, rotation: number): PcbPad {
   const half = Math.min(width, height)
   const type = atom(form, 3)
   const radius = ['oval', 'circle'].includes(type) ? half / 2 : half * number(part(form, 'roundrect_rratio'), 1)
+  const net = padNet(form, nameForNet)
   return {
     ...point(form, 'at'),
     r: rotation - number(at, 3, rotation),
@@ -129,6 +137,8 @@ function pad(form: Form, rotation: number): PcbPad {
     radius,
     layers: part(form, 'layers').slice(1).filter((layer): layer is string => typeof layer === 'string'),
     plated: atom(form, 2) !== 'np_thru_hole',
+    number: atom(form, 1),
+    ...(net === undefined ? {} : { net }),
     drill: hole(part(form, 'drill')),
   }
 }
@@ -146,11 +156,11 @@ function label(form: Form, rotation: number, relative: boolean): PcbText | undef
   }
 }
 
-function addComponentArt(form: Form, art: Art, rotation: number) {
+function addComponentArt(form: Form, art: Art, rotation: number, nameForNet?: NetName) {
   for (const child of form.filter(Array.isArray)) {
     const kind = atom(child, 0)
     if (kind === 'pad') {
-      art.pads.push(pad(child, rotation))
+      art.pads.push(pad(child, rotation, nameForNet))
     } else if (kind === 'fp_text' || kind === 'property') {
       const text = label(child, rotation, true)
       if (text) art.texts.push(text)
@@ -161,11 +171,11 @@ function addComponentArt(form: Form, art: Art, rotation: number) {
   }
 }
 
-function addArt(form: Form, art: Art, position: Vector, rotation: number) {
+function addArt(form: Form, art: Art, position: Vector, rotation: number, nameForNet?: NetName) {
   switch (atom(form, 0)) {
     case 'footprint':
     case 'module':
-      addComponentArt(form, art, rotation)
+      addComponentArt(form, art, rotation, nameForNet)
       return
     case 'gr_text': {
       const text = label(form, rotation, false)
@@ -174,8 +184,8 @@ function addArt(form: Form, art: Art, position: Vector, rotation: number) {
   }
 }
 
-export function footprintArt(text: string, position: Vector, rotation: number): Art {
+export function footprintArt(text: string, position: Vector, rotation: number, nameForNet?: NetName): Art {
   const art: Art = { shapes: [], pads: [], texts: [] }
-  for (const form of forms(text).filter(Array.isArray)) addArt(form, art, position, rotation)
+  for (const form of forms(text).filter(Array.isArray)) addArt(form, art, position, rotation, nameForNet)
   return art
 }

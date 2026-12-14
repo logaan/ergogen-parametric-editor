@@ -14,6 +14,8 @@ export type PcbPad = Readonly<{
   radius: number
   layers: readonly string[]
   plated: boolean
+  number?: string
+  net?: string
   drill?: Readonly<{ width: number, height: number, x: number, y: number }>
 }>
 export type PcbText = Readonly<{
@@ -29,6 +31,7 @@ export type PcbFootprint = Readonly<PcbPose & {
   group: string
   index: number
   what: string
+  pointName?: string
   shapes: readonly PcbShape[]
   pads: readonly PcbPad[]
   texts: readonly PcbText[]
