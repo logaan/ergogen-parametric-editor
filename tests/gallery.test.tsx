@@ -24,7 +24,7 @@ it('provides a distinct canvas thumbnail for every example on Home', () => {
   const markup = home()
   const examples = templates.delete('Empty YAML configuration')
   const images = Array.from(
-    markup.matchAll(/<img [^>]*src="([^"]+)"/g),
+    markup.matchAll(/<img [^>]*src="([^"]+\.png)"/g),
     (match) => match[1],
   )
   expect(images).toHaveLength(examples.size)
@@ -59,5 +59,38 @@ it.each([
   for (const link of links!) {
     expect(link).toContain('role="link" aria-disabled="true"')
     expect(link).not.toContain('href=')
+  }
+})
+
+it('renders a separately focusable GitHub source link on every example card', () => {
+  const expected = new Map([
+    ['A. Dux', 'tapioki/cephalopoda/tree/main/Architeuthis%20dux'],
+    ['Absolem', 'mrzealot/absolem'],
+    ['Alpha', 'ergogen/ergogen-gui/blob/main/src/examples/alpha.ts'],
+    ['Atreus', 'ergogen/ergogen-gui/blob/main/src/examples/atreus.ts'],
+    ['Briefs 56', 'ergogen/ergogen-gui/blob/main/src/examples/briefs56.ts'],
+    ['Corney Island', 'ceoloide/corney-island'],
+    ['Curly-45', 'ergogen/ergogen-gui/blob/main/src/examples/curly45.ts'],
+    ['Plank', 'cacheworks/Plank'],
+    ['Reviung41', 'ergogen/ergogen-gui/blob/main/src/examples/reviung41.ts'],
+    ['Sweep-like', 'ergogen/ergogen-gui/blob/main/src/examples/sweeplike.ts'],
+    ['Tiny20', 'enzocoralc/Tiny20'],
+    ['Willy 50', 'ergogen/ergogen-gui/blob/main/src/examples/willy50.ts'],
+    ['Wubbo', 'cacheworks/Wubbo'],
+  ])
+  const cards = Array.from(
+    home().matchAll(/<article class="gallery-example">(.+?)<\/article>/g),
+    (match) => match[1],
+  )
+  expect(cards).toHaveLength(templates.size - 1)
+  expect(cards).toHaveLength(expected.size)
+  for (const card of cards) {
+    const name = card.match(/data-name="([^"]+)"/)?.[1] ?? ''
+    expect(expected.has(name)).toBe(true)
+    expect(card).toContain('</a><a class="gallery-credit"')
+    expect(card).toContain('href="https://github.com/' + expected.get(name) + '"')
+    expect(card).toContain('target="_blank" rel="noopener noreferrer"')
+    expect(card.match(/<a /g)).toHaveLength(2)
+    expect(card.indexOf('alt=""', card.indexOf('gallery-credit'))).toBeGreaterThan(0)
   }
 })
