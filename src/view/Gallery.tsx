@@ -97,7 +97,7 @@ function ExampleCard({ name, disabled, onChoose }: {
         <span className="gallery-card-details">
           <span>
             <strong>{name}</strong>
-            <small>{author}</small>
+            <small>by {author}</small>
           </span>
           <ArrowRight className="gallery-arrow" aria-hidden="true" />
         </span>
