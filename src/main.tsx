@@ -97,6 +97,7 @@ function editorDisplay(state: Editor, confirming: boolean) {
     disableDownload: dirty || busy || state.current.board.keys.isEmpty(),
     saved: savedToDisk(state) && !dirty,
     diskName: state.disk?.handle.name,
+    bundleExtension: state.current.bundle?.extension,
   }
 }
 
@@ -270,6 +271,7 @@ function App() {
     dirty,
     disableDownload,
     diskName,
+    bundleExtension,
     saved,
     canvasSelection,
     showCrumbs,
@@ -489,6 +491,7 @@ function App() {
           onOutputs={pages.outputs}
           name={name}
           diskName={diskName}
+          bundleExtension={bundleExtension}
           saving={state.saving}
           saveError={state.saveError}
           saved={saved}

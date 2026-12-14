@@ -14,7 +14,7 @@ export type Bundle = ReturnType<typeof archive>
 export { archive }
 
 export function bundleExtension(name: string): BundleExtension | undefined {
-  const extension = name.split('.').at(-1)?.toLowerCase()
+  const extension = name.match(/\.(zip|ekb)$/i)?.[1].toLowerCase()
   if (extension === 'zip' || extension === 'ekb') return extension
 }
 

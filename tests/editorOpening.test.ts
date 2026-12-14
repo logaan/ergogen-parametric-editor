@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { editorHandlers, initialEditor, inspection, renderBoard, type Editor } from '../src/controllers/editor'
 import { generate } from '../src/controllers/engine'
 import { read } from '../src/models/design'
+import { archive } from '../src/models/imports'
 import { templateHash } from '../src/models/templates'
 
 const original = {
@@ -281,6 +282,29 @@ describe('direct file editing', () => {
     render(app, result)
     expect(app.state.disk).toBeUndefined()
     expect(app.state.savedConfig).toBeUndefined()
+  })
+
+  it('keeps each bundle on edited and restored snapshots and unlinks converted JSON', async () => {
+    const bundle = archive({ extension: 'ekb' })
+    const app = editor(initialEditor)
+    const config = read(replacement)
+    app.update((state) => state.set('pending', { config, name: 'Converted', opened: true, bundle }))
+    render(app, await generate(config.toJS()))
+    expect(app.state.current.bundle).toBe(bundle)
+
+    app.handlers.change(original.config, [], List())
+    render(app, await generate(original.config.toJS()))
+    expect(app.state.current.bundle).toBe(bundle)
+    app.handlers.undo()
+    expect(app.state.current.bundle).toBe(bundle)
+    app.handlers.redo()
+    expect(app.state.current.bundle).toBe(bundle)
+
+    const source = { handle: { name: 'layout.json' } as FileSystemFileHandle, text: '[["A"]]' }
+    app.update((state) => state.set('pending', { config, name: 'Layout', opened: true, disk: source }))
+    render(app, { ...await generate(config.toJS()), converted: true })
+    expect(app.state.disk).toBeUndefined()
+    expect(app.state.current.bundle).toBeUndefined()
   })
 
   it('keeps the last saved version independent of undo and redo', async () => {

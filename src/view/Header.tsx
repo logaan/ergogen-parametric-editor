@@ -6,6 +6,7 @@ type Props = Readonly<{
   search: () => void
   name: string
   diskName?: string
+  bundleExtension?: string
   saving: boolean
   saved: boolean
   saveError: string
@@ -58,6 +59,7 @@ function FileHeader({
   search,
   name,
   diskName,
+  bundleExtension,
   saving,
   saved,
   disabled,
@@ -68,7 +70,8 @@ function FileHeader({
   const [action, FileIcon] = diskName
     ? (['Save', Save] as const)
     : (['Download', Download] as const)
-  const filename = diskName ?? name + '.yaml'
+  const filename = diskName ?? name + '.' + (bundleExtension ?? 'yaml')
+  const target = bundleExtension ? 'Ergogen bundle' : 'configuration'
   return (
     <header>
       <a
@@ -116,11 +119,11 @@ function FileHeader({
         <button
           disabled={disabled || saving}
           className="primary"
-          title={`${action} configuration (Mod+S)`}
+          title={`${action} ${target} (Mod+S)`}
           onClick={onDownload}
         >
           <FileIcon aria-hidden="true" />
-          {action}
+          {action}{bundleExtension && ' bundle'}
         </button>
       </nav>
     </header>
