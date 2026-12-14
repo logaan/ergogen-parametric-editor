@@ -272,9 +272,3 @@
     border-right: 0;
   }
 }
-@media (max-width: 1440px) {
-  #root:has(.layer-pane) .toolbar .modes button {
-    font-size: 0;
-    gap: 0;
-  }
-}
