@@ -501,9 +501,9 @@ function zoomActions(canvas: Inputs['canvas']) {
   return [
     view('fit', 'Fit board', 'Mod+0', adjustFrame(canvas.fit)),
     view('fill', 'Fill canvas', 'Mod+9', adjustFrame(canvas.fill)),
-    view('zoom-100', 'Zoom to 100%', 'Mod+1', () => canvas.setZoom(1)),
-    view('zoom-200', 'Zoom to 200%', 'Mod+2', () => canvas.setZoom(2)),
-    view('zoom-300', 'Zoom to 300%', 'Mod+3', () => canvas.setZoom(3)),
+    view('zoom-100', 'Zoom to 100%', undefined, () => canvas.setZoom(1)),
+    view('zoom-200', 'Zoom to 200%', undefined, () => canvas.setZoom(2)),
+    view('zoom-300', 'Zoom to 300%', undefined, () => canvas.setZoom(3)),
     view('zoom-in', 'Zoom in', 'Mod++', () => canvas.zoom(0.2)),
     view('zoom-out', 'Zoom out', 'Mod+-', () => canvas.zoom(-0.2)),
   ]

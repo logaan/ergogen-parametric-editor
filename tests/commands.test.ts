@@ -229,9 +229,9 @@ describe('editor keyboard bindings', () => {
         ),
       ).toEqual([
         'fit',
-        'zoom-100',
-        'zoom-200',
-        'zoom-300',
+        undefined,
+        undefined,
+        undefined,
         'fill',
         'zoom-in',
         'zoom-in',
