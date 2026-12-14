@@ -15,21 +15,36 @@ import {
   ListOrdered,
   MapPin,
   PenTool,
+  Plus,
   Rows3,
   Ruler,
   Shapes,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import type { List } from 'immutable'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEventHandler } from 'react'
 import { workspaceShortcuts } from '../controllers/actions'
-import type { treeHandlers } from '../controllers/layerTree'
-import type { TreeRow } from '../models/layerTree'
+import {
+  keepLayerButtonActivation,
+  type treeHandlers,
+} from '../controllers/layerTree'
+import { keyboardId, type TreeRow } from '../models/layerTree'
 import './layerTree.css'
 
-type Props = Readonly<{
-  rows: List<TreeRow>
+type LayerBoard = Readonly<{
+  id: string
+  name: string
+  active: boolean
   handlers: ReturnType<typeof treeHandlers>
+}>
+
+type CloseHandler = MouseEventHandler<HTMLButtonElement>
+
+type Props = Readonly<{
+  boards: List<LayerBoard>
+  onAdd: () => void
+  onClose: CloseHandler
 }>
 
 const sectionIcons: Record<string, LucideIcon> = {
@@ -81,7 +96,7 @@ function glyph({ path }: TreeRow): LucideIcon {
 function TreeToggle({
   row,
   handlers,
-}: Readonly<{ row: TreeRow; handlers: Props['handlers'] }>) {
+}: Readonly<{ row: TreeRow; handlers: LayerBoard['handlers'] }>) {
   const Chevron = row.expanded ? ChevronDown : ChevronRight
   const title = `${row.expanded ? 'Collapse' : 'Expand'} ${row.label} (${row.expanded ? '←' : '→'})`
   return (
@@ -101,7 +116,7 @@ function TreeToggle({
 
 type RowProps = Readonly<{
   row: TreeRow
-  handlers: Props['handlers']
+  handlers: LayerBoard['handlers']
   tabStop: boolean
 }>
 
@@ -166,7 +181,26 @@ function VisibilityButton({
   )
 }
 
-function TreeItem(props: RowProps) {
+type CloseControl = Readonly<{ id: string; onClose: CloseHandler }>
+
+function CloseButton({ id, label, onClose }: CloseControl & { label: string }) {
+  const title = `Close ${label} (Enter or Space)`
+  return (
+    <button
+      type="button"
+      className="layer-tree-visibility"
+      data-id={id}
+      aria-label={`Close ${label}`}
+      title={title}
+      onClick={onClose}
+      onKeyDown={keepLayerButtonActivation}
+    >
+      <X aria-hidden="true" />
+    </button>
+  )
+}
+
+function TreeItem(props: RowProps & { close?: CloseControl }) {
   const { row, handlers } = props
   const style = { '--tree-depth': row.depth } as CSSProperties
   return (
@@ -183,6 +217,7 @@ function TreeItem(props: RowProps) {
     >
       {row.branch && <TreeToggle row={row} handlers={handlers} />}
       <TreeButton {...props} />
+      {props.close && <CloseButton {...props.close} label={row.label} />}
       {row.path[0] !== 'keyboard' && (
         <VisibilityButton row={row} handlers={handlers} />
       )}
@@ -190,28 +225,68 @@ function TreeItem(props: RowProps) {
   )
 }
 
-export function LayerTree({ rows, handlers }: Props) {
+function BoardTree({
+  board,
+  onClose,
+}: Readonly<{ board: LayerBoard; onClose?: CloseHandler }>) {
+  const { id, name, active, handlers } = board
+  const label = onClose ? name : 'Layers'
+  return (
+    <div
+      className="layer-tree-board"
+      data-current={onClose && active}
+      role="tree"
+      aria-label={label}
+      aria-multiselectable="true"
+      ref={handlers.track}
+    >
+      {handlers.rows.map((row) => {
+        const path = JSON.stringify(row.path)
+        const close =
+          onClose && path === keyboardId ? { id, onClose } : undefined
+        return (
+          <TreeItem
+            key={path}
+            row={{
+              ...row,
+              label: close ? name : row.label,
+              active: active && row.active,
+              selected: active && row.selected,
+            }}
+            handlers={handlers}
+            tabStop={path === handlers.focused}
+            close={close}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+export function LayerTree({ boards, onAdd, onClose }: Props) {
+  const close = boards.size > 1 ? onClose : undefined
   return (
     <aside className="layer-tree" aria-label="Layers">
       <div className="layer-tree-heading">
         <Layers3 aria-hidden="true" />
         <h2 id="layer-tree-title">Layers</h2>
       </div>
-      <div
-        className="layer-tree-scroll"
-        role="tree"
-        aria-label="Layers"
-        aria-multiselectable="true"
-        ref={handlers.track}
-      >
-        {rows.map((row) => (
-          <TreeItem
-            key={JSON.stringify(row.path)}
-            row={row}
-            handlers={handlers}
-            tabStop={JSON.stringify(row.path) === handlers.focused}
-          />
+      <div className="layer-tree-scroll">
+        {boards.map((board) => (
+          <BoardTree key={board.id} board={board} onClose={close} />
         ))}
+      </div>
+      <div className="layer-tree-footer">
+        <button
+          type="button"
+          className="layer-tree-add"
+          title="Open Home to add another keyboard (Enter or Space)"
+          onClick={onAdd}
+          onKeyDown={keepLayerButtonActivation}
+        >
+          <Plus aria-hidden="true" />
+          Add another
+        </button>
       </div>
     </aside>
   )

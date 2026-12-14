@@ -66,6 +66,12 @@ function rowPath(button: HTMLButtonElement) {
   return JSON.parse(button.dataset.path!) as Path
 }
 
+export function keepLayerButtonActivation(
+  event: KeyboardEvent<HTMLButtonElement>,
+) {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+}
+
 function moveFocus(button: HTMLButtonElement, path: Path) {
   const tree = button.closest('[role=tree]')
   const buttons = tree?.querySelectorAll<HTMLButtonElement>(

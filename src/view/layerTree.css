@@ -49,6 +49,49 @@
   scrollbar-color: #d2c8b8 transparent;
 }
 
+.layer-tree-board + .layer-tree-board {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--tree-line);
+}
+
+.layer-tree-board[data-current='true']
+  > .layer-tree-row[data-depth='0']
+  .layer-tree-symbol {
+  color: #a44f2d;
+  stroke-width: 2.25;
+}
+
+.layer-tree-footer {
+  flex: none;
+  padding: 6px 7px;
+  background: #fdfaf5;
+  border-top: 1px solid var(--tree-line);
+}
+
+.layer-tree-add {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.layer-tree-add svg {
+  width: 14px;
+  height: 14px;
+  color: #a44f2d;
+}
+
+.layer-tree-add:hover {
+  color: #8e3012;
+  background: #edddcf;
+}
+
 .layer-tree-row {
   --tree-indent: calc(var(--tree-step) * var(--tree-depth));
   position: relative;
