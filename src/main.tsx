@@ -73,6 +73,7 @@ function App() {
   const layers = treeHandlers(handlers, tree, setTree)
   const { tools } = handlers
   const area = tools.path[0]
+  const showCrumbs = !area || area === 'points'
   const workspace = {
     ...tools,
     properties: propertiesHandlers(tools),
@@ -129,7 +130,7 @@ function App() {
           toggleLayers={layers.togglePanel}
           layersVisible={tree.visible}
           crumbs={
-            [undefined, 'points'].includes(area) ? (
+            showCrumbs ? (
               <Breadcrumbs tool={state.tool} handlers={hierarchy} />
             ) : null
           }
