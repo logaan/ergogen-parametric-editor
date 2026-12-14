@@ -17,6 +17,8 @@ import {
 } from '../models/objects'
 import { isKeyDefaults, type Path } from '../models/tree'
 import type { ToolProps } from './tools'
+import { placementHandlers } from './placementFields'
+import { anchorHandlers } from './anchorFields'
 
 type Click = MouseEvent<HTMLButtonElement>
 type Input = ChangeEvent<HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement>
@@ -47,7 +49,7 @@ function convert(kind: string, previous: unknown, first: string): unknown {
   return defaults[kind]
 }
 
-export function propertiesHandlers(props: ToolProps) {
+export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   const { tool, board, path, config, commit, setTool, choose } = props
   const source = editable(tool.edits ?? config, path)
   const fail = (error: unknown) => setTool(tool.set('error', String(error)))
@@ -59,9 +61,12 @@ export function propertiesHandlers(props: ToolProps) {
       fail(error)
     }
   }
+  function setDraft(next: typeof source) {
+    setTool(tool.merge({ edits: next, anchorPick: null, error: '' }))
+  }
   function edit(field: Path, value: unknown) {
     try {
-      setTool(tool.merge({ edits: writeProperty(source, field, value), error: '' }))
+      setDraft(writeProperty(source, field, value))
     } catch (error) {
       fail(error)
     }
@@ -70,6 +75,8 @@ export function propertiesHandlers(props: ToolProps) {
     applyChange(() => create(config, board, path, kind))
   }
   return {
+    placement: placementHandlers(props, source),
+    anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
     selectObject(event: Click) {
       choose(target(event))
     },
@@ -161,7 +168,7 @@ export function propertiesHandlers(props: ToolProps) {
       if (tool.edits) commit(tool.edits, path)
     },
     reset() {
-      setTool(tool.merge({ edits: null, error: '' }))
+      setTool(tool.merge({ edits: null, anchorPick: null, error: '' }))
     },
   }
 }

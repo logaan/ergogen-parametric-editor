@@ -6,11 +6,12 @@ type Zone = { anchor?: unknown, mirror?: unknown, rotate?: unknown } | null
 type Points = NonNullable<Zone> & { zones?: Record<string, Zone>, key?: { adjust?: unknown } }
 
 type RenderedPoint = Pose & {
-  meta: { zone: { name: string }, mirrored?: boolean }
+  meta: { zone: { name: string }; mirrored?: boolean; name?: string }
 }
 
 export type StockPoint = RenderedPoint & {
   clone(): StockPoint
+  position(model: import('makerjs').IModel): import('makerjs').IModel
   rotate(degrees: number, origin: [number, number], resist: boolean): StockPoint
 }
 

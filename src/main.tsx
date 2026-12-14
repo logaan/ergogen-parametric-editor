@@ -78,6 +78,9 @@ import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
 import { Scene, SceneActions } from './view/Scene'
 import { pointTools } from './controllers/pointWorkspace'
+import { currentMatches, loadPlacementPreview, type PreviewState } from './controllers/placementPreview'
+import { previewSource } from './models/placement'
+import { PlacementOverlay } from './view/PlacementOverlay'
 import { loadOutputs, outputHandlers } from './controllers/outputs'
 import { initialOutputs, outputDisplay } from './models/outputs'
 import { Outputs } from './view/Outputs'
@@ -400,9 +403,16 @@ function App() {
   const display = comparison(work, state, placement, viewport, keyboard)
   const tools = { ...handlers.tools, settings, freezeFrame: canvas.freezeFrame }
   const active = pointTools(tools, layers.selection)
+  const [matchPreview, setMatchPreview] = useState<PreviewState>(null)
+  const matchInput = useMemo(
+    () => previewSource(active.path, tool.edits ?? config, screen === 'editor' && details.visible),
+    [active.path, tool.edits, config, screen, details.visible],
+  )
+  useEffect(() => loadPlacementPreview(matchInput, setMatchPreview), [matchInput])
+  const matches = currentMatches(matchInput, matchPreview)
   const workspace = {
     ...active,
-    properties: propertiesHandlers(active),
+    properties: propertiesHandlers(active, () => canvas.mode('select')),
     points: pointsHandlers(active),
     pcb: pcbHandlers(tools, viewport.flipped),
     shapes: shapeHandlers(tools),
@@ -579,6 +589,15 @@ function App() {
         >
           <PointOverlay {...scene} />
           <SceneActions {...scene} />
+          <PlacementOverlay
+            board={board}
+            tool={tool}
+            hidden={scene.hidden}
+            editing={scene.editing}
+            comparing={display.comparing}
+            preview={matches}
+            handlers={workspace.properties.anchors}
+          />
           <Marquee tool={tools.tool} />
         </Canvas>
       </main>
@@ -595,6 +614,7 @@ function App() {
           properties={{
             ...active,
             handlers: workspace.properties,
+            placementPreview: matches,
             busy,
             error: state.error,
           }}

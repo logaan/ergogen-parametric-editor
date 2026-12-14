@@ -5,10 +5,14 @@ import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, isSvgPathText, missing, options } from '../models/fields'
 import { items } from '../models/objects'
 import { pcbTemplates } from '../models/catalog'
+import { anchorField } from '../models/anchors'
+import { canPlace, placementField, type MatchPreview } from '../models/placement'
+import { PlacementField } from './PlacementField'
+import { AnchorBuilder } from './AnchorBuilder'
 import { entries, isKeyDefaults, type Path } from '../models/tree'
 import './properties.css'
 
-type Props = ToolProps & { handlers: PropertyHandlers }
+type Props = ToolProps & { handlers: PropertyHandlers; placementPreview?: MatchPreview }
 type FieldProps = Props & { field: Path }
 const encode = JSON.stringify
 
@@ -141,7 +145,41 @@ function Convert({ config, field, handlers }: FieldProps) {
   )
 }
 
+function PlacementControl({ config, field, handlers, tool, placementPreview }: FieldProps) {
+  return (
+    <PlacementField
+      config={config}
+      field={field}
+      handlers={handlers.placement}
+      anchors={handlers.anchors}
+      activePick={tool.anchorPick}
+      preview={placementPreview}
+    />
+  )
+}
+
+function AnchorControl({ config, field, handlers, tool }: FieldProps) {
+  const label = String(field.at(-1))
+  return (
+    <section className="placement-field" aria-label={label}>
+      <div className="placement-section-heading">
+        <b>{label === 'adjust' ? 'Adjust' : 'Anchor'}</b>
+        <button type="button" title={'Remove ' + label} data-path={encode(field)} onClick={handlers.remove}>
+          <X aria-hidden="true" />
+        </button>
+      </div>
+      <AnchorBuilder field={field} value={config.getIn(field)} handlers={handlers.anchors} activePick={tool.anchorPick} />
+    </section>
+  )
+}
+
 function Field(props: FieldProps) {
+  if (placementField(props.field)) return <PlacementControl {...props} />
+  if (anchorField(props.field)) return <AnchorControl {...props} />
+  return <OrdinaryField {...props} />
+}
+
+function OrdinaryField(props: FieldProps) {
   const { field, config, handlers, board } = props
   const leaf = field.at(-1)!
   const value = config.getIn(field)
@@ -197,6 +235,7 @@ function Fields(props: FieldProps) {
       {fields.map(([name]) => (
         <Field {...props} key={name} field={[...field, name]} />
       ))}
+      <DefaultPlacement {...props} />
       {List.isList(value) ? (
         <button
           className="line-action"
@@ -212,6 +251,12 @@ function Fields(props: FieldProps) {
       )}
     </>
   )
+}
+
+function DefaultPlacement(props: FieldProps) {
+  const field = [...props.field, 'where']
+  if (!placementField(field) || props.config.hasIn(field)) return null
+  return <PlacementControl {...props} field={field} />
 }
 
 const pointCollections: Partial<Record<number, string[]>> = {
@@ -370,16 +415,19 @@ function ObjectGeometry(props: Props) {
   const fields = entries(config.getIn(path)).filter(([key]) =>
     geometryFields.has(String(key)),
   )
-  if (!fields.length)
+  if (!fields.length && !canPlace(path))
     return (
       <p className="details-empty">
         Select a part or footprint to edit its geometry. Add geometry fields in
         Properties.
       </p>
     )
-  return fields.map(([key]) => (
-    <Field {...props} key={key} field={[...path, key]} />
-  ))
+  return (
+    <>
+      {fields.map(([key]) => <Field {...props} key={key} field={[...path, key]} />)}
+      <DefaultPlacement {...props} field={path} />
+    </>
+  )
 }
 
 export function Properties(

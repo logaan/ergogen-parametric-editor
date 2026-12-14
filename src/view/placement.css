@@ -1,0 +1,178 @@
+.placement-field {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  min-width: 0;
+  border: 1px solid #e1ded5;
+  border-radius: 8px;
+  background: #fdfcf9;
+}
+
+.placement-field label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.placement-field select,
+.placement-field input:not([type='checkbox']) {
+  min-width: 0;
+  width: 100%;
+}
+
+.placement-field .placement-heading {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+  font-weight: 650;
+}
+
+.placement-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 6px 8px;
+  border: 1px solid #e0dacd;
+  border-radius: 6px;
+}
+
+.placement-group legend {
+  padding-inline: 4px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.placement-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid #e8e2d7;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.placement-rule,
+.anchor-step {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.placement-rule-options,
+.placement-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.placement-rule-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.placement-rule-options .placement-flags input {
+  width: 38px;
+}
+
+.placement-item .placement-remove {
+  justify-self: end;
+  padding: 4px;
+}
+
+.placement-status,
+.placement-matches {
+  margin: 0;
+  font-size: 12px;
+  color: #605a4d;
+}
+
+.placement-error {
+  color: #962e10;
+  overflow-wrap: anywhere;
+}
+
+.placement-matches summary {
+  cursor: pointer;
+}
+
+.placement-matches ul {
+  max-height: 130px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+.placement-section-heading,
+.anchor-reference,
+.anchor-angle,
+.anchor-axes {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+
+.placement-section-heading,
+.anchor-angle {
+  justify-content: space-between;
+}
+
+.anchor-reference label,
+.anchor-axes label,
+.anchor-angle label {
+  flex: 1 1 0;
+}
+
+.anchor-angle > .anchor-step {
+  flex: 1 1 auto;
+}
+
+.anchor-list,
+.anchor-transform-fields {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.anchor-transform-fields {
+  margin-top: 8px;
+}
+
+.anchor-transforms summary {
+  cursor: pointer;
+}
+
+.anchor-transform-fields .placement-buttons label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.placement-markers {
+  fill: #f98b40;
+  stroke: #8f330e;
+  stroke-width: 1;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.placement-markers circle,
+.anchor-targets circle {
+  vector-effect: non-scaling-stroke;
+}
+
+.anchor-targets circle {
+  fill: #fff0de;
+  stroke: #ba4d1c;
+  stroke-width: 2;
+  cursor: crosshair;
+  pointer-events: all;
+}
+
+.anchor-targets circle:hover,
+.anchor-targets circle:focus-visible {
+  fill: #e95222;
+  stroke: #7a2d11;
+}
