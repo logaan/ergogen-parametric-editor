@@ -107,9 +107,31 @@
   white-space: nowrap;
 }
 
-.shape-toolbar output {
+.shape-toolbar output,
+.outline-tool-details {
   color: #706f66;
   font-size: 12px;
+}
+
+main:has(> .outline-tool-details) {
+  grid-template-rows: 46px auto minmax(0, 1fr);
+}
+
+.outline-tool-details {
+  display: grid;
+  gap: 4px;
+  padding: 4px 14px;
+  border-bottom: 1px solid #e9e3da;
+  min-width: 0;
+}
+
+.outline-tool-details .shape-toolbar {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.outline-tool-details [role='alert'] {
+  color: #993719;
 }
 
 .case-face {
@@ -154,4 +176,56 @@
 
 .shape-part:hover:is([data-outlined-shape], [data-outlined-shape] *):not([data-selected='true']) {
   stroke: #4f7977;
+}
+
+.path-preview {
+  fill: none;
+  stroke: #e95222;
+  stroke-width: 1.6px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.shape-sketch .path-closing-line {
+  stroke-dasharray: 4px 3px;
+  opacity: 0.55;
+}
+
+.shape-vertex[data-path-control='control point'],
+.shape-vertex[data-path-control='arc point'] {
+  fill: #ddebf5;
+  stroke: #416781;
+}
+
+.shape-vertex[data-active-control] {
+  fill: #ffbb85;
+}
+
+.outline-svg-import {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-weight: 550;
+}
+
+.outline-svg-import:hover {
+  background: #eeeae3;
+}
+
+.outline-svg-import:focus-within {
+  outline: 2px solid #e95222;
+  outline-offset: -1px;
+}
+
+.outline-svg-import input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }

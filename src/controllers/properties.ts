@@ -19,7 +19,7 @@ import { isKeyDefaults, type Path } from '../models/tree'
 import type { ToolProps } from './tools'
 
 type Click = MouseEvent<HTMLButtonElement>
-type Input = ChangeEvent<HTMLSelectElement | HTMLInputElement>
+type Input = ChangeEvent<HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement>
 const parsePath = (raw: string) => JSON.parse(raw) as Path
 const target = (event: Click | Input) =>
   parsePath(event.currentTarget.dataset.path!)
@@ -39,6 +39,7 @@ function convert(kind: string, previous: unknown, first: string): unknown {
     filter: first,
     anchor: { ref: first },
     pair: [previous, previous],
+    pathList: [previous],
     axis: { ref: first, distance: 20 },
     tags: ['key'],
     filters: [first],

@@ -132,8 +132,17 @@ function pcbFields(config: Config, path: Path): Fields {
   }
 }
 
-function additions(config: Config, path: Path): Fields {
+function outlineSegment(path: Path) {
+  return path[0] === 'outlines' && path[3] === 'segments' && typeof path[4] === 'number'
+}
+
+function segmentFields(config: Config, path: Path): Fields {
+  return config.getIn([...path, 'type']) === 'bezier' ? { accuracy: 0.1 } : {}
+}
+
+function nestedFields(config: Config, path: Path): Fields | undefined {
   const last = path.at(-1)
+  if (path.length === 5 && outlineSegment(path)) return segmentFields(config, path)
   if (last === 'aggregate') return { method: 'average', parts: [{ ref: '' }] }
   if (
     ['anchor', 'adjust', 'where'].includes(String(last)) ||
@@ -142,6 +151,11 @@ function additions(config: Config, path: Path): Fields {
     return anchors
   if (last === 'mirror' && [2, 4].includes(path.length))
     return { ...anchors, distance: 0 }
+}
+
+function additions(config: Config, path: Path): Fields {
+  const nested = nestedFields(config, path)
+  if (nested) return nested
   if (path[0] === 'points') return pointFields(path)
   if (path[0] === 'outlines') return outlineFields(config, path)
   if (path[0] === 'pcbs') return pcbFields(config, path)
@@ -183,7 +197,9 @@ export function additional(
 export function listAddition(config: Config, path: Path, board: Board) {
   const group = config.getIn(path)
   const previous = List.isList(group) ? group.last() : undefined
-  if (path.at(-1) === 'points') return { ref: board.keys.first()!.name }
+  if (path.at(-1) === 'points') return outlineSegment(path)
+    ? { shift: [4, 2] }
+    : { ref: board.keys.first()!.name }
   if (['parts', 'anchor', 'adjust'].includes(String(path.at(-1))))
     return { shift: [0, 0] }
   if (previous != null) return previous
@@ -204,7 +220,15 @@ export function options(config: Config, path: Path): readonly string[] {
       : ['add', 'subtract', 'intersect', 'stack']
   if (path[0] === 'pcbs') return pcbOptions(config, path)
   if (path[0] === 'cases' && path.length === 4) return caseOptions(config, path)
-  if (leaf === 'name' && path[0] === 'outlines') return previousGroups(config, path)
+  if (path[0] === 'outlines') return outlineOptions(config, path)
+  return propertyChoices.get(String(leaf)) ?? []
+}
+
+function outlineOptions(config: Config, path: Path): readonly string[] {
+  const leaf = path.at(-1)
+  if (leaf === 'name') return previousGroups(config, path)
+  if (leaf === 'type' && path.length === 6 && outlineSegment(path))
+    return ['line', 'arc', 's_curve', 'bezier']
   return propertyChoices.get(String(leaf)) ?? []
 }
 
@@ -225,8 +249,15 @@ function caseOptions(config: Config, path: Path) {
 }
 
 export function writeProperty(config: Config, path: Path, value: unknown) {
-  if (path[0] !== 'cases' || path.length !== 4 || path[3] !== 'what')
-    return write(config, path, value)
+  if (path[0] === 'cases' && path.length === 4 && path[3] === 'what')
+    return writeCaseSource(config, path, value)
+  const next = write(config, path, value)
+  if (outlineSegment(path) && path.length === 6 && path[5] === 'type' && value !== 'bezier')
+    return next.deleteIn([...path.slice(0, -1), 'accuracy'])
+  return next
+}
+
+function writeCaseSource(config: Config, path: Path, value: unknown) {
   const part = path.slice(0, -1)
   const namePath = [...part, 'name']
   const choices = caseSources(config, part, value)
@@ -257,8 +288,12 @@ export function renameNode(config: Config, path: Path, name: string) {
   )
 }
 
+export function isSvgPathText(path: Path) {
+  return path[0] === 'outlines' && path[3] === 'paths' && path.length <= 5
+}
+
 export function scalar(value: string, previous: unknown, path: Path) {
-  if (typeof previous === 'string' && path.includes('params')) return value
+  if (isSvgPathText(path) || (typeof previous === 'string' && path.includes('params'))) return value
   if (
     path[0] === 'meta' ||
     ['name', 'ref', 'tags', 'where', 'type', 'text'].includes(
@@ -284,6 +319,7 @@ export function conversions(path: Path, value: unknown) {
   if (leaf === 'tags') return { tags: 'Tag list', map: 'Named tags' }
   if (leaf === 'bind' && !List.isList(value)) return { list: 'Four sides' }
   if (leaf === 'size' && !List.isList(value)) return { pair: 'Width × height' }
+  if (leaf === 'paths' && typeof value === 'string') return { pathList: 'Path list' }
   if (value == null) return { map: 'Object', text: 'Value', list: 'List' }
   return {}
 }

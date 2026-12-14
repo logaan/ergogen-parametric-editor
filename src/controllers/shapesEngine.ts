@@ -16,6 +16,7 @@ import type {
 import { caseFrame } from '../models/shapesCase'
 import type { Path } from '../models/tree'
 import type { Frame } from '../models/transform'
+import { pathControl, type PathSegment, type SegmentKind } from '../models/outlinePath'
 
 const { parse: anchor } = anchors
 const { parse: filter } = filters
@@ -101,6 +102,22 @@ function resolvedVertices(
     )(units)
     return poseOf(previous)
   })
+}
+
+function resolvedPath(raw: unknown, context: Context, pose: Point, units: Units, name: string) {
+  const parts = raw as readonly { type: SegmentKind; points: readonly unknown[] }[]
+  let previous = new Point(0, 0, 0, pose.meta)
+  const pathSegments: PathSegment<Pose>[] = parts.map((segment, i) => ({
+    kind: segment.type,
+    points: segment.points.map((value, j) => {
+      previous = anchor(value, `${name}.segments.${i}.points.${j}`, context.points, previous)(units)
+      return poseOf(previous)
+    }),
+  }))
+  const pathControls = pathSegments.flatMap(({ kind, points }, i) =>
+    points.map((_, j) => pathControl(i, j, kind, points.length)),
+  )
+  return { pathSegments, pathControls }
 }
 
 function scaleOf(raw: unknown, units: Units) {
@@ -202,7 +219,10 @@ function outlinePart(
           start.clone(),
         )(shapeUnits)
         const [model, bounds] = makeShape(pose)
-        const vertices = resolvedVertices(
+        const segmented = kind === 'path'
+          ? resolvedPath(parameters.segments, context, pose, shapeUnits, name)
+          : undefined
+        const vertices = segmented?.pathSegments.flatMap(({ points }) => [...points]) ?? resolvedVertices(
           parameters.points,
           kind,
           name,
@@ -218,6 +238,7 @@ function outlinePart(
             profile: profileOf(geometry),
             frame: frameOf(geometry),
             vertices,
+            ...segmented,
           },
         ]
       } catch {

@@ -317,6 +317,10 @@ function creationDisabled(config: Config, path: Path, kind: string) {
   return ['outline', 'case-reference'].includes(kind) && !previousGroups(config, path).length
 }
 
+function canImportSvg(path: Path, tool: Inputs['handlers']['tools']['tool']) {
+  return path[0] === 'outlines' && tool.action !== 'draw-polygon' && !tool.pathDraft
+}
+
 function workspaceActions(input: Inputs) {
   const { handlers, points, shapes, pcb, activePath, keyboard } = input
   const { config, board, tool, setTool, commit } = handlers.tools
@@ -372,11 +376,32 @@ function workspaceActions(input: Inputs) {
       path[0] !== 'outlines',
     ),
     bind('Outlines')(
+      'draw-path',
+      'Draw segmented path',
+      'Shift+D',
+      shapes.onDrawPath,
+      path[0] !== 'outlines',
+    ),
+    bind('Outlines')(
+      'import-outline-svg',
+      'Import SVG outline',
+      undefined,
+      shapes.openSvgPicker,
+      !canImportSvg(path, tool),
+    ),
+    bind('Outlines')(
       'finish',
-      'Finish polygon',
+      tool.pathDraft ? 'Finish path' : 'Finish polygon',
       'Enter',
       shapes.onFinish,
-      tool.action !== 'draw-polygon',
+      !tool.pathDraft && tool.action !== 'draw-polygon',
+    ),
+    bind('Outlines')(
+      'undo-sketch-point',
+      'Undo sketch point',
+      'Backspace',
+      shapes.undoSketchPoint,
+      !tool.pathDraft && tool.action !== 'draw-polygon',
     ),
     add('new-pcb', 'pcbs', 'New PCB'),
     add('edge', 'pcbs', 'Add PCB outline'),
@@ -483,6 +508,7 @@ function generalActions({
           drag: undefined,
           marquee: undefined,
           vertices: tool.vertices.clear(),
+          pathDraft: undefined,
         }),
       )
     else if (tool.path[0] === 'keyboard') handlers.selectLayers(List(), [])
@@ -588,6 +614,11 @@ function combo(event: KeyboardEvent) {
   return mod + shift + key
 }
 
+function shortcutAction(actions: Action[], name: string) {
+  return actions.find(action => action.shortcut === name && !action.disabled)
+    ?? actions.find(action => action.shortcut === (shortcutAliases[name] ?? name))
+}
+
 export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
   const name = combo(event)
   if (
@@ -597,9 +628,7 @@ export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
     !['Mod+Enter', 'Mod+O', 'Mod+S'].includes(name)
   )
     return
-  const action = actions.find(
-    (a) => a.shortcut === (shortcutAliases[name] ?? name),
-  )
+  const action = shortcutAction(actions, name)
   if (
     action &&
     ['copy', 'cut', 'paste'].includes(action.id) &&

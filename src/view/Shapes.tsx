@@ -1,10 +1,11 @@
 import type { Set } from 'immutable'
-import { Check, PenTool, X } from 'lucide-react'
+import { Check, PenTool, Upload, X } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { shapeHandlers } from '../controllers/shapes'
 import { isHidden } from '../models/visibility'
 import { ShapesCase } from './ShapesCase'
 import { ShapesOutline } from './ShapesOutline'
+import { PathSketch, PathTools } from './OutlinePaths'
 import './shapes.css'
 
 type Props = ToolProps &
@@ -53,7 +54,7 @@ export function Shapes(props: SceneProps & { area: 'outlines' | 'cases'; handles
 }
 
 export function ShapeSketch({ handlers, hidden, editing, tool }: SceneProps) {
-  if (!editing || tool.action !== 'draw-polygon' || isHidden(hidden, tool.path))
+  if (!editing || (!tool.pathDraft && tool.action !== 'draw-polygon') || isHidden(hidden, tool.path))
     return null
   return (
     <g
@@ -69,12 +70,33 @@ export function ShapeSketch({ handlers, hidden, editing, tool }: SceneProps) {
         width={2000000}
         height={2000000}
       />
-      <Sketch tool={tool} />
+      {tool.pathDraft ? <PathSketch draft={tool.pathDraft} /> : <Sketch tool={tool} />}
     </g>
   )
 }
 
-export function ShapeTools({ path, tool, handlers }: Props) {
+export function SvgImport({ config, path, handlers }: Props) {
+  const title = 'Import SVG paths into this outline'
+  return (
+    <label className="outline-svg-import" title={title}>
+      <Upload />
+      Import SVG
+      <input
+        key={JSON.stringify([config.hashCode(), path.slice(0, 2)])}
+        type="file"
+        accept=".svg,image/svg+xml"
+        data-import-outline-svg=""
+        title={title}
+        aria-label="Import SVG"
+        onChange={handlers.onImportSvg}
+      />
+    </label>
+  )
+}
+
+export function ShapeTools(props: Props) {
+  const { path, tool, handlers } = props
+  if (tool.pathDraft) return <PathTools {...props} />
   if (tool.action === 'draw-polygon')
     return (
       <div className="shape-toolbar" onKeyDown={handlers.onKeyDown}>
@@ -100,9 +122,12 @@ export function ShapeTools({ path, tool, handlers }: Props) {
     )
   if (path[0] !== 'outlines') return null
   return (
-    <button type="button" title="Draw polygon (D)" aria-keyshortcuts="D" onClick={handlers.onDraw}>
-      <PenTool />
-      Draw polygon
-    </button>
+    <>
+      <button type="button" title="Draw polygon (D)" aria-keyshortcuts="D" onClick={handlers.onDraw}>
+        <PenTool />
+        Draw polygon
+      </button>
+      <PathTools {...props} />
+    </>
   )
 }

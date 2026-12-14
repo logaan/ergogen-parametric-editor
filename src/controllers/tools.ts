@@ -1,6 +1,7 @@
 import { List, Record } from 'immutable'
 import type { Board, Config } from '../models/design'
 import type { Path } from '../models/tree'
+import type { PathDraft } from '../models/outlinePath'
 export type { Path }
 
 export const makeTool = Record({
@@ -15,6 +16,8 @@ export const makeTool = Record({
   pcbLayer: 'all',
   drag: undefined as unknown,
   vertices: List<{ x: number; y: number }>(),
+  pathDraft: undefined as PathDraft | undefined,
+  pathPoint: undefined as number | undefined,
   error: '',
 })
 export type Tool = ReturnType<typeof makeTool>
