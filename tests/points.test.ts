@@ -5,7 +5,7 @@ import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/p
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
   anchorPose, changeColumnField, createColumn, createPointZone, createRow, groupTransform,
-  mirrorAt, placeAnchor, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
+  mirrorAt, placeAnchor, pointMetadata, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys,
 } from '../src/models/points'
 import { templates } from '../src/models/templates'
@@ -163,5 +163,24 @@ points:
     const untouched = keyPath(board.keys.find(key => key.name === 'base_right')!)
     expect(bound.config.getIn([...untouched, 'tags'])).toBeUndefined()
     expect((await build(bound.config)).keys.size).toBe(board.keys.size)
+  })
+})
+
+describe('point metadata', () => {
+  const path = ['points', 'zones', 'main']
+  const config = read('points: { zones: { main: { key: { tags: switch } } } }')
+
+  it('extends scalar tags without duplicates', () => {
+    const first = pointMetadata(config, path, 'tags', 'outer')
+    const again = pointMetadata(first.config, path, 'tags', 'outer')
+    expect(again.config.getIn(again.path)).toEqual(List(['switch', 'outer']))
+  })
+
+  it('retains scalar and paired margins and rejects invalid counts', () => {
+    const one = pointMetadata(config, path, 'bind', '2')
+    const pair = pointMetadata(config, path, 'bind', '1 2')
+    expect(one.config.getIn(one.path)).toBe(2)
+    expect(pair.config.getIn(pair.path)).toEqual(List([1, 2]))
+    expect(() => pointMetadata(config, path, 'bind', '1,2,3')).toThrow(/binding margins/)
   })
 })

@@ -9,6 +9,12 @@ export type PointChange = Readonly<{ config: Config, path: Path }>
 export type ColumnField = 'spread' | 'stagger' | 'splay'
 export const pointActions = ['zone', 'point', 'anchor', 'mirror', 'spread', 'stagger', 'splay', 'tags', 'bind'] as const
 export type PointAction = typeof pointActions[number]
+export type MetadataField = 'tags' | 'bind'
+
+export function isMetadataField(action?: PointAction): action is MetadataField {
+  return action === 'tags' || action === 'bind'
+}
+
 export type PointHandle = 'move' | 'rotate' | 'mirror' | ColumnField
 export type PointDrag = Readonly<{
   kind: PointHandle
@@ -44,15 +50,20 @@ const globalRotation = (board: Board) => board.rotations.get('') ?? 0
 const zoneRotation = (board: Board, zone: string) => globalRotation(board) + (board.rotations.get(zone) ?? 0)
 
 export function pointGroup(path: Path): Group {
-  const [, zones, zone, collection, member, rows, row] = path
+  const [, zones, zone, collection, member] = path
   if (zones !== 'zones' || typeof zone !== 'string') return { scope: 'all', path: ['points'] }
   if (collection === 'rows' && typeof member === 'string')
     return { scope: 'row', path: path.slice(0, 5), zone, row: member }
   if (collection !== 'columns' || typeof member !== 'string')
     return { scope: 'zone', path: zonePath(zone), zone }
-  if (rows !== 'rows' || typeof row !== 'string')
-    return { scope: 'column', path: path.slice(0, 5), zone, column: member }
-  return { scope: 'key', path: path.slice(0, 7), zone, column: member, row }
+  return columnGroup(path, zone, member)
+}
+
+function columnGroup(path: Path, zone: string, column: string): Group {
+  const row = path[6]
+  if (path[5] !== 'rows' || typeof row !== 'string')
+    return { scope: 'column', path: path.slice(0, 5), zone, column }
+  return { scope: 'key', path: path.slice(0, 7), zone, column, row }
 }
 
 export function groupKeys(board: Board, path: Path) {
@@ -162,8 +173,13 @@ export function mirrorAt(config: Config, board: Board, path: Path, target: Vecto
     const distance = addExpression(raw.get('distance'), (axis - previous) * 2)
     return { config: write(config, [...destination, 'distance'], distance), path: destination }
   }
-  const value = typeof raw === 'string' && previous !== undefined ? addExpression(raw, axis - previous) : round(axis)
+  const value = mirrorValue(raw, axis, previous)
   return { config: write(config, destination, value), path: destination }
+}
+
+function mirrorValue(raw: unknown, axis: number, previous?: number) {
+  if (typeof raw === 'string' && previous !== undefined) return addExpression(raw, axis - previous)
+  return round(axis)
 }
 
 export function moveZone(config: Config, board: Board, zone: string, delta: Vector, spin: number): Config {
@@ -269,30 +285,36 @@ export function pointMetadataPath(path: Path) {
   return group.scope === 'key' || group.scope === 'row' ? group.path : [...group.path, 'key']
 }
 
-export function pointMetadata(
-  config: Config, path: Path, field: 'tags' | 'bind', value: string,
-): PointChange {
-  const destination = [...pointMetadataPath(path), field]
-  if (field === 'bind') {
-    const margins = value.trim().split(/[\s,]+/).map(Number)
-    if (!value || ![1, 2, 4].includes(margins.length) || !margins.every(Number.isFinite))
-      throw Error('Enter one, two, or four binding margins, in millimeters.')
-    const binding = margins.length === 1 ? margins[0] : margins
-    return { config: write(config, destination, binding), path: destination }
-  }
+function bindingMargins(value: string) {
+  const margins = value.trim().split(/[\s,]+/).map(Number)
+  if (!value || ![1, 2, 4].includes(margins.length) || !margins.every(Number.isFinite))
+    throw Error('Enter one, two, or four binding margins, in millimeters.')
+  return margins.length === 1 ? margins[0] : margins
+}
+
+function addTag(config: Config, destination: Path, value: string) {
   if (!/^[\p{L}\p{N}_-]+$/u.test(value) || ['__proto__', 'constructor'].includes(value))
     throw Error('Enter a tag using letters, numbers, underscores, or hyphens.')
   const current = config.getIn(destination)
-  const tag = [...destination, value]
   if (List.isList(current) || typeof current === 'string') {
     const tags = List.isList(current) ? current : List([current])
-    return { config: write(config, destination, tags.includes(value) ? tags : tags.push(value)), path: destination }
+    return write(config, destination, tags.includes(value) ? tags : tags.push(value))
   }
-  return { config: write(config, tag, true), path: destination }
+  return write(config, [...destination, value], true)
+}
+
+export function pointMetadata(
+  config: Config, path: Path, field: MetadataField, value: string,
+): PointChange {
+  const destination = [...pointMetadataPath(path), field]
+  const updated = field === 'bind'
+    ? write(config, destination, bindingMargins(value))
+    : addTag(config, destination, value)
+  return { config: updated, path: destination }
 }
 
 export function pointSelectionMetadata(
-  config: Config, path: Path, selection: List<Path>, field: 'tags' | 'bind', value: string,
+  config: Config, path: Path, selection: List<Path>, field: MetadataField, value: string,
 ): PointChange {
   const groups = selectedGroups(path, selection)
   if (groups.size === 1 && selection.size <= 1) return pointMetadata(config, groups.first()!.path, field, value)

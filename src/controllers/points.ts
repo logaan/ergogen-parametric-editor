@@ -1,7 +1,7 @@
 import type { FormEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
   anchorPose, changeColumnField, createColumn, createPointZone, createRow, dragSpin,
-  mirrorAt, placeAnchor, pointAction, pointGroup, pointSelectionMetadata, pointSelectionPivot,
+  isMetadataField, mirrorAt, placeAnchor, pointAction, pointGroup, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys, rotation, type PointAction, type PointChange,
   type PointDrag, type PointHandle,
 } from '../models/points'
@@ -21,10 +21,18 @@ function pointer(event: PointerEvent<SVGElement>) {
 
 const difference = (start: Vector, end: Vector) => ({ x: end.x - start.x, y: end.y - start.y })
 
+function belowDragThreshold(drag: PointDrag, delta: Vector) {
+  return Math.hypot(delta.x, delta.y) * drag.scale < 2
+}
+
+function unchangedMove({ kind, start }: PointDrag, end: Vector) {
+  return kind === 'move' && Math.hypot(end.x - start.x, end.y - start.y) < 1e-8
+}
+
 export function pointDragEnd(drag: PointGesture, position: Vector, settings?: SnapGrid): Vector {
   if (drag.kind !== 'move') return position
   const delta = difference(drag.start, position)
-  if (Math.hypot(delta.x, delta.y) * drag.scale < 2) return drag.start
+  if (belowDragThreshold(drag, delta)) return drag.start
   const shift = snapDelta(drag.anchor ?? drag.pivot, delta, settings)
   return { x: drag.start.x + shift.x, y: drag.start.y + shift.y }
 }
@@ -105,21 +113,19 @@ export function pointsHandlers(props: ToolProps) {
     setTool(tool.set('drag', { ...drag, end: pointDragEnd(drag, position, settings) }))
   }
 
+  function completedDrag(drag: PointGesture, position?: Vector) {
+    const end = position ? pointDragEnd(drag, position, settings) : drag.end
+    const delta = difference(drag.start, position ?? end)
+    if (belowDragThreshold(drag, delta) && action !== 'mirror') return
+    if (!unchangedMove(drag, end)) return { ...drag, end }
+  }
+
   function onPointerUp(event: PointerEvent<SVGElement>) {
     if (drag?.pointerId !== event.pointerId) return
     event.stopPropagation()
-    const position = pointer(event)?.position
-    const end = position ? pointDragEnd(drag, position, settings) : drag.end
-    const distance = difference(drag.start, position ?? end)
-    if (Math.hypot(distance.x, distance.y) * drag.scale < 2 && action !== 'mirror') {
-      setTool(tool.set('drag', undefined))
-      return
-    }
-    if (drag.kind === 'move' && Math.hypot(end.x - drag.start.x, end.y - drag.start.y) < 1e-8) {
-      setTool(tool.set('drag', undefined))
-      return
-    }
-    submit(() => dragCommit(props, { ...drag, end }))
+    const completed = completedDrag(drag, pointer(event)?.position)
+    if (!completed) return setTool(tool.set('drag', undefined))
+    submit(() => dragCommit(props, completed))
   }
 
   function onPointerCancel(event: PointerEvent<SVGElement>) {
@@ -137,7 +143,7 @@ export function pointsHandlers(props: ToolProps) {
 
   function onMetadata(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (action !== 'tags' && action !== 'bind') return
+    if (!isMetadataField(action)) return
     const value = String(new FormData(event.currentTarget).get('metadata') ?? '').trim()
     submit(() => pointSelectionMetadata(config, path, tool.selection, action, value))
   }

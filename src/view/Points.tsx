@@ -5,8 +5,8 @@ import type { SVGProps } from 'react'
 import type { pointsHandlers } from '../controllers/points'
 import type { ToolProps } from '../controllers/tools'
 import {
-  canSetColumnField, dragSpin, mirrorAngle, mirrorScope, pointAction, pointGroup,
-  pointSelectionKeys, pointSelectionPivot, referenceKeys, rotation, type PointDrag,
+  canSetColumnField, dragSpin, isMetadataField, mirrorAngle, mirrorScope, pointAction, pointGroup,
+  pointSelectionKeys, pointSelectionPivot, referenceKeys, rotation, type MetadataField, type PointAction, type PointDrag,
 } from '../models/points'
 import { keysFrame, padFrame } from '../models/transform'
 import './points.css'
@@ -45,21 +45,33 @@ export function PointsTools({ config, path, tool, handlers }: Props) {
   </div>
 }
 
+const metadataFields = {
+  tags: { label: 'Tag name', title: 'Enter a tag name', placeholder: 'switch' },
+  bind: { label: 'Binding margins', title: 'Enter binding margins in mm', placeholder: '1 or 1,2,1,2 mm' },
+}
+
+function MetadataForm({ field, handlers }: { field: MetadataField, handlers: Props['handlers'] }) {
+  const { label, title, placeholder } = metadataFields[field]
+  return <form className="points-metadata" onSubmit={handlers.onMetadata}>
+    <label htmlFor="points-metadata">{label}</label>
+    <input id="points-metadata" name="metadata" title={title + ' (Enter to apply, Esc to cancel)'} required autoFocus placeholder={placeholder} />
+    <button type="submit" title="Apply to selected points (Enter)">Apply</button>
+    <button type="button" title="Cancel point tool (Esc)" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
+  </form>
+}
+
+function pointHint(action?: PointAction) {
+  if (action && !isMetadataField(action)) return instructions[action]
+}
+
 export function PointToolDetails({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
   const action = pointAction(tool.action)
-  const error = tool.error
-  const hint = action && instructions[action as keyof typeof instructions]
-  const metadata = action === 'tags' || action === 'bind'
-  if (!hint && !metadata && !error) return null
+  if (!action && !tool.error) return null
+  const hint = pointHint(action)
   return <div className="points-tool-details" onKeyDown={handlers.onKeyDown}>
-    {metadata && <form className="points-metadata" key={action} onSubmit={handlers.onMetadata}>
-      <label htmlFor="points-metadata">{action === 'tags' ? 'Tag name' : 'Binding margins'}</label>
-      <input id="points-metadata" name="metadata" title={action === 'tags' ? 'Enter a tag name (Enter to apply, Esc to cancel)' : 'Enter binding margins in mm (Enter to apply, Esc to cancel)'} required autoFocus placeholder={action === 'tags' ? 'switch' : '1 or 1,2,1,2 mm'} />
-      <button type="submit" title="Apply to selected points (Enter)">Apply</button>
-      <button type="button" title="Cancel point tool (Esc)" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
-    </form>}
+    {isMetadataField(action) && <MetadataForm key={action} field={action} handlers={handlers} />}
     {hint && <output className="points-hint">{hint}</output>}
-    {error && <output className="points-error" role="alert">{error}</output>}
+    {tool.error && <output className="points-error" role="alert">{tool.error}</output>}
   </div>
 }
 
@@ -123,7 +135,7 @@ function Mirror({ props, events }: { props: Props, events: Events }) {
 function Placement({ props, events }: { props: Props, events: Events }) {
   const { config, board, path, tool } = props
   const action = pointAction(tool.action)
-  if (!action || action === 'bind' || action === 'tags') return null
+  if (!action || isMetadataField(action)) return null
   const zone = pointGroup(path).zone
   const references = action === 'anchor' && zone ? referenceKeys(config, board, zone) : []
   return <g className="points-placement">
@@ -143,7 +155,7 @@ function Placement({ props, events }: { props: Props, events: Events }) {
 
 export function Points(props: Props & { showGroup?: boolean; showMirror?: boolean }) {
   const { tool, handlers, showGroup = true, showMirror = true } = props
-  const action = pointAction(tool.action)
+  const hint = pointHint(pointAction(tool.action))
   const events: Events = {
     onPointerDown: handlers.onPointerDown,
     onPointerMove: handlers.onPointerMove,
@@ -155,6 +167,6 @@ export function Points(props: Props & { showGroup?: boolean; showMirror?: boolea
     {showGroup && !!tool.selection.size && <Group props={props} events={events} />}
     {showMirror && <Mirror props={props} events={events} />}
     <Placement props={props} events={events} />
-    {action && action in instructions && <title>{instructions[action as keyof typeof instructions]}</title>}
+    {hint && <title>{hint}</title>}
   </g>
 }
