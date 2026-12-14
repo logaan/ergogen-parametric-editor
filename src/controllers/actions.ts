@@ -11,6 +11,8 @@ import {
 import { ascend, scopedHits } from '../models/hierarchy'
 import { allItems } from '../models/selection'
 import { increment, directions } from '../models/nudge'
+import { selectionAxes } from '../models/axes'
+import { rotate } from '../models/shapes'
 import { footprintDefaults, isFootprintPath } from '../models/pcb'
 import { pointActions, type pointsHandlers } from './points'
 import type { shapeHandlers } from './shapes'
@@ -122,8 +124,8 @@ function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
   ]
 }
 
-function movementActions({ handlers, dirty }: Inputs) {
-  const { path, tool } = handlers.tools
+function movementActions({ handlers, canvas, dirty }: Inputs) {
+  const { board, path, tool } = handlers.tools
   const enabled =
     tool.selection.size > 0 &&
     (!path.length ||
@@ -131,6 +133,12 @@ function movementActions({ handlers, dirty }: Inputs) {
       path.length === 3 ||
       isFootprintPath(path))
   const action = bind('Movement')
+  const axes = selectionAxes(board, tool.selection, tool.instance)
+  function move(key: string, big: boolean) {
+    const delta = rotate(increment(key, big), axes.r)
+    canvas.freezeFrame()
+    handlers.move(delta)
+  }
   return Object.keys(directions).flatMap((key) =>
     [false, true].map((big) =>
       action(
@@ -141,7 +149,7 @@ function movementActions({ handlers, dirty }: Inputs) {
           (big ? '1' : '0.1') +
           ' mm',
         (big ? 'Shift+' : '') + key,
-        () => handlers.move(increment(key, big)),
+        () => move(key, big),
         !enabled || dirty,
       ),
     ),
