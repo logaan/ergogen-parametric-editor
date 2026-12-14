@@ -16,16 +16,12 @@ const key: Key = {
   mirrored: false,
 }
 
-const outline = { width: 17, height: 16 }
 const footprint = { width: 17.5, height: 16.5 }
 
 describe('Keycap dimensions', () => {
-  it('falls back independently from outline to footprint to stock dimensions', () => {
-    expect(keycapDimensions({}, key, { width: 17 }, footprint)).toEqual({
-      width: 17,
-      height: 16.5,
-    })
-    expect(keycapDimensions({}, key, undefined, { height: 16.5 })).toEqual({
+  it('falls back independently from footprint to stock dimensions', () => {
+    expect(keycapDimensions({}, key, footprint)).toEqual(footprint)
+    expect(keycapDimensions({}, key, { height: 16.5 })).toEqual({
       width: 18,
       height: 16.5,
     })
@@ -42,9 +38,9 @@ describe('Keycap dimensions', () => {
       },
     },
   ])('honors declared point dimensions at every scope (%j)', (points) => {
-    expect(keycapDimensions({ points }, key, outline, footprint)).toEqual({
+    expect(keycapDimensions({ points }, key, footprint)).toEqual({
       width: 18,
-      height: 16,
+      height: 16.5,
     })
   })
 
@@ -53,7 +49,7 @@ describe('Keycap dimensions', () => {
       units: { $default_width: 'u-1' },
       variables: { $default_height: 'u-1' },
     }
-    expect(keycapDimensions(canonical, key, outline, footprint)).toEqual({
+    expect(keycapDimensions(canonical, key, footprint)).toEqual({
       width: 18,
       height: 18,
     })
@@ -71,15 +67,10 @@ describe('Keycap dimensions', () => {
     )
     const { width, height } = result.points[key.name].meta
     expect(
-      keycapDimensions(
-        result.canonical,
-        { ...key, width, height },
-        outline,
-        footprint,
-      ),
+      keycapDimensions(result.canonical, { ...key, width, height }, footprint),
     ).toEqual({
       width: 18,
-      height: 16,
+      height: 16.5,
     })
   })
 
@@ -90,15 +81,14 @@ describe('Keycap dimensions', () => {
         zones: { matrix: { key: { mirror: { width: 19 } } } },
       },
     }
-    expect(keycapDimensions(canonical, key, outline, footprint)).toEqual({
+    expect(keycapDimensions(canonical, key, footprint)).toEqual({
       width: 18,
-      height: 16,
+      height: 16.5,
     })
     expect(
       keycapDimensions(
         canonical,
         { ...key, width: 19, mirrored: true },
-        outline,
         footprint,
       ),
     ).toEqual({
@@ -115,15 +105,10 @@ describe('Keycap dimensions', () => {
       },
     }
     expect(
-      keycapDimensions(
-        canonical,
-        { ...key, mirrored: true },
-        outline,
-        footprint,
-      ),
+      keycapDimensions(canonical, { ...key, mirrored: true }, footprint),
     ).toEqual({
       width: 18,
-      height: 16,
+      height: 16.5,
     })
   })
 })

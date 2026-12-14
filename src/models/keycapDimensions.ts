@@ -44,7 +44,6 @@ function mirrorValue(scopes: unknown[], axis: Axis) {
 export function keycapDimensions(
   canonical: unknown,
   key: Key,
-  outline?: Dimensions,
   footprint?: Dimensions,
 ): Pick<Key, Axis> {
   const scopes = pointScopes(canonical, key)
@@ -57,7 +56,7 @@ export function keycapDimensions(
       key.mirrored ? mirrorValue(scopes, axis) : undefined,
     ].some((value) => value !== undefined)
     if (explicit) return key[axis]
-    return outline?.[axis] ?? footprint?.[axis] ?? key[axis]
+    return footprint?.[axis] ?? key[axis]
   }
 
   return { width: dimension('width'), height: dimension('height') }
