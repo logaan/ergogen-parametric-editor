@@ -5,6 +5,7 @@ import { editorHandlers, initialEditor } from '../src/controllers/editor'
 import {
   expandSelection,
   initialTree,
+  openTree,
   treeHandlers,
 } from '../src/controllers/layerTree'
 import { read, type Board } from '../src/models/design'
@@ -17,6 +18,7 @@ import {
   treeChoice,
   treeRows,
 } from '../src/models/layerTree'
+import { templates } from '../src/models/templates'
 import type { Path } from '../src/models/tree'
 import { isHidden, keyHidden, visibleHits } from '../src/models/visibility'
 
@@ -238,6 +240,72 @@ describe('Layers', () => {
 })
 
 describe('Layer visibility', () => {
+  it('hides underscore-prefixed outlines in A. Dux without hiding outlines that reference them', () => {
+    const config = read(templates.get('A. Dux')!)
+    const { board } = initialEditor.current
+    const previous = initialTree.merge({
+      visible: false,
+      hidden: Set([JSON.stringify(['points'])]),
+    })
+    const tree = openTree(previous, config, board)
+    const raw = ['outlines', '_raw']
+    const expanded = ancestorIds(List<Path>([[...raw, 0]]))
+    const rows = treeRows(config, board, List(), expanded, tree.hidden)
+
+    expect(tree.visible).toBe(false)
+    expect(isHidden(tree.hidden, ['points'])).toBe(false)
+    expect(rows.find((row) => row.label === '_raw')).toMatchObject({
+      hiddenHere: true,
+      branch: true,
+    })
+    expect(isHidden(tree.hidden, [...raw, 0])).toBe(true)
+    expect(isHidden(tree.hidden, ['outlines', 'bottom', 0])).toBe(false)
+  })
+
+  it('hides nested underscore-prefixed layers while allowing their visibility to be toggled', () => {
+    const config = read(`
+points:
+  zones:
+    matrix:
+      columns:
+        _column:
+          rows:
+            normal:
+            _row:
+pcbs:
+  main:
+    footprints:
+      _test:
+        what: ceoloide/mounting_hole_npth
+`)
+    const { board } = initialEditor.current
+    const branch = [...zone, 'columns', '_column']
+    const leaf = [...branch, 'rows', '_row']
+    const footprint = ['pcbs', 'main', 'footprints', '_test']
+    let tree = openTree(initialTree, config, board)
+    expect(tree.hidden).toEqual(
+      Set([branch, leaf, footprint].map((p) => JSON.stringify(p))),
+    )
+
+    const state = initialEditor.set('current', {
+      ...initialEditor.current,
+      config,
+    })
+    const editor = editorHandlers(
+      state,
+      () => {},
+      () => {},
+    )
+    const handlers = treeHandlers(editor, tree, (next) => {
+      tree = typeof next === 'function' ? next(tree) : next
+    })
+    handlers.toggleVisibility({
+      currentTarget: { dataset: { path: JSON.stringify(branch) } },
+    } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
+    expect(isHidden(tree.hidden, [...branch, 'rows', 'normal'])).toBe(false)
+    expect(isHidden(tree.hidden, leaf)).toBe(true)
+  })
+
   it('keeps all canvas workspaces available on an empty board', () => {
     const rows = treeRows(
       OrderedMap(),

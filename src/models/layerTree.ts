@@ -175,6 +175,19 @@ function layers(config: Config, path: Path): Layer[] {
   })
 }
 
+export function underscoreLayerIds(config: Config, board: Board) {
+  const effective = withInherited(config, board)
+  function visit(parent: Path): string[] {
+    return layers(effective, parent).flatMap(({ path }) => {
+      const children = visit(path)
+      return String(path.at(-1)).startsWith('_')
+        ? [JSON.stringify(path), ...children]
+        : children
+    })
+  }
+  return Set(visit([]))
+}
+
 export function treeRows(
   config: Config,
   board: Board,

@@ -8,6 +8,7 @@ import type {
 } from 'react'
 import {
   ancestorIds,
+  underscoreLayerIds,
   keyboardId,
   layerNavigation,
   layerPath,
@@ -15,6 +16,7 @@ import {
   treeChoice,
   treeRows,
 } from '../models/layerTree'
+import type { Board, Config } from '../models/design'
 import { ascend } from '../models/hierarchy'
 import type { Path } from '../models/tree'
 import {
@@ -37,6 +39,13 @@ export const startTree = () =>
   initialTree.set('visible', window.innerWidth >= 1060)
 type Tree = typeof initialTree
 type Update = Dispatch<SetStateAction<Tree>>
+
+export function openTree(previous: Tree, config: Config, board: Board) {
+  return initialTree.merge({
+    visible: previous.visible,
+    hidden: underscoreLayerIds(config, board),
+  })
+}
 
 export function expandSelection(state: Tree, selection: List<Path>) {
   const signature = JSON.stringify(selection.toArray())
