@@ -35,10 +35,10 @@ export function trackCompletion(current: Completion, set: (next: Completion) => 
   if (!input) return set(null)
   const update = () => set(current.merge(position(input)))
   const panel = input.closest('.details-content')
-  panel?.addEventListener('scroll', update)
+  panel?.addEventListener('scroll', update, true)
   window.addEventListener('resize', update)
   return () => {
-    panel?.removeEventListener('scroll', update)
+    panel?.removeEventListener('scroll', update, true)
     window.removeEventListener('resize', update)
   }
 }
