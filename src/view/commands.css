@@ -136,7 +136,7 @@
   text-align: left;
 }
 
-.command-results button[aria-selected=true] {
+.command-results button[aria-selected='true'] {
   background: #ffede1;
   color: #843619;
 }
@@ -167,7 +167,9 @@
   border-radius: 5px;
   background: #fffefa;
   color: #515348;
-  font: 11px/1.2 ui-monospace, monospace;
+  font:
+    11px/1.2 ui-monospace,
+    monospace;
   white-space: nowrap;
 }
 
@@ -220,4 +222,14 @@
   gap: 12px;
   min-height: 33px;
   font-size: 13px;
+}
+
+.command-tips {
+  padding: 10px 20px 4px;
+  font-size: 12px;
+  color: #65665e;
+  line-height: 1.45;
+}
+.command-tips p {
+  margin: 2px 0;
 }

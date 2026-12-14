@@ -1,5 +1,6 @@
 declare module 'ergogen' {
   type Point = {
+    clone(): Point
     x: number
     y: number
     r: number
@@ -18,6 +19,8 @@ declare module 'ergogen' {
       config: object,
       options: { debug: true },
     ): Promise<{
+      canonical: Record<string, unknown>
+      units: Record<string, number>
       points: Record<string, Point>
       outlines: Record<string, { yaml: import('makerjs').IModel }>
       pcbs: Record<string, string>

@@ -5,6 +5,9 @@ export type { Path }
 
 export const makeTool = Record({
   path: [] as Path,
+  focus: [] as Path,
+  selection: List<Path>(),
+  marquee: undefined as unknown,
   action: '',
   edits: null as Config | null,
   rename: '',

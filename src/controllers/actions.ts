@@ -1,0 +1,381 @@
+import { List } from 'immutable'
+import type { Dispatch, SetStateAction } from 'react'
+import { initialCommands, type CommandsState, type Action } from './commands'
+import { copyMany, cutMany, pasteMany, type Clip } from '../models/clipboard'
+import {
+  create,
+  workspacePath,
+  workspaces,
+  type Workspace,
+} from '../models/objects'
+import { scopedHits } from '../models/hierarchy'
+import { allItems } from '../models/selection'
+import { increment, directions } from '../models/nudge'
+import { footprintDefaults, isFootprintPath } from '../models/pcb'
+import { pointActions, type pointsHandlers } from './points'
+import type { shapeHandlers } from './shapes'
+import { canPlaceFootprint, type pcbHandlers } from './pcb'
+import type { editorHandlers, Editor } from './editor'
+import type { canvasHandlers } from './canvas'
+import type { Path } from '../models/tree'
+
+type Bound = Action & { run: () => void }
+type Inputs = {
+  state: Editor
+  handlers: ReturnType<typeof editorHandlers>
+  canvas: ReturnType<typeof canvasHandlers>
+  points: ReturnType<typeof pointsHandlers>
+  shapes: ReturnType<typeof shapeHandlers>
+  pcb: ReturnType<typeof pcbHandlers>
+  clips: List<Clip>
+  setClips: Dispatch<SetStateAction<List<Clip>>>
+  setCommands: Dispatch<SetStateAction<CommandsState>>
+  dirty: boolean
+}
+
+function bind(group: string) {
+  return (
+    id: string,
+    label: string,
+    shortcut: string | undefined,
+    run: () => void,
+    disabled = false,
+  ): Bound => ({ id, label, shortcut, run, disabled, group })
+}
+
+function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
+  const { tool, config, board, path } = handlers.tools
+  const { selection } = tool
+  const action = bind('Selection')
+  const unavailable = !selection.size || dirty
+  function all() {
+    const paths = allItems(config, board, path)
+    const eligible = paths.filter(
+      (p) => !path.length || tool.focus.every((value, i) => p[i] === value),
+    )
+    const keys = eligible.filter((p) => {
+      if (p[0] !== 'keys') return true
+      const key = board.keys.find((k) => k.name === p[1])
+      return (
+        key &&
+        (!tool.focus[2] || key.zone === tool.focus[2]) &&
+        (!tool.focus[4] || key.column === tool.focus[4])
+      )
+    })
+    const points = path[0] === 'points' || !path.length
+    handlers.selectMany(
+      points ? scopedHits(board, !path.length, tool.focus, keys) : paths,
+    )
+  }
+  const copy = () => copyMany(config, board, selection)
+  function remove(cut: boolean) {
+    const selected = copy()
+    const result = cutMany(config, selected)
+    if (cut) setClips(selected)
+    const parent = path.slice(0, path[0] === 'points' ? 3 : 2)
+    const next = result.config.hasIn(parent)
+      ? parent
+      : workspacePath(result.config, (path[0] ?? 'keys') as Workspace)
+    handlers.change(result.config, next, List<Path>())
+  }
+  function paste() {
+    const result = pasteMany(config, clips, board)
+    handlers.change(
+      result.config,
+      result.path,
+      result.selection,
+      'selected' in result ? result.selected : undefined,
+    )
+  }
+  return [
+    action('all', 'Select all', 'Mod+A', all),
+    action(
+      'copy',
+      'Copy selection',
+      'Mod+C',
+      () => setClips(copy()),
+      unavailable,
+    ),
+    action('cut', 'Cut selection', 'Mod+X', () => remove(true), unavailable),
+    action('paste', 'Paste in place', 'Mod+V', paste, clips.isEmpty() || dirty),
+    action(
+      'delete',
+      'Delete selection',
+      'Delete',
+      () => remove(false),
+      unavailable,
+    ),
+  ]
+}
+
+function movementActions({ handlers, dirty }: Inputs) {
+  const { path, tool } = handlers.tools
+  const enabled =
+    tool.selection.size > 0 &&
+    (!path.length ||
+      path[0] === 'points' ||
+      path.length === 3 ||
+      isFootprintPath(path))
+  const action = bind('Movement')
+  return Object.keys(directions).flatMap((key) =>
+    [false, true].map((big) =>
+      action(
+        'nudge' + key + big,
+        'Move ' +
+          key.slice(5).toLowerCase() +
+          ' ' +
+          (big ? '1' : '0.1') +
+          ' mm',
+        (big ? 'Shift+' : '') + key,
+        () => handlers.move(increment(key, big)),
+        !enabled || dirty,
+      ),
+    ),
+  )
+}
+
+function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
+  const { config, board, path, tool, setTool, commit, choose } = handlers.tools
+  const mode = bind('Workspaces')
+  const point = bind('Points')
+  const keys = ['Q', 'W', 'E', 'R', 'T', 'U', 'M']
+  const areas = (Object.keys(workspaces) as Workspace[]).map((name, index) =>
+    mode(name, 'Edit ' + workspaces[name], keys[index], () =>
+      choose(workspacePath(config, name)),
+    ),
+  )
+  const hasZone = path[0] === 'points' && path.length >= 3
+  const pointModes = pointActions.map((name) =>
+    point(
+      'point-' + name,
+      'Set ' + name,
+      undefined,
+      () => setTool(tool.set('action', 'points-' + name)),
+      path[0] !== 'points',
+    ),
+  )
+  function add(
+    kind: string,
+    area: Workspace,
+    label: string,
+    shortcut?: string,
+  ) {
+    const target = path[0] === area ? path : workspacePath(config, area)
+    return bind(workspaces[area])(
+      kind,
+      label,
+      shortcut,
+      () => {
+        const result = create(config, board, target, kind)
+        commit(result.config, result.path)
+      },
+      !kind.startsWith('new-') && target.length < 2,
+    )
+  }
+  return [
+    ...areas,
+    ...pointModes,
+    point('column', 'Add column', 'C', points.addColumn, !hasZone),
+    point('row', 'Add row', 'A', points.addRow, !hasZone),
+    add('new-outline', 'outlines', 'New outline'),
+    ...['rectangle', 'circle', 'hull', 'keycaps', 'polygon', 'outline'].map(
+      (kind) => add(kind, 'outlines', 'Add ' + kind),
+    ),
+    bind('Outlines')(
+      'draw',
+      'Draw polygon',
+      'D',
+      shapes.onDraw,
+      path[0] !== 'outlines',
+    ),
+    bind('Outlines')(
+      'finish',
+      'Finish polygon',
+      'Enter',
+      shapes.onFinish,
+      tool.action !== 'draw-polygon',
+    ),
+    add('new-pcb', 'pcbs', 'New PCB'),
+    add('edge', 'pcbs', 'Add PCB outline'),
+    ...Object.keys(footprintDefaults).map((kind) =>
+      add(kind, 'pcbs', 'Add ' + kind.slice(9).replaceAll('_', ' ')),
+    ),
+    bind('PCBs')(
+      'counterclockwise',
+      'Rotate footprint counterclockwise',
+      '[',
+      () => pcb.rotate(90),
+      !isFootprintPath(path),
+    ),
+    bind('PCBs')(
+      'clockwise',
+      'Rotate footprint clockwise',
+      ']',
+      () => pcb.rotate(-90),
+      !isFootprintPath(path),
+    ),
+    bind('PCBs')(
+      'place',
+      'Place footprint',
+      'P',
+      pcb.onPlace,
+      !isFootprintPath(path) || !canPlaceFootprint(config, path),
+    ),
+    add('new-case', 'cases', 'New case'),
+    add('extrude', 'cases', 'Extrude outline'),
+  ]
+}
+
+function generalActions({
+  handlers,
+  state,
+  canvas,
+  dirty,
+  setCommands,
+}: Inputs) {
+  const app = bind('File')
+  const view = bind('Canvas')
+  const edit = bind('Edit')
+  const help = bind('Commands')
+  const { tool, setTool } = handlers.tools
+  function cancel() {
+    if (tool.action || tool.drag)
+      setTool(
+        tool.merge({
+          action: '',
+          drag: undefined,
+          vertices: tool.vertices.clear(),
+        }),
+      )
+    else handlers.selectMany(List<Path>())
+  }
+  return [
+    help('search', 'Find an action', '/', () =>
+      setCommands(initialCommands.set('mode', 'search')),
+    ),
+    help('help', 'Keyboard shortcuts', '?', () =>
+      setCommands(initialCommands.set('mode', 'help')),
+    ),
+    app('new', 'New board', 'N', handlers.onNew),
+    app('open', 'Open configuration', 'O', () =>
+      document.querySelector<HTMLInputElement>('.open input')?.click(),
+    ),
+    app(
+      'save',
+      'Download configuration',
+      'Mod+S',
+      handlers.onDownload,
+      dirty || !state.current.board.keys.size,
+    ),
+    edit('undo', 'Undo', 'Mod+Z', handlers.undo, !state.past.size),
+    edit('redo', 'Redo', 'Mod+Shift+Z', handlers.redo, !state.future.size),
+    edit(
+      'apply',
+      'Apply changes',
+      'Mod+Enter',
+      () =>
+        tool.edits
+          ? handlers.tools.commit(tool.edits, tool.path)
+          : handlers.apply(),
+      !dirty,
+    ),
+    edit('zone', 'Add zone', 'Z', handlers.add),
+    edit('cancel', 'Cancel tool or deselect', 'Escape', cancel),
+    view('select', 'Select tool', 'V', () => canvas.mode('select')),
+    view('pan', 'Pan tool', 'H', () => canvas.mode('pan')),
+    view('fit', 'Fit board', 'F', () => {
+      const el = document.querySelector('.board-canvas')
+      if (el) canvas.fit(el)
+    }),
+    view('grid', 'Toggle grid', 'G', canvas.onGrid),
+    view('zoom-in', 'Zoom in', '+', () => canvas.zoom(1.2)),
+    view('zoom-out', 'Zoom out', '-', () => canvas.zoom(1 / 1.2)),
+  ]
+}
+
+export function actionsFor(input: Inputs) {
+  const actions = [
+    ...generalActions(input),
+    ...clipboardActions(input),
+    ...movementActions(input),
+    ...workspaceActions(input),
+  ]
+  function execute(id: string) {
+    const action = actions.find((action) => action.id === id)
+    if (!action || action.disabled) return
+    if (
+      input.state.pending &&
+      !(input.state.pending.movement && id.startsWith('nudge'))
+    )
+      return
+    try {
+      action.run()
+    } catch (error) {
+      input.handlers.fail(error)
+    }
+  }
+  return {
+    actions,
+    execute,
+    closeGallery: input.handlers.onClose,
+    help: () => execute('help'),
+    search: () => execute('search'),
+  }
+}
+
+function combo(event: KeyboardEvent) {
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  const shift =
+    event.shiftKey && (key.length > 1 || event.ctrlKey || event.metaKey)
+  return (
+    (event.metaKey || event.ctrlKey ? 'Mod+' : '') +
+    (shift ? 'Shift+' : '') +
+    key
+  )
+}
+
+function binding(event: KeyboardEvent, actions: Action[]) {
+  const name = combo(event)
+  const aliases: Record<string, string> = {
+    'Mod+Y': 'Mod+Shift+Z',
+    '=': '+',
+    Backspace: 'Delete',
+  }
+  if (
+    event.target instanceof Element &&
+    event.target.closest('input,textarea,[contenteditable]') &&
+    name !== 'Mod+Enter'
+  )
+    return
+  if (event.target instanceof HTMLSelectElement && name.startsWith('Arrow'))
+    return
+  return actions.find((a) => a.shortcut === (aliases[name] ?? name))
+}
+
+export function listen(
+  commands: CommandsState,
+  state: Editor,
+  controller: ReturnType<typeof actionsFor>,
+) {
+  function keydown(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      commands.mode
+    )
+      return
+    if (state.gallery) {
+      if (event.key === 'Escape') controller.closeGallery()
+      return
+    }
+    const action = binding(event, controller.actions)
+    if (!action) return
+    if (action.disabled && action.shortcut === 'Enter') return
+    event.preventDefault()
+    if (!event.repeat || action.id.startsWith('nudge'))
+      controller.execute(action.id)
+  }
+  window.addEventListener('keydown', keydown)
+  return () => window.removeEventListener('keydown', keydown)
+}

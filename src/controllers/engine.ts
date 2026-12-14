@@ -1,3 +1,6 @@
+import { pointAnchors, pointMirrors, pointRotations } from './pointsEngine'
+import { shapeGeometry } from './shapesEngine'
+import { pcbGeometry } from './pcbEngine'
 import engine from 'ergogen'
 import maker from 'makerjs'
 import type { Key } from '../models/design'
@@ -35,6 +38,12 @@ export async function generate(config: object) {
   )
   return {
     keys,
+    units: result.units,
+    anchors: pointAnchors(result),
+    mirrors: pointMirrors(result),
+    rotations: pointRotations(result),
+    shapes: shapeGeometry(result),
+    pcb: pcbGeometry(result),
     outlines,
     pcbs: Object.keys(result.pcbs),
     cases: Object.keys(result.cases),

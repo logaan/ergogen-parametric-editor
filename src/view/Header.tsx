@@ -1,7 +1,16 @@
-import { Download, FilePlus2, Keyboard, Upload } from 'lucide-react'
+import {
+  Download,
+  FilePlus2,
+  Keyboard,
+  Upload,
+  Search,
+  CircleHelp,
+} from 'lucide-react'
 import type { ChangeEventHandler } from 'react'
 
 type Props = Readonly<{
+  help: () => void
+  search: () => void
   name: string
   disabled: boolean
   onNew: () => void
@@ -9,7 +18,15 @@ type Props = Readonly<{
   onDownload: () => void
 }>
 
-export function Header({ name, disabled, onNew, onUpload, onDownload }: Props) {
+export function Header({
+  help,
+  search,
+  name,
+  disabled,
+  onNew,
+  onUpload,
+  onDownload,
+}: Props) {
   return (
     <header>
       <strong>
@@ -18,6 +35,20 @@ export function Header({ name, disabled, onNew, onUpload, onDownload }: Props) {
       </strong>
       <span className="filename">{name}.yaml</span>
       <nav>
+        <button
+          title="Find an action (/)"
+          aria-label="Find an action"
+          onClick={search}
+        >
+          <Search />
+        </button>
+        <button
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          onClick={help}
+        >
+          <CircleHelp />
+        </button>
         <button onClick={onNew}>
           <FilePlus2 />
           New

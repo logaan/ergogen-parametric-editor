@@ -1,18 +1,39 @@
 import { Record } from 'immutable'
-import type { ChangeEvent, Dispatch, KeyboardEvent, MouseEvent, PointerEvent, SetStateAction } from 'react'
+import type {
+  ChangeEvent,
+  Dispatch,
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  SetStateAction,
+} from 'react'
 import type { Board, Key } from '../models/design'
 import {
-  corners, keysFrame, mergeFrames, moveKey, padFrame, resizeKey, rotateKey,
-  type Corner, type Frame, type GeometryChange, type Vector,
+  corners,
+  keysFrame,
+  mergeFrames,
+  moveKey,
+  padFrame,
+  resizeKey,
+  rotateKey,
+  type Corner,
+  type Frame,
+  type GeometryChange,
+  type Vector,
 } from '../models/transform'
 
-type PointerOrigin = Readonly<{ screen: Vector, world: Vector, scale: number }>
-type Drag = Readonly<{ pointerId: number, origin: PointerOrigin }>
-type PanDrag = Drag & Readonly<{ kind: 'pan', offset: Vector }>
-type KeyDrag = Drag & Readonly<{
-  key: Key
-  preview?: GeometryChange
-}> & (Readonly<{ kind: 'move' | 'rotate' }> | Readonly<{ kind: 'resize', corner: Corner }>)
+type PointerOrigin = Readonly<{ screen: Vector; world: Vector; scale: number }>
+type Drag = Readonly<{ pointerId: number; origin: PointerOrigin }>
+type PanDrag = Drag & Readonly<{ kind: 'pan'; offset: Vector }>
+type KeyDrag = Drag &
+  Readonly<{
+    key: Key
+    preview?: GeometryChange
+  }> &
+  (
+    | Readonly<{ kind: 'move' | 'rotate' }>
+    | Readonly<{ kind: 'resize'; corner: Corner }>
+  )
 type ViewportState = {
   frame?: Frame
   offset: Vector
@@ -39,12 +60,20 @@ const createViewport = Record<ViewportState>({
 export type Viewport = ReturnType<typeof createViewport>
 export const initialViewport: Viewport = createViewport()
 
-function canvasTarget(event: PointerEvent<SVGSVGElement> | KeyboardEvent<SVGSVGElement>) {
-  const target = (event.target as Element).closest<SVGElement>('[data-key], [data-handle-key]')
+function canvasTarget(
+  event: PointerEvent<SVGSVGElement> | KeyboardEvent<SVGSVGElement>,
+) {
+  const target = (event.target as Element).closest<SVGElement>(
+    '[data-key], [data-handle-key]',
+  )
   return target?.dataset.key ?? target?.dataset.handleKey
 }
 
-function pointerOrigin(svg: SVGSVGElement, clientX: number, clientY: number): PointerOrigin | undefined {
+function pointerOrigin(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): PointerOrigin | undefined {
   const matrix = svg.getScreenCTM()
   if (!matrix) return
   const scale = Math.hypot(matrix.a, matrix.b)
@@ -54,7 +83,10 @@ function pointerOrigin(svg: SVGSVGElement, clientX: number, clientY: number): Po
   return { screen, world: { x: point.x, y: -point.y }, scale }
 }
 
-function pointerDelta(event: PointerEvent<SVGSVGElement>, origin: PointerOrigin): Vector {
+function pointerDelta(
+  event: PointerEvent<SVGSVGElement>,
+  origin: PointerOrigin,
+): Vector {
   return {
     x: (event.clientX - origin.screen.x) / origin.scale,
     y: (origin.screen.y - event.clientY) / origin.scale,
@@ -65,35 +97,59 @@ function panOffset(drag: PanDrag, delta: Vector): Vector {
   return { x: drag.offset.x - delta.x, y: drag.offset.y - delta.y }
 }
 
-function keyDrag(event: PointerEvent<SVGSVGElement>, origin: PointerOrigin, key: Key): KeyDrag {
+function keyDrag(
+  event: PointerEvent<SVGSVGElement>,
+  origin: PointerOrigin,
+  key: Key,
+): KeyDrag {
   const drag = { pointerId: event.pointerId, origin, key }
-  const handle = (event.target as Element).closest<SVGElement>('[data-handle]')?.dataset.handle
+  const handle = (event.target as Element).closest<SVGElement>('[data-handle]')
+    ?.dataset.handle
   if (handle === 'rotate') return { ...drag, kind: 'rotate' }
-  if (handle && Object.hasOwn(corners, handle)) return { ...drag, kind: 'resize', corner: handle as Corner }
+  if (handle && Object.hasOwn(corners, handle))
+    return { ...drag, kind: 'resize', corner: handle as Corner }
   return { ...drag, kind: 'move' }
 }
 
-function dragGeometry(drag: KeyDrag, delta: Vector): GeometryChange | undefined {
+function dragGeometry(
+  drag: KeyDrag,
+  delta: Vector,
+): GeometryChange | undefined {
   if (Math.hypot(delta.x, delta.y) * drag.origin.scale < 2) return
   if (drag.kind === 'resize') return resizeKey(drag.key, delta, drag.corner)
   if (drag.kind === 'move') return moveKey(drag.key, delta)
   const start = drag.origin.world
-  return rotateKey(drag.key, start, { x: start.x + delta.x, y: start.y + delta.y })
+  return rotateKey(drag.key, start, {
+    x: start.x + delta.x,
+    y: start.y + delta.y,
+  })
 }
 
-function zoomViewport(viewport: Viewport, board: Board, factor: number, pivot?: Vector): Viewport {
+function zoomViewport(
+  viewport: Viewport,
+  board: Board,
+  factor: number,
+  pivot?: Vector,
+): Viewport {
   const zoom = Math.max(0.3, Math.min(6, viewport.zoom * factor))
   if (!pivot) return viewport.set('zoom', zoom)
   const frame = viewport.frame ?? padFrame(keysFrame(board.keys))
   const ratio = viewport.zoom / zoom
-  return viewport.merge({ zoom, offset: {
-    x: viewport.offset.x * ratio + (pivot.x - frame.x) * (1 - ratio),
-    y: viewport.offset.y * ratio + (pivot.y - frame.y) * (1 - ratio),
-  } })
+  return viewport.merge({
+    zoom,
+    offset: {
+      x: viewport.offset.x * ratio + (pivot.x - frame.x) * (1 - ratio),
+      y: viewport.offset.y * ratio + (pivot.y - frame.y) * (1 - ratio),
+    },
+  })
 }
 
-function outlineFrame(button: HTMLButtonElement): Frame | undefined {
-  const outline = button.closest('.board-canvas')?.querySelector<SVGPathElement>('[data-board-outline]')
+function outlineFrame(button: Element): Frame | undefined {
+  const outline = button
+    .closest('.board-canvas')
+    ?.querySelector<SVGGraphicsElement>(
+      '[data-tool-bounds], [data-board-outline]',
+    )
   if (!outline) return
   const { x, y, width, height } = outline.getBBox()
   if (!width && !height) return
@@ -106,6 +162,7 @@ export function canvasHandlers(
   setViewport: Dispatch<SetStateAction<Viewport>>,
   select: (key: Key | undefined) => void,
   transform: (key: Key, change: GeometryChange) => void,
+  pick?: (key: Key) => void,
 ) {
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
     if (viewport.drag || event.button > 1) return
@@ -116,16 +173,32 @@ export function canvasHandlers(
     if (viewport.mode === 'pan' || event.button === 1) {
       event.preventDefault()
       svg.setPointerCapture(pointerId)
-      setViewport(state => state.set('drag', { kind: 'pan', pointerId, origin, offset: state.offset }))
+      setViewport((state) =>
+        state.set('drag', {
+          kind: 'pan',
+          pointerId,
+          origin,
+          offset: state.offset,
+        }),
+      )
       return
     }
     const name = canvasTarget(event)
-    const key = board.keys.find(key => key.name === name)
+    const key = board.keys.find((key) => key.name === name)
+    if (pick) {
+      if (key) pick(key)
+      return
+    }
     select(key)
     if (!key) return
     svg.setPointerCapture(pointerId)
     const drag = keyDrag(event, origin, key)
-    setViewport(state => state.merge({ drag, frame: state.frame ?? padFrame(keysFrame(board.keys)) }))
+    setViewport((state) =>
+      state.merge({
+        drag,
+        frame: state.frame ?? padFrame(keysFrame(board.keys)),
+      }),
+    )
   }
 
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
@@ -133,11 +206,11 @@ export function canvasHandlers(
     if (!drag || event.pointerId !== drag.pointerId) return
     const delta = pointerDelta(event, drag.origin)
     if (drag.kind === 'pan') {
-      setViewport(state => state.set('offset', panOffset(drag, delta)))
+      setViewport((state) => state.set('offset', panOffset(drag, delta)))
       return
     }
     const preview = dragGeometry(drag, delta)
-    setViewport(state => state.set('drag', { ...drag, preview }))
+    setViewport((state) => state.set('drag', { ...drag, preview }))
   }
 
   function onPointerUp(event: PointerEvent<SVGSVGElement>) {
@@ -145,31 +218,38 @@ export function canvasHandlers(
     if (!drag || event.pointerId !== drag.pointerId) return
     const delta = pointerDelta(event, drag.origin)
     if (drag.kind === 'pan') {
-      setViewport(state => state.merge({ drag: undefined, offset: panOffset(drag, delta) }))
+      setViewport((state) =>
+        state.merge({ drag: undefined, offset: panOffset(drag, delta) }),
+      )
       return
     }
-    setViewport(state => state.set('drag', undefined))
+    setViewport((state) => state.set('drag', undefined))
     const change = dragGeometry(drag, delta)
     if (change) transform(drag.key, change)
   }
 
   function onPointerCancel(event: PointerEvent<SVGSVGElement>) {
     const pointerId = event.pointerId
-    setViewport(state => state.drag?.pointerId === pointerId ? state.set('drag', undefined) : state)
+    setViewport((state) =>
+      state.drag?.pointerId === pointerId
+        ? state.set('drag', undefined)
+        : state,
+    )
   }
 
   function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
     if (event.key === 'Escape') {
-      setViewport(state => state.set('drag', undefined))
-      if (!viewport.drag) select(undefined)
+      setViewport((state) => state.set('drag', undefined))
+      if (!viewport.drag && !pick) select(undefined)
       return
     }
     if (event.key !== 'Enter' && event.key !== ' ') return
     const name = canvasTarget(event)
-    const key = board.keys.find(key => key.name === name)
+    const key = board.keys.find((key) => key.name === name)
     if (!key) return
     event.preventDefault()
-    select(key)
+    if (pick) pick(key)
+    else select(key)
   }
 
   function wheelRef(svg: SVGSVGElement | null) {
@@ -179,7 +259,9 @@ export function canvasHandlers(
       if (viewport.drag || !svg) return
       const position = pointerOrigin(svg, event.clientX, event.clientY)
       const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
-      setViewport(state => zoomViewport(state, board, Math.exp(-delta * 0.0015), position?.world))
+      setViewport((state) =>
+        zoomViewport(state, board, Math.exp(-delta * 0.0015), position?.world),
+      )
     }
     svg.addEventListener('wheel', onWheel, { passive: false })
     return () => svg.removeEventListener('wheel', onWheel)
@@ -187,37 +269,59 @@ export function canvasHandlers(
 
   function onMode(event: MouseEvent<HTMLButtonElement>) {
     const mode = event.currentTarget.dataset.mode === 'pan' ? 'pan' : 'select'
-    setViewport(state => state.merge({ mode, drag: undefined }))
+    setViewport((state) => state.merge({ mode, drag: undefined }))
   }
 
   function onZoom(event: MouseEvent<HTMLButtonElement>) {
     const factor = Number(event.currentTarget.dataset.factor)
-    setViewport(state => zoomViewport(state, board, factor))
+    setViewport((state) => zoomViewport(state, board, factor))
+  }
+
+  function fit(button: Element) {
+    const keys = keysFrame(board.keys)
+    const outline = outlineFrame(button)
+    const frame = outline
+      ? padFrame(keys ? mergeFrames(keys, outline) : outline)
+      : undefined
+    setViewport((state) =>
+      state.merge({ frame, offset: zero, zoom: 1, drag: undefined }),
+    )
   }
 
   function onFit(event: MouseEvent<HTMLButtonElement>) {
-    const keys = keysFrame(board.keys)
-    const outline = outlineFrame(event.currentTarget)
-    const frame = outline ? padFrame(keys ? mergeFrames(keys, outline) : outline) : undefined
-    setViewport(state => state.merge({ frame, offset: zero, zoom: 1, drag: undefined }))
+    fit(event.currentTarget)
   }
-
   function onGrid() {
-    setViewport(state => state.set('grid', !state.grid))
+    setViewport((state) => state.set('grid', !state.grid))
   }
 
   function onOutlines() {
-    setViewport(state => state.set('showOutlines', !state.showOutlines))
+    setViewport((state) => state.set('showOutlines', !state.showOutlines))
   }
 
   function onOutline(event: ChangeEvent<HTMLSelectElement>) {
     const outline = event.currentTarget.value
-    setViewport(state => state.set('outline', outline))
+    setViewport((state) => state.set('outline', outline))
   }
 
   return {
-    wheelRef, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown,
-    onMode, onZoom, onFit, onGrid, onOutlines, onOutline,
+    mode: (mode: 'select' | 'pan') =>
+      setViewport((state) => state.set('mode', mode)),
+    zoom: (factor: number) =>
+      setViewport((state) => zoomViewport(state, board, factor)),
+    fit,
+    wheelRef,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onKeyDown,
+    onMode,
+    onZoom,
+    onFit,
+    onGrid,
+    onOutlines,
+    onOutline,
   }
 }
 

@@ -1,9 +1,9 @@
 import maker, { type IMeasure, type IModel } from 'makerjs'
 import Point from 'ergogen/src/point.js'
-import { parse as anchor } from 'ergogen/src/anchor.js'
-import { parse as filter } from 'ergogen/src/filter.js'
-import { asym as asymmetry, mathnum, trbl } from 'ergogen/src/assert.js'
-import { _whats as stockShapes } from 'ergogen/src/outlines.js'
+import anchors from 'ergogen/src/anchor.js'
+import filters from 'ergogen/src/filter.js'
+import assertions from 'ergogen/src/assert.js'
+import stockOutlines from 'ergogen/src/outlines.js'
 import type {
   CasePart,
   CaseProfile,
@@ -16,6 +16,11 @@ import type {
 import { caseFrame } from '../models/shapesCase'
 import type { Path } from '../models/tree'
 import type { Frame } from '../models/transform'
+
+const { parse: anchor } = anchors
+const { parse: filter } = filters
+const { asym: asymmetry, mathnum, trbl } = assertions
+const { _whats: stockShapes } = stockOutlines
 
 type Units = Record<string, number>
 type Points = Record<string, Point>

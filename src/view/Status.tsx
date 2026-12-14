@@ -1,9 +1,13 @@
 export function Status({
+  count,
+  clipboard,
   error,
   pending,
   points,
   zones,
 }: {
+  count: number
+  clipboard: number
   error: string
   pending: boolean
   points: number
@@ -23,6 +27,8 @@ export function Status({
       <span>
         {zones} {zones === 1 ? 'zone' : 'zones'}
       </span>
+      {count > 0 && <span>{count} selected</span>}
+      {clipboard > 0 && <span>{clipboard} copied</span>}
       <span>mm</span>
       <span>Ergogen 4.3.0</span>
     </footer>
