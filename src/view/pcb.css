@@ -1,0 +1,162 @@
+.pcb-overlay {
+  --pcb-outline: #4d645b;
+  --pcb-front: #15746e;
+  --pcb-back: #73558c;
+  --pcb-active: #e95222;
+  --pcb-pads: #be9451;
+  --pcb-board: #fffdf8;
+}
+
+.pcb-footprint {
+  cursor: grab;
+  outline: none;
+}
+
+.pcb-outline {
+  cursor: pointer;
+  fill: none;
+  stroke: var(--pcb-outline);
+  stroke-width: 1.6px;
+  vector-effect: non-scaling-stroke;
+  outline: none;
+}
+
+.pcb-outline:hover,
+.pcb-outline[data-selected='true'],
+.pcb-outline:focus-visible {
+  stroke: var(--pcb-active);
+  stroke-width: 2.4px;
+}
+
+.pcb-print {
+  --pcb-print-tone: var(--pcb-front);
+  fill: none;
+  stroke: var(--pcb-print-tone);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pcb-print[data-filled='true'],
+.pcb-text {
+  fill: var(--pcb-print-tone, var(--pcb-front));
+}
+
+.pcb-print[data-layer^='B.'],
+.pcb-text[data-layer^='B.'] {
+  --pcb-print-tone: var(--pcb-back);
+}
+
+.pcb-print[data-layer$='.CrtYd'],
+.pcb-print[data-layer$='.Fab'] {
+  opacity: .56;
+  pointer-events: none;
+}
+
+.pcb-pad {
+  fill: var(--pcb-pads);
+  stroke: #775b37;
+  stroke-width: .12;
+}
+
+[data-pcb-back='true'] > .pcb-pad {
+  fill: #b69cc9;
+  stroke: #73558c;
+}
+
+[data-pcb-plated='false'] > .pcb-pad {
+  fill: #e2dbcc;
+  stroke: #ada48e;
+}
+
+.pcb-drill {
+  fill: var(--pcb-board);
+  stroke: #7a7267;
+  stroke-width: .12;
+}
+
+.pcb-footprint:hover > .pcb-print,
+.pcb-footprint:focus-visible > .pcb-print,
+.pcb-footprint[data-selected='true'] > .pcb-print,
+.pcb-footprint:hover .pcb-pad,
+.pcb-footprint:focus-visible .pcb-pad,
+.pcb-footprint[data-selected='true'] .pcb-pad {
+  stroke: var(--pcb-active);
+}
+
+.pcb-center-target,
+.pcb-turn-target,
+.pcb-placement-target {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.pcb-placement-target {
+  cursor: crosshair;
+}
+
+.pcb-origin,
+.pcb-turn path,
+.pcb-turn-grip {
+  fill: none;
+  stroke: var(--pcb-active);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pcb-turn {
+  cursor: crosshair;
+}
+
+.pcb-turn-grip {
+  fill: var(--pcb-board);
+}
+
+.pcb-tools,
+.pcb-tools button,
+.pcb-layer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pcb-tools {
+  padding-inline: 4px;
+}
+
+.pcb-tools button,
+.pcb-layer {
+  padding: 5px 8px;
+  color: #333631;
+  background: #fffdf8;
+  border: 1px solid #e7e2d9;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.pcb-tools button {
+  cursor: pointer;
+}
+
+.pcb-tools button:hover,
+.pcb-tools button[aria-pressed='true'] {
+  border-color: #e95222;
+  color: #b93814;
+}
+
+.pcb-layer select {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.pcb-tools svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pcb-help {
+  color: #5f6057;
+  font-size: 12px;
+}
