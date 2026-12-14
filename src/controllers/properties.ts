@@ -16,6 +16,7 @@ import {
   type Workspace,
 } from '../models/objects'
 import { isKeyDefaults, type Path } from '../models/tree'
+import { preprocessingHandlers } from './preprocessProperties'
 import type { ToolProps } from './tools'
 import { placementHandlers } from './placementFields'
 import { anchorHandlers } from './anchorFields'
@@ -51,7 +52,7 @@ function convert(kind: string, previous: unknown, first: string): unknown {
 
 export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   const { tool, board, path, config, commit, setTool, choose } = props
-  const source = editable(tool.edits ?? config, path)
+  const source = editable(tool.edits ?? config, path, board.resolved)
   const fail = (error: unknown) => setTool(tool.set('error', String(error)))
   function applyChange(build: () => Change) {
     try {
@@ -77,6 +78,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   return {
     placement: placementHandlers(props, source),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
+    preprocessing: preprocessingHandlers(source, board, setDraft, fail),
     selectObject(event: Click) {
       choose(target(event))
     },
@@ -98,7 +100,8 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     addField(event: ChangeEvent<HTMLSelectElement>) {
       const field = target(event)
       const key = event.currentTarget.value
-      edit([...field, key], additional(source, field, key, board))
+      const property = [...field, key]
+      edit(property, board.resolved?.getIn(property) ?? additional(source, field, key, board))
     },
     changeType(event: ChangeEvent<HTMLSelectElement>) {
       const field = target(event)

@@ -405,8 +405,8 @@ function App() {
   const active = pointTools(tools, layers.selection)
   const [matchPreview, setMatchPreview] = useState<PreviewState>(null)
   const matchInput = useMemo(
-    () => previewSource(active.path, tool.edits ?? config, screen === 'editor' && details.visible),
-    [active.path, tool.edits, config, screen, details.visible],
+    () => previewSource(active.path, tool.edits ?? config, screen === 'editor' && details.visible && details.tab !== 'yaml'),
+    [active.path, tool.edits, config, screen, details.visible, details.tab],
   )
   useEffect(() => loadPlacementPreview(matchInput, setMatchPreview), [matchInput])
   const matches = currentMatches(matchInput, matchPreview)

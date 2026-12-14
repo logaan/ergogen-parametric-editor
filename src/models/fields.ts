@@ -56,28 +56,33 @@ const shapes: Record<string, Fields> = {
   ...Object.fromEntries(Object.keys(libraryOutlines).map((what) => [what, svgOutlineSettings])),
 }
 
-export function editable(config: Config, path: Path) {
+export function editable(config: Config, path: Path, resolved?: Config) {
   const area = path[0]
-  if (area === 'pcbs') return explicitPcbTemplate(config, path)
+  if (area === 'pcbs') return explicitPcbTemplate(config, path, resolved)
   if (path.length !== 3 || !['cases', 'outlines'].includes(String(area))) return config
   const current = config.getIn(path)
   if (typeof current === 'string') {
     const cases = area === 'cases' ? previousGroups(config, path) : []
     return write(config, path, partInfo(current, cases))
   }
-  if (area === 'cases') return explicitCaseSource(config, path, current)
+  if (area === 'cases') return explicitCaseSource(config, path, current, resolved)
   return config
 }
 
-function explicitPcbTemplate(config: Config, path: Path) {
+function allowsDefault(current: unknown, resolved: Config | undefined, path: Path, property: string): current is Config {
+  return OrderedMap.isOrderedMap(current) && !current.has('$extends')
+    && !resolved?.hasIn([...path, property])
+}
+
+function explicitPcbTemplate(config: Config, path: Path, resolved?: Config) {
   const current = config.getIn(path)
-  if (path.length === 2 && OrderedMap.isOrderedMap(current) && !current.get('template'))
+  if (path.length === 2 && allowsDefault(current, resolved, path, 'template') && !current.get('template'))
     return write(config, [...path, 'template'], 'kicad5')
   return config
 }
 
-function explicitCaseSource(config: Config, path: Path, current: unknown) {
-  if (OrderedMap.isOrderedMap(current) && !current.has('what'))
+function explicitCaseSource(config: Config, path: Path, current: unknown, resolved?: Config) {
+  if (allowsDefault(current, resolved, path, 'what') && !current.has('what'))
     return write(config, [...path, 'what'], 'outline')
   return config
 }
@@ -102,9 +107,10 @@ function pointFields(path: Path): Fields {
   return {}
 }
 
-function outlineFields(config: Config, path: Path): Fields {
+function outlineFields(config: Config, path: Path, resolved?: Config): Fields {
   if (path.length !== 3) return {}
-  const what = String(config.getIn([...path, 'what'], 'outline'))
+  const key = [...path, 'what']
+  const what = String(config.getIn(key) ?? resolved?.getIn(key) ?? 'outline')
   return {
     ...shapes[what],
     ...placement,
@@ -153,30 +159,32 @@ function nestedFields(config: Config, path: Path): Fields | undefined {
     return { ...anchors, distance: 0 }
 }
 
-function additions(config: Config, path: Path): Fields {
+function additions(config: Config, path: Path, resolved?: Config): Fields {
   const nested = nestedFields(config, path)
   if (nested) return nested
   if (path[0] === 'points') return pointFields(path)
-  if (path[0] === 'outlines') return outlineFields(config, path)
+  if (path[0] === 'outlines') return outlineFields(config, path, resolved)
   if (path[0] === 'pcbs') return pcbFields(config, path)
   if (path[0] === 'meta')
     return { name: 'Keyboard', author: '', version: '1.0.0', engine: '4.3.0' }
-  if (path[0] === 'cases') return caseFields(config, path)
+  if (path[0] === 'cases') return caseFields(config, path, resolved)
   return {}
 }
 
-function caseFields(config: Config, path: Path): Fields {
+function caseFields(config: Config, path: Path, resolved?: Config): Fields {
   if (path.length !== 3) return {}
+  const key = [...path, 'what']
+  const what = config.getIn(key) ?? resolved?.getIn(key)
   return {
     operation: 'add',
-    ...(config.getIn([...path, 'what']) === 'case' ? {} : { extrude: 1.6 }),
+    ...(what === 'case' ? {} : { extrude: 1.6 }),
     shift: [0, 0, 0],
     rotate: [0, 0, 0],
   }
 }
 
-export function missing(config: Config, path: Path) {
-  return Object.entries(additions(config, path)).filter(
+export function missing(config: Config, path: Path, resolved?: Config) {
+  return Object.entries(additions(config, path, resolved)).filter(
     ([key]) => !config.hasIn([...path, key]),
   )
 }
@@ -187,7 +195,7 @@ export function additional(
   key: string,
   board: Board,
 ) {
-  const raw = additions(config, path)[key]
+  const raw = additions(config, path, board.resolved)[key]
   const ref = board.keys.first()?.name ?? ''
   if (key === 'ref') return ref
   if (key === 'aggregate') return { parts: [{ ref }] }
@@ -212,14 +220,14 @@ const propertyChoices: ReadonlyMap<string, readonly string[]> = new Map([
   ['method', ['average', 'intersect']],
 ])
 
-export function options(config: Config, path: Path): readonly string[] {
+export function options(config: Config, path: Path, resolved?: Config): readonly string[] {
   const leaf = path.at(-1)
   if (leaf === 'operation')
     return path[0] === 'cases'
       ? ['add', 'subtract', 'intersect']
       : ['add', 'subtract', 'intersect', 'stack']
   if (path[0] === 'pcbs') return pcbOptions(config, path)
-  if (path[0] === 'cases' && path.length === 4) return caseOptions(config, path)
+  if (path[0] === 'cases' && path.length === 4) return caseOptions(config, path, resolved)
   if (path[0] === 'outlines') return outlineOptions(config, path)
   return propertyChoices.get(String(leaf)) ?? []
 }
@@ -239,10 +247,11 @@ function pcbOptions(config: Config, path: Path): readonly string[] {
   return propertyChoices.get(String(leaf)) ?? []
 }
 
-function caseOptions(config: Config, path: Path) {
+function caseOptions(config: Config, path: Path, resolved?: Config) {
   const part = path.slice(0, -1)
+  const type = [...part, 'what']
   if (path.at(-1) === 'name')
-    return caseSources(config, part, config.getIn([...part, 'what']))
+    return caseSources(config, part, config.getIn(type) ?? resolved?.getIn(type))
   if (path.at(-1) === 'what')
     return ['outline', 'case'].filter((what) => caseSources(config, part, what).length)
   return []

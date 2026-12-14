@@ -21,6 +21,7 @@ export type Board = Readonly<{
   mirrors: OrderedMap<string, number>
   rotations: OrderedMap<string, number>
   units: OrderedMap<string, number>
+  resolved?: Config
   shapes: import('./shapes').ShapeGeometry
   pcb: readonly import('./pcb').Pcb[]
   keys: List<Key>
