@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "thumbnails": "node scripts/thumbnails.mjs",
     "build": "npm run lint && tsc --noEmit && vite build",
     "test": "vitest run",
     "preview": "vite preview",
