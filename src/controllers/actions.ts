@@ -1,6 +1,6 @@
 import { List } from 'immutable'
 import type { Dispatch, SetStateAction } from 'react'
-import { initialCommands, type CommandsState, type Action } from './commands'
+import { type Action } from './commands'
 import { copyMany, cutMany, pasteMany, type Clip } from '../models/clipboard'
 import {
   create,
@@ -29,7 +29,7 @@ type Inputs = {
   pcb: ReturnType<typeof pcbHandlers>
   clips: List<Clip>
   setClips: Dispatch<SetStateAction<List<Clip>>>
-  setCommands: Dispatch<SetStateAction<CommandsState>>
+  pages: ReturnType<typeof import('./navigation').navigation>
   toggleLayers: () => void
   dirty: boolean
 }
@@ -234,7 +234,7 @@ function generalActions({
   state,
   canvas,
   dirty,
-  setCommands,
+  pages,
 }: Inputs) {
   const app = bind('File')
   const view = bind('Canvas')
@@ -256,13 +256,9 @@ function generalActions({
     else handlers.selectMany(List<Path>())
   }
   return [
-    help('search', 'Find an action', '/', () =>
-      setCommands(initialCommands.set('mode', 'search')),
-    ),
-    help('help', 'Keyboard shortcuts', '?', () =>
-      setCommands(initialCommands.set('mode', 'help')),
-    ),
-    app('new', 'New board', 'N', handlers.onNew),
+    help('search', 'Find an action', '/', pages.search),
+    help('help', 'Keyboard shortcuts', '?', pages.help),
+    app('new', 'New board', 'N', pages.onNew),
     app('open', 'Open configuration', 'O', () =>
       document.querySelector<HTMLInputElement>('.open input')?.click(),
     ),
@@ -324,7 +320,7 @@ export function actionsFor(input: Inputs) {
   return {
     actions,
     execute,
-    closeGallery: input.handlers.onClose,
+
     help: () => execute('help'),
     search: () => execute('search'),
   }
@@ -358,22 +354,22 @@ function binding(event: KeyboardEvent, actions: Action[]) {
 }
 
 export function listen(
-  commands: CommandsState,
-  state: Editor,
+  screen: import('./navigation').Screen,
+  back: () => void,
   controller: ReturnType<typeof actionsFor>,
 ) {
-  function keydown(event: KeyboardEvent) {
-    if (
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.altKey ||
-      commands.mode
-    )
-      return
-    if (state.gallery) {
-      if (event.key === 'Escape') controller.closeGallery()
-      return
+  function pageKey(event: KeyboardEvent) {
+    if (event.key === 'Escape') return back()
+    if (screen !== 'new' || event.repeat) return
+    const action = binding(event, controller.actions)
+    if (action && ['open', 'search', 'help'].includes(action.id)) {
+      event.preventDefault()
+      controller.execute(action.id)
     }
+  }
+  function keydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.altKey) return
+    if (screen !== 'editor') return pageKey(event)
     const action = binding(event, controller.actions)
     if (!action) return
     if (action.disabled && action.shortcut === 'Enter') return

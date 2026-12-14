@@ -1,0 +1,178 @@
+import { Map, Record } from 'immutable'
+import type { Dispatch, SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
+import type { Action } from './commands'
+import { initialEditor, type Editor } from './editor'
+
+const titles = {
+  new: 'New Board',
+  editor: 'Editor',
+  help: 'Keyboard shortcuts',
+  search: 'Command search',
+  discard: 'Unapplied edits',
+}
+export type Screen = keyof typeof titles
+const hashes: { [K in Screen]: string } = {
+  new: '#new',
+  editor: '#editor',
+  help: '#shortcuts',
+  search: '#search',
+  discard: '#discard',
+}
+type Proceed = () => void
+const session = Record({
+  screen: 'new' as Screen,
+  editor: initialEditor,
+  id: '',
+  saved: Map<string, Editor>(),
+  opened: false,
+  proceed: undefined as Proceed | undefined,
+})
+export type Session = ReturnType<typeof session>
+type SetSession = Dispatch<SetStateAction<Session>>
+
+export function fromHash(
+  hash: string,
+  hasBoard: boolean,
+  canDiscard: boolean,
+): Screen {
+  const screen = (Object.keys(hashes) as Screen[]).find(
+    (key) => hashes[key] === hash,
+  )
+  if (screen === 'discard' && !canDiscard) return hasBoard ? 'editor' : 'new'
+  if (!hasBoard && screen !== 'help' && screen !== 'search') return 'new'
+  return screen ?? 'new'
+}
+
+export function startSession() {
+  return session({ screen: fromHash(location.hash, false, false) })
+}
+
+function save(current: Session) {
+  if (!current.id) return current.saved
+  const editor = current.editor.merge({ pending: null, error: '' })
+  return current.saved.set(current.id, editor)
+}
+
+export function updateEditor(
+  current: Session,
+  action: SetStateAction<Editor>,
+  id: string,
+) {
+  const previous = current.editor
+  const editor = typeof action === 'function' ? action(previous) : action
+  if (!previous.pending?.opened || editor.current === previous.current)
+    return current.merge({
+      editor,
+      proceed: editor === previous ? current.proceed : undefined,
+    })
+  return current.merge({
+    editor,
+    id,
+    saved: save(current),
+    opened: true,
+    proceed: undefined,
+  })
+}
+
+export function restore(current: Session, hash: string, id: string) {
+  const previous = current.saved.get(id)
+  const next =
+    previous && id !== current.id
+      ? current.merge({
+          id,
+          editor: previous,
+          saved: save(current),
+          proceed: undefined,
+        })
+      : current
+  const screen = fromHash(hash, !!next.id, !!next.proceed)
+  return next.merge({
+    screen,
+    opened: false,
+    editor: next.editor.pending?.opened
+      ? next.editor.set('pending', null)
+      : next.editor,
+  })
+}
+
+function write(screen: Screen, id: string, replace = false) {
+  const from = replace ? undefined : location.hash
+  history[replace ? 'replaceState' : 'pushState'](
+    { id, from },
+    '',
+    hashes[screen],
+  )
+}
+
+export function syncPage(current: Session, set: SetSession, reset: () => void) {
+  const { screen, id } = current
+  if (current.opened) {
+    write('editor', id, screen === 'discard')
+    reset()
+    set((value) => value.merge({ screen: 'editor', opened: false }))
+    return
+  }
+  if (location.hash !== hashes[screen] || history.state?.id !== id)
+    write(screen, id, true)
+  document.title = titles[screen] + ' · Ergogen Studio'
+  function pop() {
+    const destination = history.state?.id
+    if (destination !== id) reset()
+    set((value) => restore(value, location.hash, destination))
+  }
+  window.addEventListener('popstate', pop)
+  return () => window.removeEventListener('popstate', pop)
+}
+
+export function navigation(current: Session, set: SetSession) {
+  const { id, screen, proceed } = current
+  function go(target: Screen, callback?: Proceed, replace = false) {
+    if (target === screen) return
+    write(target, id, replace)
+    set((value) => value.merge({ screen: target, proceed: callback }))
+    window.scrollTo(0, 0)
+  }
+  function back() {
+    const target = id ? 'editor' : 'new'
+    if (history.state?.from) history.back()
+    else go(target, undefined, true)
+  }
+  function resume() {
+    if (history.state?.from === hashes.editor) history.back()
+    else go('editor')
+  }
+  function available(actions: Action[]) {
+    if (id || screen !== 'search') return actions
+    return actions.filter((action) =>
+      ['new', 'open', 'help'].includes(action.id),
+    )
+  }
+  function discard() {
+    go('editor', undefined, true)
+    proceed?.()
+  }
+  function run(execute: (id: string) => void) {
+    return (action: string) => {
+      if (!['new', 'help', 'search'].includes(action))
+        flushSync(() => go(id ? 'editor' : 'new'))
+      execute(action)
+    }
+  }
+  const update: Dispatch<SetStateAction<Editor>> = (action) => {
+    const nextId = current.editor.pending?.opened ? crypto.randomUUID() : id
+    set((value) => updateEditor(value, action, nextId))
+  }
+  return {
+    update,
+    resume,
+    available,
+    back,
+    discard,
+    run,
+    requestDiscard: (resume: Proceed) => go('discard', resume),
+    onNew: () => go('new'),
+    help: () => go('help'),
+    search: () => go('search'),
+  }
+}

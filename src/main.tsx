@@ -1,3 +1,5 @@
+import { navigation, startSession, syncPage } from './controllers/navigation'
+import { Discard } from './view/Discard'
 import { List } from 'immutable'
 import type { Clip } from './models/clipboard'
 import { initialCommands, commandHandlers } from './controllers/commands'
@@ -8,7 +10,6 @@ import { createRoot } from 'react-dom/client'
 import './studio.css'
 import {
   editorHandlers,
-  initialEditor,
   inspection,
   renderBoard,
   type Editor,
@@ -37,7 +38,7 @@ import type { Path } from './models/tree'
 function editorDisplay(state: Editor) {
   const inspected = inspection(state)
   const pending = Boolean(state.pending)
-  const busy = pending || state.gallery
+  const busy = pending
   const dirty = inspected.draft !== inspected.source || !!state.tool.edits
   return {
     ...inspected,
@@ -58,13 +59,28 @@ function workspacePickup(
 
 function App() {
   const [tree, setTree] = useState(startTree)
-  const [commands, setCommands] = useState(initialCommands)
+  const [query, setCommands] = useState(initialCommands)
   const [clips, setClips] = useState(List<Clip>())
-  const [state, update] = useState(initialEditor)
+  const [session, setSession] = useState(startSession)
+  const { editor: state, screen, id } = session
+  const pages = navigation(session, setSession)
+  const { update } = pages
+  const commands = query.set(
+    'mode',
+    screen === 'help' || screen === 'search' ? screen : '',
+  )
   const [viewport, setViewport] = useState(initialViewport)
+  useEffect(
+    () => syncPage(session, setSession, () => setViewport(initialViewport)),
+    [screen, id, session.opened],
+  )
+  useEffect(() => setCommands(initialCommands), [screen])
   useEffect(() => renderBoard(state.pending, update), [state.pending])
-  const handlers = editorHandlers(state, update, () =>
-    setViewport(initialViewport),
+  const handlers = editorHandlers(
+    state,
+    update,
+    () => setViewport(initialViewport),
+    pages.requestDiscard,
   )
   const { selected, scope, draft, pending, busy, dirty, disableDownload } =
     editorDisplay(state)
@@ -100,20 +116,41 @@ function App() {
     pcb: workspace.pcb,
     clips,
     setClips,
-    setCommands,
+    pages,
     dirty,
   })
-  useEffect(() => listen(commands, state, shortcuts))
-  const modal = commandHandlers(
+  useEffect(() => listen(screen, pages.back, shortcuts))
+  const commandPage = commandHandlers(
     commands,
     setCommands,
-    shortcuts.actions,
-    shortcuts.execute,
+    pages.available(shortcuts.actions),
+    pages.run(shortcuts.execute),
+    pages.back,
   )
+  if (screen === 'new')
+    return (
+      <Gallery
+        {...handlers}
+        hasBoard={!!id}
+        pending={pending}
+        error={state.error}
+        onClose={pages.resume}
+      />
+    )
+  if (screen === 'discard')
+    return <Discard onDiscard={pages.discard} onCancel={pages.back} />
+  if (commands.mode)
+    return (
+      <Commands
+        state={commands}
+        actions={shortcuts.actions}
+        handlers={commandPage}
+      />
+    )
   return (
     <>
-      <Commands state={commands} actions={shortcuts.actions} handlers={modal} />
       <Header
+        onNew={pages.onNew}
         help={shortcuts.help}
         search={shortcuts.search}
         name={name}
@@ -189,7 +226,6 @@ function App() {
         error={state.error}
         pending={pending}
       />
-      {state.gallery && <Gallery {...handlers} />}
     </>
   )
 }
