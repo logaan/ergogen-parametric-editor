@@ -117,3 +117,16 @@ it('exposes precise column defaults and individual row controls on the column', 
   expect(markup).toContain('Include the bottom key in this column')
   expect(markup).toContain('Keep only home and skip other rows in this column')
 })
+
+it('offers inherited splay origin coordinates and anchor editing in Geometry', () => {
+  const config = read('points.zones.grid: {key: {origin: [0.5U, -0.5U]}, columns: {ring: {}}}')
+  const zone = ['points', 'zones', 'grid']
+  const column = [...zone, 'columns', 'ring']
+  const geometry = renderDetails('geometry', { config, path: column })
+  expect(geometry).toContain('Splay origin X')
+  expect(geometry).toContain('value="-0.5U"')
+  expect(geometry).toContain('Set column splay')
+  const root = renderDetails('geometry', { config, path: zone })
+  expect(root).toContain('Point reference')
+  expect(root).toContain('Rotate by an angle')
+})

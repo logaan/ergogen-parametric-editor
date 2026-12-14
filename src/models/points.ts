@@ -140,6 +140,12 @@ export function createPointZone(
   return { config: write(config, path, value), path }
 }
 
+export function layoutOrigin(config: Config, path: Path) {
+  const sources = [path, path.slice(0, 3), ['points']]
+  const pair = sources.map(parent => config.getIn([...parent, 'key', 'origin'])).find(List.isList)
+  return pair ?? List([0, 0])
+}
+
 export function columnRows(config: Config, path: Path) {
   const zone = path.slice(0, 3)
   const rows = [

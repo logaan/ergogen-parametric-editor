@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, isSvgPathText, missing, options } from '../models/fields'
-import { columnRows } from '../models/points'
+import { columnRows, layoutOrigin } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
 import { DefinitionForm, Preprocessing, PreprocessReferences, StockUnits } from './Preprocessing'
@@ -25,7 +25,7 @@ const encode = JSON.stringify
 
 function Extras({ field, handlers, config, board }: FieldProps) {
   const fields = missing(config, field, board.resolved).filter(([name]) => {
-    if (name === 'key' && field[3] === 'columns') return false
+    if (name === 'key' && field[1] === 'zones' && isKeyDefaults([...field, name])) return false
     return name !== 'where' || !canPlace(field)
   })
   const measure = ['units', 'variables'].includes(String(field[0]))
@@ -177,7 +177,7 @@ function AnchorControl({ config, field, handlers, tool }: FieldProps) {
     <section className="placement-field" aria-label={label}>
       <div className="placement-section-heading">
         <b>{label === 'adjust' ? 'Adjust' : 'Anchor'}</b>
-        <button type="button" title={'Remove ' + label} data-path={encode(field)} onClick={handlers.remove}>
+        <button type="button" disabled={!config.hasIn(field)} title={'Remove ' + label} data-path={encode(field)} onClick={handlers.remove}>
           <X aria-hidden="true" />
         </button>
       </div>
@@ -383,67 +383,119 @@ function KeyboardConfiguration(props: Props) {
   )
 }
 
-function ColumnProperties(props: Props) {
-  const { config, path, handlers } = props
-  const defaults = [...path, 'key']
-  const rows = columnRows(config, path)
-  const asymmetry = [...defaults, 'asym']
+function OriginFields({ config, path, handlers }: Props) {
+  const field = [...path, 'key', 'origin']
+  const pair = layoutOrigin(config, path)
   return (
-    <>
-      <section className="property-group">
-        <h2>Column defaults</h2>
-        {['stagger', 'spread', 'splay', 'width'].map(name => {
-          const field = [...defaults, name]
-          return (
-            <label className="field" key={name}>
-              <span>{name}</span>
-              <input
-                title={`Set column ${name} in ${name === 'splay' ? 'degrees' : 'mm'} or enter an expression`}
-                data-path={encode(field)}
-                value={String(config.getIn(field) ?? '')}
-                placeholder="Inherited"
-                onChange={handlers.columnValue}
-              />
-            </label>
-          )
-        })}
-        <label className="field">
-          <span>Mirror side</span>
-          <select title="Choose which side of the mirror includes this column (asym)"
-            data-path={encode(asymmetry)} value={String(config.getIn(asymmetry) ?? '')}
-            onChange={handlers.columnValue}>
-            <option value="">Inherited</option>
-            {options(config, asymmetry).map(value => <option key={value}>{value}</option>)}
-          </select>
+    <div className="field">
+      <span>Splay origin</span>
+      {['X', 'Y'].map((axis, index) => (
+        <label className="origin-axis" key={axis}>
+          {axis}
+          <input data-path={encode(field)} data-axis={index} value={String(pair.get(index) ?? 0)}
+            title={`Splay origin ${axis} in mm or a unit expression`} onChange={handlers.originValue} />
         </label>
-        <button type="button" data-path={encode(defaults)} onClick={handlers.selectObject}
-          title="Edit all key defaults for this column">All key defaults</button>
-      </section>
-      {!rows.isEmpty() && (
-        <section className="property-group">
-          <h2>Keys in this column</h2>
-          {rows.map(row => (
-            <div className="column-row" key={row.label}>
-              <label>
-                <input type="checkbox" title={`Include the ${row.label} key in this column`}
-                  checked={!row.skipped} data-path={encode([...row.path, 'skip'])} onChange={handlers.toggleRow} />
-                {row.label}
-              </label>
-              <button type="button" title={`Keep only ${row.label} and skip other rows in this column`}
-                data-row={row.label} onClick={handlers.onlyRow}>Only</button>
-            </div>
-          ))}
-        </section>
+      ))}
+      {config.hasIn(field) && (
+        <button type="button" className="remove-field" title="Remove the splay origin override"
+          data-path={encode(field)} onClick={handlers.remove}><X /></button>
       )}
-    </>
+    </div>
+  )
+}
+
+function LayoutDefaults(props: Props & { geometry?: boolean }) {
+  const { config, path, handlers, geometry } = props
+  const defaults = [...path, 'key']
+  const asymmetry = [...defaults, 'asym']
+  const scope = path.length === 3 ? 'zone' : 'column'
+  return (
+    <section className="property-group">
+      <h2>{scope === 'zone' ? 'Zone defaults' : 'Column defaults'}</h2>
+      {['stagger', 'spread', 'splay', 'width'].map(name => {
+        const field = [...defaults, name]
+        return (
+          <label className="field" key={name}>
+            <span>{name}</span>
+            <input
+              title={`Set ${scope} ${name} in ${name === 'splay' ? 'degrees' : 'mm'} or enter an expression`}
+              data-path={encode(field)}
+              value={String(config.getIn(field) ?? '')}
+              placeholder="Inherited"
+              onChange={handlers.layoutValue}
+            />
+          </label>
+        )
+      })}
+      <OriginFields {...props} />
+      {!geometry && (
+        <>
+          <label className="field">
+            <span>Mirror side</span>
+            <select title={`Choose which side of the mirror includes this ${scope} (asym)`}
+              data-path={encode(asymmetry)} value={String(config.getIn(asymmetry) ?? '')}
+              onChange={handlers.layoutValue}>
+              <option value="">Inherited</option>
+              {options(config, asymmetry).map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <button type="button" data-path={encode(defaults)} onClick={handlers.selectObject}
+            title={`Edit all key defaults for this ${scope}`}>All key defaults</button>
+        </>
+      )}
+    </section>
+  )
+}
+
+function ColumnRows({ config, path, handlers }: Props) {
+  const rows = columnRows(config, path)
+  if (rows.isEmpty()) return null
+  return (
+    <section className="property-group">
+      <h2>Keys in this column</h2>
+      {rows.map(row => (
+        <div className="column-row" key={row.label}>
+          <label>
+            <input type="checkbox" title={`Include the ${row.label} key in this column`}
+              checked={!row.skipped} data-path={encode([...row.path, 'skip'])} onChange={handlers.toggleRow} />
+            {row.label}
+          </label>
+          <button type="button" title={`Keep only ${row.label} and skip other rows in this column`}
+            data-row={row.label} onClick={handlers.onlyRow}>Only</button>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export function hasLayoutDefaults(path: Path) {
+  return path[0] === 'points' && path[1] === 'zones' &&
+    (path.length === 3 || (path[3] === 'columns' && path.length === 5))
+}
+
+export function LayoutGeometry(props: Props) {
+  const config = props.tool.edits ?? props.config
+  return (
+    <div className="properties layout-geometry">
+      <LayoutDefaults {...props} config={config} geometry />
+      {props.path.length === 3 && (
+        <AnchorControl {...props} config={config} field={[...props.path, 'anchor']} />
+      )}
+    </div>
   )
 }
 
 function Contents(props: Props) {
   const { path, handlers, config } = props
   if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
-  if (path[0] === 'points' && path[3] === 'columns' && path.length === 5)
-    return <><ColumnProperties {...props} /><Fields {...props} field={path} /></>
+  if (hasLayoutDefaults(path))
+    return (
+      <>
+        <LayoutDefaults {...props} />
+        {path.length === 5 && <ColumnRows {...props} />}
+        <Fields {...props} field={path} />
+      </>
+    )
   if (path.length === 1 && ['pcbs', 'outlines', 'cases'].includes(String(path[0])))
     return (
       <>

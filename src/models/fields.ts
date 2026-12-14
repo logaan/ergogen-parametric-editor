@@ -89,7 +89,7 @@ function explicitCaseSource(config: Config, path: Path, current: unknown, resolv
 
 function pointFields(path: Path): Fields {
   if (path.length === 1) return layout
-  if (path.length === 3 && path[1] === 'zones') return { ...layout, anchor }
+  if (path.length === 3 && path[1] === 'zones') return { ...layout, anchor: {} }
   if (path.at(-2) === 'columns') return { key: {} }
   if (path.at(-1) === 'footprints')
     return {

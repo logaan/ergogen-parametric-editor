@@ -8,7 +8,7 @@ import type { PanelResize as Panel } from '../controllers/panelResize'
 import { isKeyDefaults } from '../models/tree'
 import { PointGeometry, SelectionYaml, type InspectorProps } from './Inspector'
 import { PanelResize } from './PanelResize'
-import { Properties } from './Properties'
+import { hasLayoutDefaults, LayoutGeometry, Properties } from './Properties'
 import './details.css'
 
 const labels = {
@@ -150,6 +150,16 @@ function GeometryContent({
   if (isKeyDefaults(properties.path))
     return <p className="details-empty">Edit key defaults in Properties or YAML.</p>
   if (!points) return <Properties {...properties} geometry />
+  if (hasLayoutDefaults(properties.path))
+    return (
+      <div className="group-geometry">
+        <LayoutGeometry {...properties} />
+        {properties.tool.error && <p className="inspector-error" role="alert">{properties.tool.error}</p>}
+        <div inert={!!properties.tool.edits}>
+          <PointGeometry {...inspector} />
+        </div>
+      </div>
+    )
   if (properties.tool.edits)
     return (
       <p className="details-empty">

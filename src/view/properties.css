@@ -380,3 +380,23 @@
   width: 16px;
   accent-color: #d94819;
 }
+
+.origin-axis {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  color: var(--inspector-muted);
+}
+.group-geometry {
+  height: 100%;
+  overflow: auto;
+}
+.layout-geometry {
+  height: auto;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--inspector-border);
+}

@@ -561,7 +561,13 @@ export function editorHandlers(
     path: tool.path,
     tool,
     setTool,
-    choose: (next) => accept(() => choose(next)),
+    choose(next) {
+      const pending = state.pending
+      if (!tool.edits || !pending?.next) return accept(() => choose(next))
+      const selection = List([next])
+      const target = makeTool({ path: next, selection, focus: pointsFocus(next, selection), pcbLayer: tool.pcbLayer })
+      patch({ pending: { ...pending, next: target } })
+    },
     commit(config, next, kind) {
       if (kind === 'fields') commit(config, next, true)
       else accept(() => commit(config, next))

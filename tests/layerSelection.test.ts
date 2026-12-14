@@ -88,6 +88,21 @@ describe('Layers selection', () => {
     expect(updated.keys.find(key => key.name === 'matrix_left_home')?.width).toBe(17)
   })
 
+  it('opens column defaults after an in-flight origin edit and preserves the other inherited axis', () => {
+    const column = home.slice(0, 5)
+    const defaults = [...column, 'key']
+    const base = write(config, [...column.slice(0, 3), 'key', 'origin'], [5, -7])
+    const app = editor(base)
+    app.select(column)
+    const props = propertiesHandlers(app.handlers.tools)
+    props.originValue({
+      currentTarget: { dataset: { path: JSON.stringify([...defaults, 'origin']), axis: '0' }, value: '-1U' },
+    } as unknown as Parameters<typeof props.originValue>[0])
+    app.handlers.tools.choose(defaults)
+    expect(app.state.pending?.next?.path).toEqual(defaults)
+    expect(app.state.pending?.config.getIn([...defaults, 'origin'])).toEqual(List(['-1U', -7]))
+  })
+
   it('inspects a zone row at row scope and keeps an explicit empty column row empty', () => {
     const base = write(write(config, row, { width: 16 }), home, {})
     const app = editor(base)

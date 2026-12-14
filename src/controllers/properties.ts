@@ -15,7 +15,7 @@ import {
   type Change,
   type Workspace,
 } from '../models/objects'
-import { onlyColumnRow } from '../models/points'
+import { layoutOrigin, onlyColumnRow } from '../models/points'
 import { isKeyDefaults, type Path } from '../models/tree'
 import { preprocessingHandlers } from './preprocessProperties'
 import type { ToolProps } from './tools'
@@ -81,7 +81,14 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     placement: placementHandlers(props, source, setDraft),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
     preprocessing: preprocessingHandlers(source, board, setDraft, fail),
-    columnValue(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    originValue(event: ChangeEvent<HTMLInputElement>) {
+      const field = target(event)
+      const index = Number(event.currentTarget.dataset.axis)
+      const pair = layoutOrigin(source, path)
+      const value = scalar(event.currentTarget.value, pair.get(index), field)
+      edit(field, pair.set(index, value))
+    },
+    layoutValue(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
       const field = target(event)
       const value = event.currentTarget.value
       if (!value) setDraft(source.deleteIn(field))
