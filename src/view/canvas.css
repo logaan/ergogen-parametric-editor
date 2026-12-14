@@ -45,6 +45,11 @@
   user-select: none;
 }
 
+.board-drawing[data-flipped],
+.board-drawing[data-flipped] .key-legend {
+  transform: scaleX(-1);
+}
+
 .board-canvas[data-mode='pan'] .board-drawing,
 .board-canvas[data-mode='pan'] .board-key,
 .board-canvas[data-mode='pan'] .key-rotate,
@@ -139,6 +144,14 @@
   cursor: nesw-resize;
 }
 
+:where(.board-drawing[data-flipped]) .key-resize:is([data-handle='northwest'], [data-handle='southeast']) {
+  cursor: nesw-resize;
+}
+
+:where(.board-drawing[data-flipped]) .key-resize:is([data-handle='northeast'], [data-handle='southwest']) {
+  cursor: nwse-resize;
+}
+
 .canvas-tools {
   position: absolute;
   right: 16px;
@@ -171,6 +184,22 @@
   background: transparent;
   color: #595750;
   cursor: pointer;
+}
+
+.canvas-tools .canvas-flip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.canvas-flip span {
+  padding-right: 5px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.canvas-flip[aria-pressed='true'] svg {
+  margin: 0 4px 0 5px;
 }
 
 .canvas-tools button:hover {
@@ -469,7 +498,7 @@
   }
 }
 
-@container (max-width: 290px) {
+@container (max-width: 335px) {
   .canvas-tools button {
     min-width: 26px;
   }

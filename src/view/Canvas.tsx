@@ -4,6 +4,7 @@ import {
   Minus,
   MousePointer2,
   Plus,
+  Rotate3D,
   Settings2,
 } from 'lucide-react'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
@@ -199,6 +200,18 @@ function CanvasTools({
       >
         <Hand />
       </button>
+      <button
+        type="button"
+        className="canvas-flip"
+        aria-label="Flip board"
+        title={viewport.flipped ? 'View front of board (Shift+F)' : 'View back of board (Shift+F)'}
+        aria-keyshortcuts="Shift+F"
+        aria-pressed={viewport.flipped}
+        onClick={handlers.onFlip}
+      >
+        <Rotate3D />
+        {viewport.flipped && <span>Back</span>}
+      </button>
       <span className="canvas-tool-divider" aria-hidden="true" />
       <button
         type="button"
@@ -300,9 +313,10 @@ function BoardKeys({
   viewport,
   area,
   hidden,
+  scene,
 }: Pick<
   Props,
-  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden'
+  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden' | 'scene'
 >) {
   const drag = viewport.drag?.kind === 'pan' ? undefined : viewport.drag
   const keys = board.keys.filter((key) => !keyHidden(hidden, key, board))
@@ -320,8 +334,9 @@ function BoardKeys({
           .map((key) => key.name)
           .toSet()
       : selection.map((path) => path[1]).toSet()
-  return (
-    <>
+  const sceneLayer = <g key="scene" className="canvas-scene">{scene}</g>
+  const keyLayer = (
+    <g key="keys" className="canvas-keys">
       {keys.map((key) => {
         const displayOnly = !editable.has(key.name)
         const chosen = !displayOnly && points && names.has(key.name)
@@ -336,6 +351,11 @@ function BoardKeys({
           </g>
         )
       })}
+    </g>
+  )
+  return (
+    <>
+      {viewport.flipped ? [keyLayer, sceneLayer] : [sceneLayer, keyLayer]}
       <SelectionHandles
         selected={selected}
         keys={picked}
@@ -535,6 +555,7 @@ export function Canvas({
         <svg
           {...capture}
           className="board-drawing"
+          data-flipped={viewport.flipped || undefined}
           aria-label="Board layout"
           role="group"
           viewBox={viewBox}
@@ -567,8 +588,8 @@ export function Canvas({
             />
           )}
           <g data-scene-bounds="true">
-            <g className="canvas-scene">{scene}</g>
             <BoardKeys
+              scene={scene}
               focus={focus}
               area={area}
               selection={selection}
