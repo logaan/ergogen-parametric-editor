@@ -123,10 +123,23 @@ function outlineFields(config: Config, path: Path, resolved?: Config): Fields {
   }
 }
 
-export function controllerPins(config: Config, path: Path) {
-  if (!isFootprintPath(path) || path.length !== 4) return []
+function footprintParameters(config: Config, path: Path): Fields {
+  if (!isFootprintPath(path) || path.length !== 4) return {}
   const type = String(config.getIn([...path, 'what']))
-  const params = (parameters as Record<string, Fields>)[type] ?? {}
+  return (parameters as Record<string, Fields>)[type] ?? {}
+}
+
+export function footprintFlags(config: Config, path: Path, resolved?: Config) {
+  return Object.entries(footprintParameters(config, path)).flatMap(([name, fallback]) => {
+    if (typeof fallback !== 'boolean') return []
+    const field = [...path, 'params', name]
+    const value = config.getIn(field) ?? resolved?.getIn(field) ?? fallback
+    return typeof value === 'boolean' ? [{ name, field, value, fallback }] : []
+  })
+}
+
+export function controllerPins(config: Config, path: Path) {
+  const params = footprintParameters(config, path)
   return Object.keys(params).filter(name => Object.hasOwn(params, name + '_label'))
 }
 

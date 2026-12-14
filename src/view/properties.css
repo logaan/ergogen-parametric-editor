@@ -456,3 +456,7 @@
   min-width: 0;
   width: 100%;
 }
+
+.footprint-flag > span {
+  width: auto;
+}

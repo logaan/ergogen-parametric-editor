@@ -6,7 +6,7 @@ import { generate, type Result } from '../src/controllers/engine'
 import { print, read, type Board, type Config } from '../src/models/design'
 import { create, startOutline } from '../src/models/objects'
 import { libraryOutlines, stockFootprints } from '../src/models/catalog'
-import { controllerPins, labelAssignedPins, additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
+import { footprintFlags, controllerPins, labelAssignedPins, additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
 import { footprintDefaults } from '../src/models/pcb'
 import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
@@ -240,4 +240,16 @@ it('labels only assigned controller pins and preserves existing labels', () => {
   expect(controllerPins(config, path)).toContain('P7')
   const next = labelAssignedPins(config, path)
   expect(next.getIn([...path, 'params'])).toEqual(OrderedMap({ P7: 'key1', P8: 'key2', P8_label: 'Esc', P7_label: 'P7' }))
+})
+
+
+it('shows footprint switches with their library defaults, inherited and explicit values', () => {
+  const config = read('pcbs.main.footprints.keys: {what: ceoloide/switch_choc_v1_v2, params: {hotswap: false}}')
+  const path = ['pcbs', 'main', 'footprints', 'keys']
+  const resolved = config.setIn([...path, 'params', 'reversible'], true)
+  const flags = footprintFlags(config, path, resolved)
+  expect(flags.find(flag => flag.name === 'hotswap')).toMatchObject({ value: false, fallback: true })
+  expect(flags.find(flag => flag.name === 'reversible')).toMatchObject({ value: true, fallback: false })
+  expect(flags.find(flag => flag.name === 'choc_v2_support')).toMatchObject({ value: true, fallback: true })
+  expect(flags.some(flag => flag.name === 'keycap_width')).toBe(false)
 })

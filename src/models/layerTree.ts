@@ -213,7 +213,7 @@ function pointRowDetail(config: Config, path: Path, inherited: boolean) {
   if (path[0] !== 'points' || path.length !== 7) return ''
   if (!inherited) return 'Key'
   return config.hasIn([...path.slice(0, 3), 'rows', path[6]])
-    ? 'Inherited'
+    ? 'Inherited key'
     : 'Generated'
 }
 

@@ -204,7 +204,7 @@ points:
       inherited: true,
       active: true,
       selected: true,
-      detail: 'Inherited',
+      detail: 'Inherited key',
     })
     expect(keys.get(1)).toMatchObject({
       path: home,

@@ -2,7 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import { Copy, ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
-import { controllerPins, conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
+import { footprintFlags, controllerPins, conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
 import { columnRows, layoutOrigin, mirrorKeys } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
@@ -494,7 +494,8 @@ function LayoutDefaults(props: Props & { geometry?: boolean }) {
 function Wiring({ path, config, handlers }: Props) {
   const columns = entries(config.getIn([...path, 'columns']))
   const rows = entries(config.getIn([...path, 'rows']))
-  const keys = path.length === 5 ? columnRows(config, path).toArray() : []
+  const groups = path.length === 5 ? [path] : columns.map(([name]) => [...path, 'columns', name])
+  const keys = groups.flatMap(group => columnRows(config, group).toArray())
   function input(parent: Path, name: string, mirror = false) {
     const field = [...parent, ...(mirror ? ['mirror'] : []), name]
     const label = [...parent.slice(2), ...(mirror ? ['mirror'] : []), name].join(' ')
@@ -509,7 +510,7 @@ function Wiring({ path, config, handlers }: Props) {
   }
   return (
     <details className="branch">
-      <summary title="Assign nets for this layout and its mirrored keys"><b>Wiring</b></summary>
+      <summary title="Assign nets for this layout and its mirrored keys"><b>Wiring</b> · row, column and key nets</summary>
       <div className="wiring-row"><span>Defaults</span><span>Net</span><span>Mirror</span></div>
       {net([...path, 'key'], 'Column', 'column_net')}
       {net([...path, 'key'], 'Row', 'row_net')}
@@ -520,10 +521,11 @@ function Wiring({ path, config, handlers }: Props) {
           <span>{column}</span>{input(target, 'column_net')}{input(target, 'column_net', true)}{input(target, 'column_mark')}
         </div>
       })}
+      {path.length === 3 && !!rows.length && <div className="wiring-row"><span>Row</span><span>Net</span><span>Mirror</span></div>}
       {path.length === 3 && rows.map(([row]) => net([...path, 'rows', row], String(row), 'row_net'))}
       {!!keys.length && <div className="wiring-row"><span>Key</span><span>Column net</span><span>Key net</span></div>}
-      {keys.map(row => <div key={row.label} className="wiring-row">
-        <span>{row.label}</span>{input(row.path, 'column_net')}{input(row.path, 'key_net')}
+      {keys.map(row => <div key={encode(row.path)} className="wiring-row">
+        <span>{row.path[4]} / {row.label}</span>{input(row.path, 'column_net')}{input(row.path, 'key_net')}
       </div>)}
     </details>
   )
@@ -597,6 +599,23 @@ function PointContents(props: Props) {
   )
 }
 
+function FootprintFlags({ config, handlers, path, board }: Props) {
+  const flags = footprintFlags(config, path, board.resolved)
+  if (!flags.length) return null
+  return (
+    <details className="branch">
+      <summary title="Toggle footprint settings without adding individual parameters"><b>Footprint options</b></summary>
+      {flags.map(({ name, field, value, fallback }) => (
+        <label className="field footprint-flag" key={name}>
+          <span>{name.replaceAll('_', ' ')}</span>
+          <input type="checkbox" title={`Toggle ${name} (library default ${fallback ? 'on' : 'off'})`}
+            data-path={encode(field)} checked={value} onChange={handlers.change} />
+        </label>
+      ))}
+    </details>
+  )
+}
+
 function PinAssignments({ config, handlers, path }: Props) {
   const pins = controllerPins(config, path)
   if (!pins.length) return null
@@ -659,7 +678,7 @@ function Contents(props: Props) {
         <Preprocessing {...props} field={path} handlers={handlers.preprocessing} />
       </>
     )
-  return <><PinAssignments {...props} /><Fields {...props} field={path} /></>
+  return <><FootprintFlags {...props} /><PinAssignments {...props} /><Fields {...props} field={path} /></>
 }
 
 const geometryFields = new Set([
