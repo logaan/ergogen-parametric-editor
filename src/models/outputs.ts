@@ -18,9 +18,7 @@ export const sectionNames = {
   pcbs: 'PCBs',
   source: 'Configuration',
   points: 'Points and units',
-} satisfies RecordOfGroups
-
-type RecordOfGroups = { [Group in OutputGroup]: string }
+} satisfies { [Group in OutputGroup]: string }
 
 export const initialOutputs = Record({
   config: null as Config | null,
@@ -31,6 +29,12 @@ export const initialOutputs = Record({
 })()
 
 export type Outputs = typeof initialOutputs
+
+export function outputDisplay(state: Outputs, config: Config | null, pending: boolean) {
+  if (config !== null && config === state.config)
+    return { status: 'ready', state } as const
+  return { status: pending || config ? 'pending' : 'empty', state: initialOutputs } as const
+}
 
 export function artifactName(artifact: Artifact) {
   return artifact.name + '.' + artifact.format

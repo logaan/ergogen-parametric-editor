@@ -125,6 +125,35 @@ describe('page navigation', () => {
     expect(fromHash('#shortcuts', false)).toBe('help')
   })
 
+  it('keeps generated files in session and preserves work across Back and Forward', () => {
+    const mock = browser('#outputs')
+    const session = app(startSession())
+    expect(session.current.screen).toBe('home')
+    session.pages.outputs()
+    expect(mock.history.pushState).not.toHaveBeenCalled()
+
+    mock.location.hash = '#editor'
+    const opened = open(session.current, 'board', 'Loaded')
+    session.set(opened.merge({
+      opened: false,
+      screen: 'editor',
+      editor: opened.editor.set('draft', 'meta.name: Preserved draft'),
+    }))
+    const board = session.current.editor
+    session.pages.outputs()
+    expect(session.current.screen).toBe('outputs')
+    expect(mock.location.hash).toBe('#outputs')
+    expect(mock.history.state).toEqual({ id: 'board', from: '#editor' })
+    expect(session.current.editor).toBe(board)
+    session.pages.back()
+    expect(mock.history.back).toHaveBeenCalledOnce()
+    session.set(restore(session.current, '#editor', 'board'))
+    expect(session.current.screen).toBe('editor')
+    session.set(restore(session.current, '#outputs', 'board'))
+    expect(session.current.screen).toBe('outputs')
+    expect(session.current.editor).toBe(board)
+  })
+
   it('retains separate drafts and editor snapshots when traversing between boards', () => {
     browser()
     const first = open(startSession(), 'first', 'First')

@@ -391,7 +391,7 @@ describe('editor keyboard bindings', () => {
 
   it('labels and runs the file-opening command across supported browsers and upload fallback', () => {
     const onOpen = vi.fn()
-    const pages = { search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen }
+    const pages = { outputs: vi.fn(), search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen }
     const upload = editorController({ pages })
     expect(searchActions(upload.actions, 'upload configuration')[0]?.id).toBe('open')
     upload.execute('open')

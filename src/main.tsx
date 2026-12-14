@@ -3,6 +3,7 @@ import {
   startSession,
   syncPage,
   listenForCancel,
+  type Screen,
 } from './controllers/navigation'
 import { Discard } from './view/Discard'
 import { List } from 'immutable'
@@ -76,7 +77,7 @@ import { selectionAxes } from './models/axes'
 import { Scene, SceneActions } from './view/Scene'
 import { pointTools } from './controllers/pointWorkspace'
 import { loadOutputs, outputHandlers } from './controllers/outputs'
-import { initialOutputs } from './models/outputs'
+import { initialOutputs, outputDisplay } from './models/outputs'
 import { Outputs } from './view/Outputs'
 
 function editorDisplay(state: Editor, confirming: boolean) {
@@ -225,7 +226,11 @@ function visibilityActions(work: Work) {
   }
 }
 
-function outputConfig(screen: string, state: Editor) {
+function commandMode(screen: Screen) {
+  return screen === 'help' || screen === 'search' ? screen : ''
+}
+
+function outputConfig(screen: Screen, state: Editor) {
   const { current, pending } = state
   if (screen === 'outputs' && !pending && !current.board.keys.isEmpty())
     return current.config
@@ -271,10 +276,7 @@ function App() {
   } = editorDisplay(state, !!session.proceed)
   const pages = navigation(session, setSession)
   const { update } = pages
-  const commands = query.set(
-    'mode',
-    screen === 'help' || screen === 'search' ? screen : '',
-  )
+  const commands = query.set('mode', commandMode(screen))
   const [grid, setGrid] = useState(initialGrid)
   const gridControls = gridHandlers(grid, setGrid)
   const [viewport, setViewport] = useState(initialViewport)
@@ -462,9 +464,7 @@ function App() {
       />
     )
   if (screen === 'outputs') {
-    const ready = appliedConfig !== null && appliedConfig === outputs.config
-    const status = pending || appliedConfig ? (ready ? 'ready' : 'pending') : 'empty'
-    const view = ready ? outputs : initialOutputs
+    const { status, state: view } = outputDisplay(outputs, appliedConfig, pending)
     return (
       <Outputs
         name={name}
