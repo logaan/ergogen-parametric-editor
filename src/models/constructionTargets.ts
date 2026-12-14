@@ -1,4 +1,4 @@
-import { List, type Set } from 'immutable'
+import { List, Range, type Set } from 'immutable'
 import { toWorkspace, type Placement } from './arrangement'
 import { keyPath, type Board, type Config, type Key } from './design'
 import { inside } from './hierarchy'
@@ -9,6 +9,9 @@ import { keyHidden } from './visibility'
 
 export const targetWidth = 14
 export const targetHeight = 5
+export const lineHeight = 3.2
+const lineWidth = 7
+const labelSpacing = 1.5
 const gap = 3
 const rotationClearance = 9
 
@@ -19,10 +22,50 @@ type ConstructionTarget = Readonly<{
   kind: Kind
   path: Path
   label: string
+  lines: List<string>
+  height: number
   x: number
   y: number
   end: Vector
 }>
+
+const separator = /[\s\p{P}]/u
+
+function breakPreference(characters: string[], end: number) {
+  const before = characters[end - 1]
+  const after = characters[end]
+  if (separator.test(before)) return 0
+  if (separator.test(after) || (/\p{Ll}/u.test(before) && /\p{Lu}/u.test(after)))
+    return 1
+  return 2
+}
+
+function labelLineLength(characters: string[], start: number) {
+  const remaining = characters.length - start
+  if (remaining <= lineWidth) return remaining
+  const lines = Math.ceil(remaining / lineWidth)
+  const minimum = remaining - (lines - 1) * lineWidth
+  const balanced = Math.ceil(remaining / lines)
+  return Range(minimum, lineWidth + 1).minBy(
+    (length) =>
+      breakPreference(characters, start + length) * lineWidth +
+      Math.abs(length - balanced),
+  )!
+}
+
+function labelLines(label: string) {
+  const characters = Array.from(label)
+  return Range(0, Math.ceil(characters.length / lineWidth)).reduce(
+    ({ start, lines }) => {
+      const end = start + labelLineLength(characters, start)
+      return {
+        start: end,
+        lines: lines.push(characters.slice(start, end).join('')),
+      }
+    },
+    { start: 0, lines: List<string>() },
+  ).lines
+}
 
 function keyTarget(key: Key, side: Side, placement?: Placement) {
   const center = toWorkspace(key, placement)
@@ -64,24 +107,33 @@ function placeCluster(
 function spaceTargets(
   targets: List<ConstructionTarget>,
   axis: Axis,
-  spacing: number,
   minimum = -Infinity,
 ) {
-  const sorted = targets.sortBy((target) => target[axis])
+  const sorted = targets
+    .sortBy((target) => target[axis])
+    .reduce((packed, target) => {
+      const edge = packed.last()?.nextEdge ?? 0
+      const size = axis === 'x' ? targetWidth : target.height
+      return packed.push({
+        target,
+        center: edge + size / 2,
+        nextEdge: edge + size + labelSpacing,
+      })
+    }, List<{ target: ConstructionTarget; center: number; nextEdge: number }>())
   const clusters = sorted.reduce(
-    (packed, target, index) =>
+    (packed, { target, center }) =>
       placeCluster(packed, {
         count: 1,
-        offset: target[axis] - index * spacing,
+        offset: target[axis] - center,
       }),
     List<Cluster>(),
   )
   const offsets = clusters.flatMap(({ count, offset }) =>
     List(Array<number>(count).fill(offset)),
   )
-  return sorted.map((target, index) => ({
+  return sorted.map(({ target, center }, index) => ({
     ...target,
-    [axis]: Math.max(offsets.get(index)!, minimum) + index * spacing,
+    [axis]: Math.max(offsets.get(index)!, minimum) + center,
   }))
 }
 
@@ -101,6 +153,8 @@ function groups(
     .entrySeq()
     .map(([label, members]) => {
       const path = pathFor(members.first()!)
+      const lines = labelLines(label)
+      const height = targetHeight + Math.max(0, lines.size - 1) * lineHeight
       const { end } = members
         .map((key) => keyTarget(key, above ? 'top' : 'left', placement))
         .minBy(({ order }) => order)!
@@ -108,15 +162,15 @@ function groups(
         kind,
         path,
         label,
+        lines,
+        height,
         end,
         x: above ? end.x : left - gap - targetWidth / 2,
-        y: above ? top + rotationClearance + targetHeight / 2 : end.y,
+        y: above ? top + rotationClearance + height / 2 : end.y,
       }
     })
     .toList()
-  return above
-    ? spaceTargets(labels, 'x', targetWidth + 1.5, left + targetWidth / 2)
-    : spaceTargets(labels, 'y', targetHeight + 1.5)
+  return above ? spaceTargets(labels, 'x', left) : spaceTargets(labels, 'y')
 }
 
 function visibleKeys(board: Board, hidden: Set<string>, focus: Path) {

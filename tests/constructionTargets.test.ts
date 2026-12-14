@@ -4,6 +4,8 @@ import { initialEditor } from '../src/controllers/editor'
 import { read, type Key } from '../src/models/design'
 import {
   constructionTargets,
+  lineHeight,
+  targetHeight,
   targetWidth,
 } from '../src/models/constructionTargets'
 
@@ -103,6 +105,72 @@ describe('Canvas row targets', () => {
 })
 
 describe('Canvas construction targets', () => {
+  it('preserves complete identifiers, prefers separators, and balances long words', () => {
+    const examples = [
+      ['home', ['home']],
+      ['corne_screw_1', ['corne_', 'screw_1']],
+      ['north-east-plated', ['north-', 'east-', 'plated']],
+      ['longLabel', ['long', 'Label']],
+      ['abcdefghijklmnop', ['abcdef', 'ghijk', 'lmnop']],
+    ] as const
+    const layout = {
+      ...board,
+      keys: List(
+        examples.map(([row], index) => point('first', row, 0, index * 14)),
+      ),
+    }
+    const column = [...zone, 'columns', 'first']
+    const labels = constructionTargets(layout, config, Set(), column, workspace)
+    examples.forEach(([label, lines], index) => {
+      const target = labels.get(index)!
+      expect(target.lines.toArray()).toEqual(lines)
+      expect(target.lines.join('')).toBe(label)
+      expect(target.height).toBe(targetHeight + (lines.length - 1) * lineHeight)
+    })
+  })
+
+  it('packs different label heights without moving the center of a crowded cluster', () => {
+    const layout = {
+      ...board,
+      keys: List([
+        point('first', 'top', 0, 0),
+        point('first', 'corne_screw_1', 0, 0),
+        point('first', 'abcdefghijklmnop', 0, 0),
+      ]),
+    }
+    const column = [...zone, 'columns', 'first']
+    const labels = constructionTargets(layout, config, Set(), column, workspace)
+    expect(labels.map(({ height }) => height).toArray()).toEqual([5, 8.2, 11.4])
+    expect(labels.reduce((sum, { y }) => sum + y, 0)).toBeCloseTo(0)
+    labels.rest().forEach((target, index) => {
+      const previous = labels.get(index)!
+      expect(
+        target.y - target.height / 2 - previous.y - previous.height / 2,
+      ).toBeCloseTo(1.5)
+    })
+  })
+
+  it('aligns column label bottoms even when one label wraps', () => {
+    const layout = {
+      ...board,
+      keys: List([
+        point('first', 'top', 0, 0),
+        point('north-east-plated', 'top', 0, 5),
+      ]),
+    }
+    const labels = constructionTargets(
+      layout,
+      config,
+      Set(),
+      zone,
+      workspace,
+    ).filter(({ kind }) => kind === 'column')
+    expect(labels.map(({ y, height }) => y - height / 2).toArray()).toEqual([
+      84, 84,
+    ])
+    expect(labels.last()!.x - labels.first()!.x).toBe(targetWidth + 1.5)
+  })
+
   it('shows only the selectable labels at each construction depth', () => {
     const targets = (focus: (number | string)[]) =>
       constructionTargets(board, config, Set(), focus, workspace)
