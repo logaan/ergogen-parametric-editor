@@ -16,6 +16,7 @@ import {
   type Workspace,
 } from '../models/objects'
 import { isKeyDefaults, type Path } from '../models/tree'
+import { preprocessingHandlers } from './preprocessProperties'
 import type { ToolProps } from './tools'
 
 type Click = MouseEvent<HTMLButtonElement>
@@ -48,7 +49,7 @@ function convert(kind: string, previous: unknown, first: string): unknown {
 
 export function propertiesHandlers(props: ToolProps) {
   const { tool, board, path, config, commit, setTool, choose } = props
-  const source = editable(tool.edits ?? config, path)
+  const source = editable(tool.edits ?? config, path, board.resolved)
   const fail = (error: unknown) => setTool(tool.set('error', String(error)))
   function applyChange(build: () => Change) {
     try {
@@ -58,9 +59,12 @@ export function propertiesHandlers(props: ToolProps) {
       fail(error)
     }
   }
+  function draft(next: ToolProps['config']) {
+    setTool(tool.merge({ edits: next, error: '' }))
+  }
   function edit(field: Path, value: unknown) {
     try {
-      setTool(tool.merge({ edits: writeProperty(source, field, value), error: '' }))
+      draft(writeProperty(source, field, value))
     } catch (error) {
       fail(error)
     }
@@ -69,6 +73,7 @@ export function propertiesHandlers(props: ToolProps) {
     applyChange(() => create(config, board, path, kind))
   }
   return {
+    preprocessing: preprocessingHandlers(source, board, draft, fail),
     selectObject(event: Click) {
       choose(target(event))
     },
@@ -90,7 +95,8 @@ export function propertiesHandlers(props: ToolProps) {
     addField(event: ChangeEvent<HTMLSelectElement>) {
       const field = target(event)
       const key = event.currentTarget.value
-      edit([...field, key], additional(source, field, key, board))
+      const property = [...field, key]
+      edit(property, board.resolved?.getIn(property) ?? additional(source, field, key, board))
     },
     changeType(event: ChangeEvent<HTMLSelectElement>) {
       const field = target(event)

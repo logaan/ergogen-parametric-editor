@@ -164,7 +164,7 @@ export function WorkspaceTools(props: Props) {
         </>
       )}
       {area === 'keyboard' && (
-        <span>Keyboard · Edit metadata and units in Properties.</span>
+        <span>Keyboard · Edit metadata, units, variables, and shared definitions in Properties.</span>
       )}
     </div>
   )

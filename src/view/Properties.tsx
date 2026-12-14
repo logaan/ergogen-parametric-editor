@@ -4,16 +4,20 @@ import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, missing, options } from '../models/fields'
 import { items } from '../models/objects'
+import { definitionRoots, isDirective } from '../models/preprocess'
+import { DefinitionForm, Preprocessing, PreprocessReferences, StockUnits } from './Preprocessing'
 import { pcbTemplates } from '../models/catalog'
 import { entries, isKeyDefaults, type Path } from '../models/tree'
 import './properties.css'
 
-type Props = ToolProps & { handlers: PropertyHandlers }
+type Props = ToolProps & { handlers: PropertyHandlers; appliedConfig?: ToolProps['config'] }
 type FieldProps = Props & { field: Path }
 const encode = JSON.stringify
 
-function Extras({ field, handlers, config }: FieldProps) {
-  const fields = missing(config, field)
+function Extras({ field, handlers, config, board }: FieldProps) {
+  const fields = missing(config, field, board.resolved)
+  const measure = ['units', 'variables'].includes(String(field[0]))
+  const customLabel = field[0] === 'variables' ? 'Add variable' : measure ? 'Add unit' : 'Custom field'
   return (
     <div className="extras">
       {fields.length > 0 && (
@@ -34,9 +38,9 @@ function Extras({ field, handlers, config }: FieldProps) {
       )}
       <details>
         <summary
-          title={field[0] === 'units' ? 'Add a unit' : 'Add a custom field'}
+          title={customLabel}
         >
-          {field[0] === 'units' ? 'Add unit' : 'Custom field'}
+          {customLabel}
         </summary>
         <form data-path={encode(field)} onSubmit={handlers.custom}>
           <input
@@ -50,9 +54,9 @@ function Extras({ field, handlers, config }: FieldProps) {
             name="kind"
             aria-label="Type"
             title="Value type of the new property"
-            defaultValue={field[0] === 'units' ? 'number' : 'text'}
+            defaultValue={measure ? 'number' : 'text'}
           >
-            {['text', 'number', 'boolean', 'map', 'list'].map((name) => (
+            {(measure ? ['number', 'text'] : ['text', 'number', 'boolean', 'map', 'list']).map((name) => (
               <option key={name}>{name}</option>
             ))}
           </select>
@@ -65,14 +69,14 @@ function Extras({ field, handlers, config }: FieldProps) {
   )
 }
 
-function Scalar({ config, field, handlers }: FieldProps) {
+function Scalar({ config, field, handlers, board }: FieldProps) {
   const value = config.getIn(field)
   const attrs = {
     'aria-label': field.join('.'),
     'data-path': encode(field),
     title: `Edit ${field.join('.')} (Mod+Enter to apply changes)`,
   }
-  const choices = options(config, field)
+  const choices = options(config, field, board.resolved)
   const leaf = String(field.at(-1))
   if (typeof value === 'boolean')
     return (
@@ -137,8 +141,7 @@ function Field(props: FieldProps) {
   const value = config.getIn(field)
   const nested = List.isList(value) || OrderedMap.isOrderedMap(value)
   const label = typeof leaf === 'number' ? '#' + (leaf + 1) : leaf
-  const resolved =
-    field[0] === 'units' ? board.units.get(String(leaf)) : undefined
+  const resolved = resolvedScalar(board, field)
   const remove = (
     <button
       className="remove-field"
@@ -168,11 +171,12 @@ function Field(props: FieldProps) {
       <span title={String(label)}>
         {label}
         {resolved !== undefined && resolved !== value && (
-          <small> ≈ {Number(resolved.toFixed(3))}</small>
+          <small>{typeof resolved === 'number' ? `≈ ${Number(resolved.toFixed(3))}` : String(resolved)}</small>
         )}
+        {value === '$unset' && <small>Unset</small>}
       </span>
-      <Scalar {...props} />
-      <Convert {...props} />
+      {value === '$unset' ? <code>$unset</code> : <Scalar {...props} />}
+      {value !== '$unset' && <Convert {...props} />}
       {remove}
     </div>
   )
@@ -181,7 +185,7 @@ function Field(props: FieldProps) {
 function Fields(props: FieldProps) {
   const { config, field, handlers } = props
   const value = config.getIn(field)
-  const fields = entries(value).filter(([key]) => !omit(field, key))
+  const fields = entries(value).filter(([key]) => !isDirective(key) && !omit(field, key))
   return (
     <>
       {fields.map(([name]) => (
@@ -198,7 +202,10 @@ function Fields(props: FieldProps) {
           Add item
         </button>
       ) : (
-        <Extras {...props} />
+        <>
+          <Extras {...props} />
+          <Preprocessing {...props} handlers={handlers.preprocessing} />
+        </>
       )}
     </>
   )
@@ -278,52 +285,63 @@ function ObjectActions({ config, path, handlers }: Props) {
   )
 }
 
+function resolvedScalar(board: Props['board'], field: Path) {
+  if (['units', 'variables'].includes(String(field[0]))) return board.units.get(String(field[1]))
+  const value = board.resolved?.getIn(field)
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value
+}
+
+function KeyboardConfiguration(props: Props) {
+  const { config, handlers } = props
+  return (
+    <>
+      <section className="property-group" id="keyboard-meta" aria-labelledby="keyboard-meta-heading"
+        tabIndex={-1} title="Keyboard metadata (M)">
+        <h2 id="keyboard-meta-heading">Meta</h2>
+        <Fields {...props} field={['meta']} />
+      </section>
+      <section className="property-group" id="keyboard-units" aria-labelledby="keyboard-units-heading"
+        tabIndex={-1} title="Keyboard units (U)">
+        <h2 id="keyboard-units-heading">Units</h2>
+        <Fields {...props} field={['units']} />
+        <StockUnits {...props} field={['units']} handlers={handlers.preprocessing} />
+      </section>
+      <section className="property-group" aria-labelledby="keyboard-variables-heading">
+        <h2 id="keyboard-variables-heading">Variables</h2>
+        <Fields {...props} field={['variables']} />
+      </section>
+      <section className="property-group" aria-labelledby="keyboard-definitions-heading">
+        <h2 id="keyboard-definitions-heading">Reusable definitions</h2>
+        <DefinitionForm field={[]} handlers={handlers.preprocessing} />
+        {definitionRoots(config).map((name) => <Field {...props} key={name} field={[name]} />)}
+      </section>
+    </>
+  )
+}
+
 function Contents(props: Props) {
   const { path, handlers, config } = props
-  if (path[0] === 'keyboard')
+  if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
+  if (path.length === 1 && ['pcbs', 'outlines', 'cases'].includes(String(path[0])))
     return (
       <>
-        <section
-          className="property-group"
-          id="keyboard-meta"
-          aria-labelledby="keyboard-meta-heading"
-          tabIndex={-1}
-          title="Keyboard metadata (M)"
-        >
-          <h2 id="keyboard-meta-heading">Meta</h2>
-          <Fields {...props} field={['meta']} />
-        </section>
-        <section
-          className="property-group"
-          id="keyboard-units"
-          aria-labelledby="keyboard-units-heading"
-          tabIndex={-1}
-          title="Keyboard units (U)"
-        >
-          <h2 id="keyboard-units-heading">Units</h2>
-          <Fields {...props} field={['units']} />
-        </section>
+        <p>Create an object with the toolbar above the canvas.</p>
+        <Preprocessing {...props} field={path} handlers={handlers.preprocessing} />
       </>
     )
-  if (
-    path.length === 1 &&
-    ['pcbs', 'outlines', 'cases'].includes(String(path[0]))
-  )
-    return <p>Create an object with the toolbar above the canvas.</p>
   if (path.length === 2 && ['outlines', 'cases'].includes(String(path[0])))
     return (
-      <div className="part-list">
-        {items(config, path).map((child) => (
-          <button
-            key={child.label}
-            title={`Inspect ${child.label}`}
-            data-path={encode(child.path)}
-            onClick={handlers.selectObject}
-          >
-            {child.label}
-          </button>
-        ))}
-      </div>
+      <>
+        <div className="part-list">
+          {items(config, path).map((child) => (
+            <button key={child.label} title={`Inspect ${child.label}`} data-path={encode(child.path)}
+              onClick={handlers.selectObject}>
+              {child.label}
+            </button>
+          ))}
+        </div>
+        <Preprocessing {...props} field={path} handlers={handlers.preprocessing} />
+      </>
     )
   return <Fields {...props} field={path} />
 }
@@ -376,14 +394,15 @@ export function Properties(
   props: Props & { error: string; busy: boolean; geometry?: boolean },
 ) {
   const { board, path, config, tool, error, busy, geometry } = props
-  const source = editable(tool.edits ?? config, path)
+  const source = editable(tool.edits ?? config, path, board.resolved)
   const keyboard = path[0] === 'keyboard'
-  const values = { ...props, config: source }
+  const values = { ...props, config: source, appliedConfig: config }
   return (
     <div className="properties" inert={busy}>
       <div className="property-scroll" key={encode(path)}>
         {!keyboard && !geometry && <ObjectActions {...props} />}
         {geometry ? <ObjectGeometry {...values} /> : <Contents {...values} />}
+        {!geometry && <PreprocessReferences config={source} board={board} />}
         <datalist id="references">
           {board.keys.map((key) => (
             <option key={key.name} value={key.name} />

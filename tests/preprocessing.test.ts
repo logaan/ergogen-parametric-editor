@@ -50,7 +50,8 @@ it('authors standard YAML inheritance, parameters, unset and skipped objects', a
   expect(effectiveParameters(draft, part)).toEqual(['EDGE_TOKEN'])
   const result = await generate(draft.toJS())
   const canonical = ordered(result.canonical) as Config
-  expect(canonical.getIn([...part, 'size'])?.toString()).toBe('List [ "edge", 8 ]')
+  expect(canonical.getIn([...part, 'size', 0])).toBe('edge')
+  expect(canonical.getIn([...part, 'size', 1])).toBe(8)
   expect(canonical.hasIn([...part, 'scale'])).toBe(false)
   expect(canonical.hasIn(['outlines', 'plate', 'cut'])).toBe(false)
   const resolved = resolvedProperties(draft, canonical, part)
