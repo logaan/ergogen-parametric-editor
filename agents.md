@@ -1,6 +1,6 @@
 1. Don't write comments in code.
 1. Don't write documentation unless explicitly asked to.
-1. Commit as you work.
+1. Commit as you work. Push when you finish the task.
 
 Use TypeScript and functional React components for this client-only SPA. Keep application data in Immutable.js. App is the only stateful component and owns all mutable state. Tests may use mutation.
 
