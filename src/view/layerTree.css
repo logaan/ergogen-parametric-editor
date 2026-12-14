@@ -39,28 +39,6 @@
   letter-spacing: -0.015em;
 }
 
-.layer-tree-heading button {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  margin-left: auto;
-  padding: 0;
-  color: var(--tree-muted);
-  border-radius: 5px;
-}
-
-.layer-tree-heading button svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.65;
-}
-
-.layer-tree-heading button:hover {
-  color: #a53310;
-  background: #f7ebdf;
-}
-
 .layer-tree-scroll {
   flex: 1;
   min-height: 0;
@@ -271,4 +249,28 @@
   .layer-pane .layer-tree {
     border-right: 0;
   }
+}
+
+@media (min-width: 701px) {
+  #root:has(> main):not(:has(> #details-pane)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root:has(> .layer-pane):not(:has(> #details-pane)) {
+    grid-template-columns: min(242px, 22vw) minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  #root:has(> main):not(:has(> #details-pane)) {
+    height: 100dvh;
+    grid-template-rows: 54px minmax(0, 1fr) 32px;
+  }
+  #root:has(> .layer-pane):not(:has(> #details-pane)) {
+    grid-template-rows: 54px clamp(150px, 32dvh, 260px) minmax(0, 1fr) 32px;
+  }
+}
+.toolbar .details-toggle {
+  margin-left: auto;
+}
+.toolbar .crumbs + .details-toggle {
+  margin-left: 5px;
 }

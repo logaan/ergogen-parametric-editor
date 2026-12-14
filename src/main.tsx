@@ -23,7 +23,12 @@ import { canvasHandlers, initialViewport } from './controllers/canvas'
 import { inspectorHandlers, inspectionTarget } from './controllers/inspector'
 import { Header } from './view/Header'
 import { Gallery } from './view/Gallery'
-import { Inspector } from './view/Inspector'
+import { Details } from './view/Details'
+import {
+  detailHandlers,
+  initialDetails,
+  selectionIdentity,
+} from './controllers/details'
 import { Canvas } from './view/Canvas'
 import { Status } from './view/Status'
 import { hierarchyHandlers } from './controllers/hierarchy'
@@ -33,8 +38,7 @@ import { pointsHandlers } from './controllers/points'
 import { shapeHandlers } from './controllers/shapes'
 import { pcbHandlers } from './controllers/pcb'
 import { propertiesHandlers } from './controllers/properties'
-import { Properties } from './view/Properties'
-import { PointPanelSwitch, WorkspaceTools, PointOverlay } from './view/Workspace'
+import { WorkspaceTools, PointOverlay } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
@@ -44,11 +48,7 @@ import { selectionAxes } from './models/axes'
 import { Scene, SceneActions } from './view/Scene'
 import { pointTools } from './controllers/pointWorkspace'
 
-function editorDisplay(
-  state: Editor,
-  confirming: boolean,
-  properties: boolean,
-) {
+function editorDisplay(state: Editor, confirming: boolean) {
   const area = state.tool.path[0]
   const inspected = inspection(state)
   const pending = Boolean(state.pending)
@@ -56,7 +56,7 @@ function editorDisplay(
   const dirty = inspected.draft !== inspected.source || !!state.tool.edits
   return {
     ...inspected,
-    showProperties: Boolean(area || properties),
+    yamlDirty: inspected.draft !== inspected.source,
     showCrumbs: !area || area === 'points',
     canvasSelection: area ? undefined : inspected.selected,
     pending,
@@ -67,7 +67,8 @@ function editorDisplay(
 }
 
 function App() {
-  const [properties, setProperties] = useState(false)
+  const [details, setDetails] = useState(initialDetails)
+  const panels = detailHandlers(details, setDetails)
   const [tree, setTree] = useState(startTree)
   const [query, setCommands] = useState(initialCommands)
   const [clips, setClips] = useState(List<Clip>())
@@ -90,7 +91,7 @@ function App() {
   )
   useEffect(() => {
     setTree((previous) => startTree().set('visible', previous.visible))
-    setProperties(false)
+    setDetails((previous) => previous.set('tab', 'properties'))
   }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
   useEffect(() => renderBoard(state.pending, update), [state.pending])
@@ -102,7 +103,6 @@ function App() {
   )
   const {
     selected,
-    scope,
     draft,
     pending,
     busy,
@@ -110,15 +110,15 @@ function App() {
     disableDownload,
     canvasSelection,
     showCrumbs,
-    showProperties,
-  } = editorDisplay(state, !!session.proceed, properties)
+    yamlDirty,
+  } = editorDisplay(state, !!session.proceed)
   const { board, name } = state.current
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
   const { tool } = handlers.tools
   const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
-  const { level, center } = inspectionTarget(
+  const { center } = inspectionTarget(
     tool.focus,
     layers.selection.last(),
     pivot,
@@ -154,6 +154,10 @@ function App() {
     activePath: active.path,
     gridControls,
     toggleLayers: layers.togglePanel,
+    layersVisible: tree.visible,
+    detailsVisible: details.visible,
+    toggleDetails: panels.toggle,
+    onShowProperties: panels.showProperties,
     state,
     handlers,
     canvas,
@@ -180,7 +184,7 @@ function App() {
     pages.run(shortcuts.execute),
     pages.back,
   )
-  if (screen === 'new')
+  if (screen === 'home')
     return (
       <Gallery
         {...handlers}
@@ -203,7 +207,7 @@ function App() {
     <>
       {confirmation ?? (
         <Header
-          onNew={pages.onNew}
+          onHome={pages.onHome}
           help={shortcuts.help}
           search={shortcuts.search}
           name={name}
@@ -225,13 +229,8 @@ function App() {
               <Breadcrumbs tool={state.tool} handlers={hierarchy} />
             ) : null
           }
-          panelSwitch={
-            <PointPanelSwitch
-              visible={!area}
-              properties={properties}
-              toggle={() => handlers.accept(() => setProperties(!properties))}
-            />
-          }
+          detailsVisible={details.visible}
+          toggleDetails={panels.toggle}
           tools={<WorkspaceTools {...workspace} />}
           handlers={handlers}
           undo={!!state.past.size}
@@ -259,32 +258,34 @@ function App() {
           <Marquee tool={tools.tool} />
         </Canvas>
       </main>
-      {showProperties ? (
-        <Properties
-          {...active}
-          handlers={workspace.properties}
-          busy={busy}
-          error={state.error}
-        />
-      ) : (
-        <Inspector
-          count={layers.selection.size}
-          level={level}
-          center={center}
-          busy={busy}
-          selected={selected}
-          scope={scope}
-          draft={draft}
-          error={state.error}
-          dirty={dirty}
-          handlers={inspectorHandlers(
-            selected,
-            handlers.transform,
-            handlers.setScope,
-            handlers.setDraft,
-            handlers.apply,
+      {details.visible && (
+        <Details
+          tab={details.tab}
+          onTab={panels.onTab}
+          onTabKeyDown={panels.onTabKeyDown}
+          identity={selectionIdentity(layers.selection, selected)}
+          properties={{
+            ...active,
+            handlers: workspace.properties,
+            busy,
+            error: state.error,
+          }}
+          inspector={{
             center,
-          )}
+            busy,
+            selected: canvasSelection,
+            draft,
+            error: state.error,
+            dirty: yamlDirty,
+            handlers: inspectorHandlers(
+              canvasSelection,
+              handlers.transform,
+              handlers.resetDraft,
+              handlers.setDraft,
+              handlers.apply,
+              center,
+            ),
+          }}
         />
       )}
       <Status

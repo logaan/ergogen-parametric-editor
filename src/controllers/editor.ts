@@ -526,6 +526,7 @@ export function editorHandlers(
     setScope(scope: Scope) {
       accept(() => patch({ scope, draft: null, error: '' }))
     },
+    resetDraft: () => patch({ draft: null, error: '' }),
     setDraft: (draft: string) => patch({ draft, error: '' }),
     apply() {
       try {

@@ -1,6 +1,6 @@
 import type { Set } from 'immutable'
 import { isHidden, keyHidden } from '../models/visibility'
-import { FileText, Plus, SlidersHorizontal } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import type { pointsHandlers } from '../controllers/points'
@@ -138,30 +138,6 @@ export function WorkspaceTools(props: Props) {
         <span>Keyboard · Edit metadata and units in Properties.</span>
       )}
     </div>
-  )
-}
-
-export function PointPanelSwitch({
-  visible,
-  properties,
-  toggle,
-}: {
-  visible: boolean
-  properties: boolean
-  toggle: () => void
-}) {
-  if (!visible) return null
-  return (
-    <button
-      className="point-panel-switch"
-      title={
-        properties ? 'Edit geometry and Ergogen YAML' : 'Edit point properties'
-      }
-      onClick={toggle}
-    >
-      {properties ? <FileText /> : <SlidersHorizontal />}
-      {properties ? 'Geometry & YAML' : 'Properties'}
-    </button>
   )
 }
 

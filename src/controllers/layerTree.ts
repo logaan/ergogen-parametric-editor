@@ -205,14 +205,6 @@ export function treeHandlers(
     track,
     toggle: (event: MouseEvent<HTMLButtonElement>) =>
       expand(event.currentTarget.dataset.path!),
-    collapse: () =>
-      update((previous) =>
-        expandSelection(previous, selection).set('visible', false),
-      ),
-    show: () =>
-      update((previous) =>
-        expandSelection(previous, selection).set('visible', true),
-      ),
     togglePanel: () =>
       update((previous) =>
         expandSelection(previous, selection).set('visible', !previous.visible),

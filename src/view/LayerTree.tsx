@@ -14,7 +14,6 @@ import {
   Layers3,
   ListOrdered,
   MapPin,
-  PanelLeftClose,
   PenTool,
   Rows3,
   Ruler,
@@ -197,14 +196,6 @@ export function LayerTree({ rows, handlers }: Props) {
       <div className="layer-tree-heading">
         <Layers3 aria-hidden="true" />
         <h2 id="layer-tree-title">Layers</h2>
-        <button
-          type="button"
-          aria-label="Hide layers"
-          title="Hide layers (L)"
-          onClick={handlers.collapse}
-        >
-          <PanelLeftClose aria-hidden="true" />
-        </button>
       </div>
       <div
         className="layer-tree-scroll"

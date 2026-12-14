@@ -53,7 +53,7 @@ export function inspectionTarget(
 export function inspectorHandlers(
   selected: Key | undefined,
   transform: Transform,
-  setScope: (scope: Scope) => void,
+  resetDraft: () => void,
   setDraft: (value: string) => void,
   apply: () => void,
   center?: Vector,
@@ -79,9 +79,7 @@ export function inspectorHandlers(
       transform(selected, { [field]: target })
     },
     geometryKeyDown: editGeometry,
-    scopeChange(event: ChangeEvent<HTMLSelectElement>) {
-      setScope(event.currentTarget.value as Scope)
-    },
+    resetDraft,
     draftChange(event: ChangeEvent<HTMLTextAreaElement>) {
       setDraft(event.currentTarget.value)
     },
