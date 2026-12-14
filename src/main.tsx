@@ -133,6 +133,7 @@ function App() {
     handlers.transform,
     area === 'points' ? hierarchy.select : undefined,
     settings,
+    Boolean(tool.drag || tool.marquee),
   )
   const tools = { ...handlers.tools, settings, freezeFrame: canvas.freezeFrame }
   const active = pointTools(tools, layers.selection)

@@ -63,6 +63,17 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
           or show it.
         </p>
       </section>
+      <section className="command-pointer-help" aria-label="Canvas navigation">
+        <h2>Canvas navigation</h2>
+        <p>
+          Scroll horizontally or vertically to pan. With a mouse wheel, hold{' '}
+          <kbd>Shift</kbd> to pan horizontally.
+        </p>
+        <p>
+          Pinch to zoom around the pointer, or hold <kbd>Ctrl</kbd> or{' '}
+          <kbd>⌘</kbd> while scrolling.
+        </p>
+      </section>
       <section className="command-pointer-help" aria-label="Canvas selection">
         <h2>Canvas selection</h2>
         <p>

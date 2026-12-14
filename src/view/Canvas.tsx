@@ -192,7 +192,7 @@ function CanvasTools({
           <button
             type="button"
             aria-label="Pan canvas"
-            title="Pan canvas (H)"
+            title="Pan canvas (H) · Scroll in either direction or Shift+wheel to pan horizontally"
             aria-keyshortcuts="H"
             aria-pressed={viewport.mode === 'pan'}
             data-mode="pan"
@@ -248,7 +248,7 @@ function CanvasTools({
         <button
           type="button"
           aria-label="Zoom out"
-          title="Zoom out (-)"
+          title="Zoom out (-) · Pinch in or Ctrl/⌘+wheel down"
           aria-keyshortcuts="-"
           data-factor={1 / 1.2}
           onClick={handlers.onZoom}
@@ -261,7 +261,7 @@ function CanvasTools({
         <button
           type="button"
           aria-label="Zoom in"
-          title="Zoom in (+)"
+          title="Zoom in (+) · Pinch out or Ctrl/⌘+wheel up"
           aria-keyshortcuts="+"
           data-factor={1.2}
           onClick={handlers.onZoom}
