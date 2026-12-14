@@ -1,7 +1,6 @@
 import { completionHandlers, trackCompletion, type Completion } from './controllers/completion'
 import { Completions, Suggestions } from './view/ExpressionInput'
 import { visibleReferences } from './models/references'
-import type { Path } from './models/tree'
 import { referenceEditing } from './controllers/referenceEditing'
 import {
   navigation,
@@ -197,7 +196,6 @@ function constructionLabels(
   editing: boolean,
   layout: Layout,
   references: ReturnType<typeof referenceEditing>,
-  path: Path,
   placement?: Placement,
 ) {
   const area = state.tool.path[0]
@@ -209,7 +207,7 @@ function constructionLabels(
       workspace={workspace}
       showGroups={!area || area === 'points'}
       references={{
-        steps: state.tool.anchorPick ? List() : visibleReferences(state.current.board, work.tree.hidden, path),
+        steps: state.tool.anchorPick ? List() : visibleReferences(state.current.board, work.tree.hidden, work.layers.selection),
         active: state.tool.reference,
         handlers: references,
         transform: placement && boardTransform(boardPose(placement)),
@@ -572,7 +570,7 @@ function App() {
           companions={companions}
           constructionOverlay={constructionLabels(
             work, state, hierarchy, scene.editing, arrangement.layout,
-            referenceEditing(handlers, panels.showProperties), active.path, placement,
+            referenceEditing(handlers, panels.showProperties), placement,
           )}
           keyboardOverlay={display.overlay}
           capture={boardCapture(

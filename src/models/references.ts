@@ -31,17 +31,17 @@ export function referenceSource(config: Config, resolved?: Config, target?: Refe
   }, config)
 }
 
-export function visibleReferences(board: Board, hidden: Set<string>, path: Path) {
+export function visibleReferences(board: Board, hidden: Set<string>, selection: List<Path>) {
   const steps = board.references ?? List<ReferenceStep>()
-  const area = path[0] ?? 'points'
+  if (selection.isEmpty() || steps.isEmpty()) return List<ReferenceStep>()
+  const owners = selection.map(path => JSON.stringify(path)).toSet()
+  const selected = steps.filter(step => owners.has(JSON.stringify(step.owner)))
   const invisible = board.keys.filter(key => keyHidden(hidden, key, board)).map(key => key.name).toSet()
-  const hiddenSources = steps.filter(step => step.operation === 'ref' && invisible.has(step.value))
+  const hiddenSources = selected.filter(step => step.operation === 'ref' && invisible.has(step.value))
     .map(step => JSON.stringify(step.owner)).toSet()
-  return steps.filter(step => {
-    if (area !== step.owner[0] || isHidden(hidden, step.field)) return false
-    if (hiddenSources.has(JSON.stringify(step.owner))) return false
-    return area === 'points' || path.every((name, index) => step.owner[index] === name)
-  })
+  return selected.filter(step =>
+    !isHidden(hidden, step.field) && !hiddenSources.has(JSON.stringify(step.owner)),
+  )
 }
 
 export function badgeText(item: ReferenceStep) {

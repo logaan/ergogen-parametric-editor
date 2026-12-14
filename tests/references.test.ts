@@ -61,9 +61,10 @@ points:
   for (const axis of ['x', 'y', 'r'] as const)
     expect(end[axis]).toBeCloseTo(keys.at(-1)![axis])
   const board = { ...initialEditor.current.board, keys: List(keys), references: List(steps) }
-  const shown = visibleReferences(board, Set(), ['points'])
+  const selection = List([['points', 'zones', 'third']])
+  const shown = visibleReferences(board, Set(), selection)
   expect(labelledSteps(shown).size).toBe(steps.length - 1)
-  expect(visibleReferences(board, Set(['["points","zones","third"]']), ['points']).size).toBe(0)
+  expect(visibleReferences(board, Set(['["points","zones","third"]']), selection).size).toBe(0)
 })
 
 it('traces mirrored shifts, mirror distance and placement adjustments', async () => {
@@ -112,6 +113,22 @@ it('keeps the starter reference expression and the exact thumb endpoint', async 
     operation: 'shift', value: '0, -height1U',
     start: { x: 54, y: 0 }, end: { x: 54, y: -17 },
   })
+})
+
+it('shows the thumb anchor only when its owning zone is selected', async () => {
+  const config = read(templates.get('Choc V1')!)
+  const { construction, keys } = await generate(config.toJS())
+  const board = { ...initialEditor.current.board, keys: List(keys), references: List(construction) }
+  const fingers = ['points', 'zones', 'fingers']
+  const thumb = ['points', 'zones', 'thumb']
+  const shown = (...paths: string[][]) => visibleReferences(board, Set(), List(paths))
+    .map(step => step.operation).toArray()
+  expect(shown()).toEqual([])
+  expect(shown(['points'])).toEqual([])
+  expect(shown(fingers)).toEqual([])
+  expect(shown([...thumb, 'columns', 'thumb'])).toEqual([])
+  expect(shown(thumb)).toEqual(['ref', 'shift'])
+  expect(shown(thumb, fingers)).toEqual(['ref', 'shift'])
 })
 
 it('retains the start point for a reference to a skipped construction key', async () => {
