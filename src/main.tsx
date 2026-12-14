@@ -100,20 +100,10 @@ function App() {
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
   const { tool } = handlers.tools
-  const settings = {
-    grid,
-    angle: selectionAxes(board, tool.selection, tool.instance).r,
-  }
-  const tools = { ...handlers.tools, settings }
-  const area = tools.path[0]
+  const pivot = selectionAxes(board, tool.selection, tool.instance)
+  const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
+  const area = tool.path[0]
   const showCrumbs = !area || area === 'points'
-  const workspace = {
-    ...tools,
-    properties: propertiesHandlers(tools),
-    points: pointsHandlers(tools),
-    pcb: pcbHandlers(tools),
-    shapes: shapeHandlers(tools),
-  }
   const hierarchy = hierarchyHandlers(handlers, viewport)
   const canvas = canvasHandlers(
     board,
@@ -124,6 +114,14 @@ function App() {
     workspacePickup(area, hierarchy.select),
     settings,
   )
+  const tools = { ...handlers.tools, settings, freezeFrame: canvas.freezeFrame }
+  const workspace = {
+    ...tools,
+    properties: propertiesHandlers(tools),
+    points: pointsHandlers(tools),
+    pcb: pcbHandlers(tools),
+    shapes: shapeHandlers(tools),
+  }
   const shortcuts = actionsFor({
     gridControls,
     toggleLayers: layers.togglePanel,
@@ -214,6 +212,7 @@ function App() {
           grid={grid}
           gridControls={gridControls}
           gridAngle={settings.angle}
+          gridOrigin={settings.origin}
           board={board}
           selected={selected}
           viewport={viewport}

@@ -19,6 +19,7 @@ export const makeTool = Record({
 })
 export type Tool = ReturnType<typeof makeTool>
 export type ToolProps = {
+  freezeFrame?: () => void
   settings?: import('../models/grid').SnapGrid
   config: Config
   board: Board

@@ -57,6 +57,7 @@ const empty: Board = {
   pcb: [],
 }
 export const initialEditor = Record({
+  gridOrigin: { x: 0, y: 0 } as Vector,
   current: { config: OrderedMap(), name: '', board: empty } as Snapshot,
   pending: null as Document | null,
   past: List<Snapshot>(),
@@ -315,7 +316,9 @@ export function editorHandlers(
           key,
           change,
         )
-        const selection = focused(tool.selection, ['keys', key.name])
+        const selection = tool.selection.some(item => item[0] === 'keys' && item[1] === key.name)
+          ? tool.selection
+          : focused(tool.selection, ['keys', key.name])
         const targets = intended(
           selectedKeys(current.board, selection),
           key,

@@ -57,11 +57,7 @@ export function scopedHits(
 export function clicked(current: List<Path>, group: List<Path>) {
   return current.size > group.size &&
     group.every((path) => current.some((p) => samePath(path, p)))
-    ? reviseSelection(
-        current.filter((p) => !group.some((g) => samePath(p, g))),
-        group,
-        'add',
-      )
+    ? current
     : group
 }
 
