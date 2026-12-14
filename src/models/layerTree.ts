@@ -1,0 +1,238 @@
+import { groups, items, workspaces, type Item, type Workspace } from './objects'
+import { List, OrderedSet, Set } from 'immutable'
+import { keyPath, type Board, type Config } from './design'
+import { depth, groupSelection } from './hierarchy'
+import { entries, write, type Path } from './tree'
+import { samePath } from './shapes'
+import { reviseSelection, type SelectionMode } from './marquee'
+
+export type TreeRow = Readonly<{
+  path: Path
+  label: string
+  detail: string
+  depth: number
+  branch: boolean
+  expanded: boolean
+  selected: boolean
+  active: boolean
+  inherited: boolean
+}>
+
+function pointPath(path: Path): Path {
+  if (path[1] === 'mirror') return path.slice(0, 2)
+  if (path[1] !== 'zones' || path.length < 3) return ['points']
+  if (path[3] === 'mirror') return path.slice(0, 4)
+  if (path[3] === 'columns' && path[5] === 'rows' && path.length >= 7)
+    return path.slice(0, 7)
+  if (['rows', 'columns'].includes(String(path[3])) && path.length >= 5)
+    return path.slice(0, 5)
+  return path.slice(0, 3)
+}
+
+export function layerPath(path: Path): Path {
+  switch (path[0]) {
+    case 'points':
+      return pointPath(path)
+    case 'pcbs':
+      return path.slice(
+        0,
+        ['footprints', 'outlines'].includes(String(path[2])) && path.length >= 4
+          ? 4
+          : 2,
+      )
+    case 'cases':
+    case 'outlines':
+      return path.slice(0, 3)
+    default:
+      return []
+  }
+}
+
+export function layerSelection(board: Board, paths: List<Path>, focus: Path) {
+  const nodes = paths.flatMap((path) => {
+    if (path[0] !== 'keys') {
+      const layer = layerPath(path)
+      return layer.length ? [layer] : []
+    }
+    const key = board.keys.find((k) => k.name === path[1])
+    if (!key) return []
+    const complete = groupSelection(board, key, focus).every((member) =>
+      paths.some((item) => samePath(member, item)),
+    )
+    const keyLayer = keyPath(key)
+    return [complete ? keyLayer.slice(0, depth(focus)) : keyLayer]
+  })
+  return reviseSelection(List<Path>(), nodes.reverse(), 'replace').reverse()
+}
+
+export function treeChoice(
+  selection: List<Path>,
+  path: Path,
+  mode: SelectionMode,
+) {
+  if (mode !== 'add') return reviseSelection(selection, [path], mode)
+  return selection.filterNot((p) => samePath(p, path)).push(path)
+}
+
+export function ancestorIds(selection: List<Path>) {
+  return Set(
+    selection.flatMap((p) =>
+      p.slice(1).map((_, i) => JSON.stringify(p.slice(0, i + 1))),
+    ),
+  )
+}
+
+function withInherited(config: Config, board: Board) {
+  return board.keys.reduce((result, key) => {
+    const path = keyPath(key)
+    return result.hasIn(path) ? result : write(result, path, null)
+  }, config)
+}
+
+type Layer = Item & { detail?: string }
+function pointZone(config: Config, path: Path): Layer[] {
+  const children = items(config, path).filter((item) => item.path.length === 5)
+  const mirror = [...path, 'mirror']
+  return [
+    ...children.map((item) => ({
+      ...item,
+      label: String(item.path[4]),
+      detail: item.path[3] === 'rows' ? 'Row' : 'Column',
+    })),
+    ...(config.hasIn(mirror) ? [{ path: mirror, label: 'Mirror' }] : []),
+  ]
+}
+
+function pointColumn(config: Config, path: Path): Layer[] {
+  const zone = path.slice(0, 3)
+  const rows = [
+    ...entries(config.getIn([...zone, 'rows'])),
+    ...entries(config.getIn([...path, 'rows'])),
+  ]
+  return OrderedSet(rows.map(([row]) => row))
+    .map((row) => {
+      const target = [...path, 'rows', row]
+      const skipped = config.getIn(
+        [...target, 'skip'],
+        config.getIn([...zone, 'rows', row, 'skip']),
+      )
+      return {
+        path: target,
+        label: String(row),
+        detail: skipped ? 'Skipped' : '',
+      }
+    })
+    .toArray()
+}
+
+function pointLayers(config: Config, path: Path): Layer[] {
+  if (path[1] !== 'zones') return []
+  if (path.length === 3) return pointZone(config, path)
+  if (path[3] === 'columns' && path.length === 5)
+    return pointColumn(config, path)
+  return []
+}
+
+function layers(config: Config, path: Path): Layer[] {
+  const area = path[0] as Workspace
+  if (!area)
+    return (['points', 'outlines', 'pcbs', 'cases'] as const)
+      .filter((a) => config.has(a))
+      .map((a) => ({ path: [a], label: workspaces[a] }))
+  if (path.length === 1) {
+    const children = groups(config, area)
+    if (area === 'points' && config.hasIn(['points', 'mirror']))
+      return [...children, { path: ['points', 'mirror'], label: 'Mirror' }]
+    return children
+  }
+  if (area === 'points') return pointLayers(config, path)
+  if (path.length !== 2) return []
+  return items(config, path).map((item) => {
+    if (area === 'cases') return { ...item, detail: 'Extrusion' }
+    if (area !== 'pcbs' || item.path[2] === 'outlines') return item
+    const kind = String(config.getIn([...item.path, 'what']) ?? '')
+      .split('/')
+      .at(-1)
+    return { ...item, detail: kind }
+  })
+}
+
+export function treeRows(
+  config: Config,
+  board: Board,
+  selection: List<Path>,
+  expanded: Set<string>,
+) {
+  const marked = Set(selection.map((p) => JSON.stringify(p)))
+  const active = selection.last()
+  const effective = withInherited(config, board)
+  function visit(children: Layer[], depth: number): TreeRow[] {
+    return children.flatMap(({ path, label, detail = '' }) => {
+      const id = JSON.stringify(path)
+      const nodes = layers(effective, path)
+      const branch = nodes.length > 0
+      const row = {
+        path,
+        label,
+        detail,
+        depth,
+        branch,
+        expanded: branch && expanded.has(id),
+        selected: marked.has(id),
+        active: active !== undefined && samePath(active, path),
+        inherited: !config.hasIn(path),
+      }
+      return row.expanded ? [row, ...visit(nodes, depth + 1)] : [row]
+    })
+  }
+  return List(visit(layers(effective, []), 0))
+}
+
+type Navigation = Readonly<{ action: 'focus' | 'toggle'; path: Path }>
+
+function focus(row?: TreeRow): Navigation | undefined {
+  return row && { action: 'focus', path: row.path }
+}
+
+function branchNavigation(
+  rows: List<TreeRow>,
+  row: TreeRow,
+  index: number,
+  direction: string,
+): Navigation | undefined {
+  if (direction === 'ArrowRight') {
+    if (!row.branch) return
+    return row.expanded
+      ? focus(rows.get(index + 1))
+      : { action: 'toggle', path: row.path }
+  }
+  if (row.expanded) return { action: 'toggle', path: row.path }
+  return focus(
+    rows
+      .slice(0, index)
+      .findLast((candidate) => candidate.depth === row.depth - 1),
+  )
+}
+
+export function layerNavigation(
+  rows: List<TreeRow>,
+  path: Path,
+  key: string,
+): Navigation | undefined {
+  const index = rows.findIndex((row) => samePath(row.path, path))
+  const row = rows.get(index)
+  if (!row || index < 0) return
+  switch (key) {
+    case 'Home':
+      return focus(rows.first())
+    case 'End':
+      return focus(rows.last())
+    case 'ArrowUp':
+      return focus(rows.slice(0, index).last())
+    case 'ArrowDown':
+      return focus(rows.get(index + 1))
+    case 'ArrowRight':
+    case 'ArrowLeft':
+      return branchNavigation(rows, row, index, key)
+  }
+}
