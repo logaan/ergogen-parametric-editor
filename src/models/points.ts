@@ -300,6 +300,12 @@ function previousZoneNames(config: Config, zone: string) {
   return zones.slice(0, Math.max(0, zones.findIndex(([name]) => name === zone))).map(([name]) => name)
 }
 
+export function mirrorKeys(config: Config, board: Board, zone?: string) {
+  if (!zone) return board.keys.filter(key => !key.mirrored)
+  const earlier = referenceKeys(config, board, zone)
+  return earlier.concat(board.keys.filter(key => key.zone === zone && !key.mirrored))
+}
+
 export function referenceKeys(config: Config, board: Board, zone: string) {
   const previous = previousZoneNames(config, zone)
   return editableKeys(board.keys).filter(key =>

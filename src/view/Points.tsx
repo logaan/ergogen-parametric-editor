@@ -64,8 +64,8 @@ function MetadataForm({ field, handlers }: { field: MetadataField, handlers: Pro
 
 const zoneFields = [
   ['name', 'Zone name', 'Automatic', 'Name this zone'],
-  ['columns', 'Columns', 'pinky, ring, middle', 'Column names separated by commas, in layout order'],
-  ['rows', 'Rows', 'bottom, home, top', 'Row names separated by commas, bottom to top'],
+  ['columns', 'Columns', 'column1', 'Column names separated by commas, in layout order'],
+  ['rows', 'Rows', 'row1', 'Row names separated by commas, bottom to top'],
   ['padding', 'Row padding', 'Inherited', 'Spacing between rows in mm or a unit expression'],
 ]
 
@@ -76,9 +76,9 @@ function ZoneForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
     <label>Layout
       <select name="layout" title="Choose named rows and columns, columns without named rows, or one standalone point"
         value={layout} onChange={handlers.onZoneField}>
-        <option value="matrix">Matrix</option>
+        <option value="matrix">Matrix (named keys)</option>
         <option value="columns">Columns only</option>
-        <option value="single">Single point</option>
+        <option value="single">Single point (no rows or columns)</option>
       </select>
     </label>
     {zoneFields.slice(0, count).map(([name, label, placeholder, title]) => (

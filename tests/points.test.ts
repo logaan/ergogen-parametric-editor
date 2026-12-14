@@ -6,7 +6,7 @@ import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
   anchorPose, changeColumnField, columnRows, onlyColumnRow, createColumn, createKey, createPointZone, createRow, groupTransform,
   mirrorAt, placeAnchor, pointMetadata, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
-  pointSelectionTransform, referenceKeys,
+  pointSelectionTransform, referenceKeys, mirrorKeys,
 } from '../src/models/points'
 import { templates } from '../src/models/templates'
 
@@ -160,6 +160,12 @@ points.zones.base:
     expect(afterKey.x).toBeCloseTo(beforeKey.x + 2, 3)
     expect(afterKey.y).toBeCloseTo(beforeKey.y - 3, 3)
     expect(afterKey.r).toBeCloseTo(beforeKey.r + 25, 3)
+  })
+
+  it('includes current and earlier points but excludes later zones and global copies from zone mirrors', async () => {
+    const board = await build(source)
+    expect(mirrorKeys(source, board, 'base').map(key => key.name).toArray()).toEqual(['base_first', 'base_next'])
+    expect(mirrorKeys(source, board, 'thumb').map(key => key.name).toArray()).toEqual(['base_first', 'base_next', 'thumb'])
   })
 
   it('links a zone to an earlier point while keeping its current position', async () => {

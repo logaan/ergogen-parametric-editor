@@ -3,7 +3,7 @@ import { Copy, ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { controllerPins, conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
-import { columnRows, layoutOrigin } from '../models/points'
+import { columnRows, layoutOrigin, mirrorKeys } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
 import { DefinitionForm, Preprocessing, PreprocessReferences, StockUnits } from './Preprocessing'
@@ -36,7 +36,7 @@ function Extras({ field, handlers, config, board }: FieldProps) {
         <select
           data-path={encode(field)}
           aria-label="Add property"
-          title="Add a known property"
+          title={`Add a known property to ${field.join(" → ")}`}
           value=""
           onChange={handlers.addField}
         >
@@ -491,6 +491,44 @@ function LayoutDefaults(props: Props & { geometry?: boolean }) {
   )
 }
 
+function Wiring({ path, config, handlers }: Props) {
+  const columns = entries(config.getIn([...path, 'columns']))
+  const rows = entries(config.getIn([...path, 'rows']))
+  const keys = path.length === 5 ? columnRows(config, path).toArray() : []
+  function input(parent: Path, name: string, mirror = false) {
+    const field = [...parent, ...(mirror ? ['mirror'] : []), name]
+    const label = [...parent.slice(2), ...(mirror ? ['mirror'] : []), name].join(' ')
+    return <input aria-label={label} title={`Set ${label} or clear to inherit`}
+      value={String(config.getIn(field) ?? '')} data-path={encode(field)}
+      placeholder="Inherited" onChange={handlers.layoutValue} />
+  }
+  function net(parent: Path, label: string, name: string) {
+    return <div className="wiring-row" key={encode(parent) + name}>
+      <span>{label}</span>{input(parent, name)}{input(parent, name, true)}
+    </div>
+  }
+  return (
+    <details className="branch">
+      <summary title="Assign nets for this layout and its mirrored keys"><b>Wiring</b></summary>
+      <div className="wiring-row"><span>Defaults</span><span>Net</span><span>Mirror</span></div>
+      {net([...path, 'key'], 'Column', 'column_net')}
+      {net([...path, 'key'], 'Row', 'row_net')}
+      {!!columns.length && <div className="wiring-row"><span>Column</span><span>Net</span><span>Mirror</span><span>Mark</span></div>}
+      {columns.map(([column]) => {
+        const target = [...path, 'columns', column, 'key']
+        return <div key={column} className="wiring-row">
+          <span>{column}</span>{input(target, 'column_net')}{input(target, 'column_net', true)}{input(target, 'column_mark')}
+        </div>
+      })}
+      {path.length === 3 && rows.map(([row]) => net([...path, 'rows', row], String(row), 'row_net'))}
+      {!!keys.length && <div className="wiring-row"><span>Key</span><span>Column net</span><span>Key net</span></div>}
+      {keys.map(row => <div key={row.label} className="wiring-row">
+        <span>{row.label}</span>{input(row.path, 'column_net')}{input(row.path, 'key_net')}
+      </div>)}
+    </details>
+  )
+}
+
 function ColumnRows({ config, path, handlers }: Props) {
   const rows = columnRows(config, path)
   if (rows.isEmpty()) return null
@@ -531,7 +569,7 @@ export function LayoutGeometry(props: Props) {
 
 function MirrorReference({ path, config, board, handlers }: Props) {
   if (config.hasIn([...path, 'mirror'])) return null
-  const keys = board.keys.filter(key => !key.mirrored && (!path[2] || key.zone === path[2]))
+  const keys = mirrorKeys(config, board, path[2] as string | undefined)
   if (keys.isEmpty()) return null
   return (
     <label className="mirror-reference">
@@ -551,6 +589,7 @@ function PointContents(props: Props) {
   return (
     <>
       {layout && <LayoutDefaults {...props} />}
+      {layout && <Wiring {...props} />}
       {layout && path.length === 5 && <ColumnRows {...props} />}
       {(path.length === 1 || (layout && path.length === 3)) && <MirrorReference {...props} />}
       <Fields {...props} field={path} />
