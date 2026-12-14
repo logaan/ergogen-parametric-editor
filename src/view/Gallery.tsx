@@ -9,7 +9,7 @@ import {
   Upload,
 } from 'lucide-react'
 import type { ChangeEventHandler, MouseEventHandler, ReactNode } from 'react'
-import { templates } from '../models/templates'
+import { templateHash, templates } from '../models/templates'
 import './gallery.css'
 
 const emptyTemplate = 'Empty YAML configuration'
@@ -40,7 +40,7 @@ const authors = Map<string, string>({
 })
 
 type Props = Readonly<{
-  onChoose: MouseEventHandler<HTMLButtonElement>
+  onChoose: MouseEventHandler<HTMLAnchorElement>
   onClose: () => void
   onUpload: ChangeEventHandler<HTMLInputElement>
   onOpenFile: () => void
@@ -80,13 +80,14 @@ function GalleryActions({
   const openTitle = fileSupportError || 'Open configuration (Mod+O)'
   return (
     <div className="gallery-actions">
-      <button
-        type="button"
+      <a
         className="gallery-start"
+        href={pending ? undefined : templateHash(emptyTemplate)}
+        role={pending ? 'link' : undefined}
+        aria-disabled={pending || undefined}
         title="Start an empty YAML configuration"
         data-name={emptyTemplate}
-        onClick={onChoose}
-        disabled={pending}
+        onClick={pending ? undefined : onChoose}
       >
         <span className="gallery-action-icon">
           <FilePlus2 aria-hidden="true" />
@@ -96,7 +97,7 @@ function GalleryActions({
           <small>Start a keyboard design from scratch.</small>
         </span>
         <ArrowRight className="gallery-arrow" aria-hidden="true" />
-      </button>
+      </a>
       <label
         className="open gallery-upload"
         title={uploadTitle}
@@ -214,14 +215,15 @@ export function Gallery({
           <h2 id="gallery-examples">Keyboard examples</h2>
           <div className="gallery-grid">
             {examples.map((name) => (
-              <button
-                type="button"
+              <a
                 className="gallery-card"
+                href={disabled ? undefined : templateHash(name)}
+                role={disabled ? 'link' : undefined}
+                aria-disabled={disabled || undefined}
                 title={`Open the ${name} example`}
                 key={name}
                 data-name={name}
-                onClick={onChoose}
-                disabled={disabled}
+                onClick={disabled ? undefined : onChoose}
               >
                 <Preview name={name} />
                 <span className="gallery-card-details">
@@ -231,7 +233,7 @@ export function Gallery({
                   </span>
                   <ArrowRight className="gallery-arrow" aria-hidden="true" />
                 </span>
-              </button>
+              </a>
             ))}
           </div>
         </section>

@@ -121,7 +121,17 @@
   background: #fbe7d9;
 }
 
-.gallery .gallery-start:enabled:hover {
+.gallery :is(.gallery-start, .gallery-card) {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.gallery :is(.gallery-start, .gallery-card)[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.46;
+}
+
+.gallery .gallery-start[href]:hover {
   border-color: var(--gallery-accent);
   background: #f9decd;
   box-shadow: 0 3px 12px #a74d1820;
@@ -253,12 +263,13 @@
     box-shadow 140ms;
 }
 
-.gallery .gallery-card:enabled:hover {
+.gallery .gallery-card[href]:hover {
   border-color: var(--gallery-accent);
   box-shadow: 0 4px 12px #a74d1818;
 }
 
 .gallery button:focus-visible,
+.gallery a:focus-visible,
 .gallery .gallery-upload:focus-within {
   outline: 2px solid var(--gallery-accent-dark);
   outline-offset: 3px;
@@ -286,7 +297,7 @@
   object-fit: contain;
 }
 
-.gallery-card:enabled:hover .gallery-preview {
+.gallery-card[href]:hover .gallery-preview {
   background-color: #f8f1e5;
 }
 
@@ -323,15 +334,15 @@
   transition: transform 140ms;
 }
 
-.gallery .gallery-card:enabled:hover .gallery-arrow,
+.gallery .gallery-card[href]:hover .gallery-arrow,
 .gallery-start .gallery-arrow,
 .gallery-upload:hover .gallery-arrow,
 .gallery-disk:enabled:hover .gallery-arrow {
   color: var(--gallery-accent-dark);
 }
 
-.gallery .gallery-card:enabled:hover .gallery-arrow,
-.gallery-start:enabled:hover .gallery-arrow,
+.gallery .gallery-card[href]:hover .gallery-arrow,
+.gallery-start[href]:hover .gallery-arrow,
 .gallery-upload:hover:not([data-disabled='true']) .gallery-arrow,
 .gallery-disk:enabled:hover .gallery-arrow {
   transform: translateX(2px);
