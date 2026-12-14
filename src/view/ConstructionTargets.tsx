@@ -2,7 +2,7 @@ import { List, type Set } from 'immutable'
 import type { Board, Config } from '../models/design'
 import {
   constructionTargets,
-  targetHeight,
+  lineHeight,
   targetWidth,
 } from '../models/constructionTargets'
 import type { Placement } from '../models/arrangement'
@@ -22,13 +22,6 @@ type Props = Readonly<{
   onTargetKeyDown: React.KeyboardEventHandler<SVGGElement>
   onTargetDoubleClick: React.MouseEventHandler<SVGGElement>
 }>
-
-function shortLabel(label: string) {
-  const characters = Array.from(label)
-  return characters.length > 7
-    ? `${characters.slice(0, 4).join('')}…${characters.slice(-2).join('')}`
-    : label
-}
 
 function pointLabel(path: Path, label: string) {
   return path.length === 7 ? [path[2], path[4], label].join(' / ') : label
@@ -56,7 +49,7 @@ export function ConstructionTargets({
         focus,
         workspace,
         placement,
-      ).map(({ kind, path, label, x, y, end }) => {
+      ).map(({ kind, path, label, lines, height, x, y, end }) => {
         const id = JSON.stringify(path)
         const canEnter = kind === 'zone' || kind === 'column'
         const qualified = kind === 'point' ? pointLabel(path, label) : label
@@ -65,7 +58,7 @@ export function ConstructionTargets({
           ? ` · Enter again or double-click to enter ${kind}`
           : ''
         const start =
-          kind === 'column' ? `0 ${targetHeight / 2}` : `${targetWidth / 2} 0`
+          kind === 'column' ? `0 ${height / 2}` : `${targetWidth / 2} 0`
         return (
           <g
             key={id}
@@ -96,9 +89,9 @@ export function ConstructionTargets({
             <rect
               className="construction-target-box"
               x={-targetWidth / 2}
-              y={-targetHeight / 2}
+              y={-height / 2}
               width={targetWidth}
-              height={targetHeight}
+              height={height}
               rx={1.3}
             />
             <text
@@ -106,7 +99,15 @@ export function ConstructionTargets({
               textAnchor="middle"
               dominantBaseline="central"
             >
-              {shortLabel(label)}
+              {lines.map((line, index) => (
+                <tspan
+                  key={index}
+                  x={0}
+                  y={(index - (lines.size - 1) / 2) * lineHeight}
+                >
+                  {line}
+                </tspan>
+              ))}
             </text>
           </g>
         )

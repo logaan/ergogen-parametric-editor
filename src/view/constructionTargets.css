@@ -21,6 +21,7 @@
 
 .construction-target-label {
   fill: #565249;
+  white-space: pre;
   font:
     500 2.65px 'IBM Plex Mono',
     'SFMono-Regular',
