@@ -24,6 +24,7 @@ import { canPlaceFootprint, type pcbHandlers } from './pcb'
 import type { editorHandlers, Editor } from './editor'
 import type { canvasHandlers } from './canvas'
 import type { Path } from '../models/tree'
+import type { Vector } from '../models/transform'
 
 type Bound = Action & { run: () => void }
 export const workspaceShortcuts: Readonly<
@@ -38,6 +39,8 @@ export const workspaceShortcuts: Readonly<
   meta: 'M',
 }
 export const flipShortcut = 'Shift+F'
+const keyboardTurns = [['[', 1], [']', -1], ['Shift+[', 15], ['Shift+]', -15]] as const
+export const keyboardRotationShortcuts = keyboardTurns.map(([shortcut]) => shortcut)
 type Inputs = {
   hidden?: Set<string>
   activePath?: Path
@@ -59,6 +62,11 @@ type Inputs = {
   detailsVisible?: boolean
   onShowProperties?: () => void
   gridControls?: { toggleSnap: () => void; toggleControls: () => void }
+  keyboard?: {
+    move: (delta: Vector) => void
+    rotate: (degrees: number) => void
+    reset: () => void
+  }
   dirty: boolean
 }
 
@@ -77,15 +85,18 @@ function clipboardActions({
   clips,
   setClips,
   dirty,
+  keyboard,
   hidden = Set<string>(),
 }: Inputs) {
   const { tool, config, board, path } = handlers.tools
   const { selection } = tool
   const action = bind('Selection')
+  const root = !!keyboard || path[0] === 'keyboard'
   const unavailable =
     !selection.size ||
     dirty ||
-    ['keyboard', 'units', 'meta'].includes(String(path[0]))
+    root ||
+    ['units', 'meta'].includes(String(path[0]))
   function all() {
     const paths = visibleHits(board, allItems(config, board, path), hidden)
     const points = path[0] === 'points' || !path.length
@@ -145,7 +156,7 @@ function clipboardActions({
     )
   }
   return [
-    action('all', 'Select all', 'Mod+A', all, path[0] === 'keyboard'),
+    action('all', 'Select all', 'Mod+A', all, root),
     action(
       'copy',
       'Copy selection',
@@ -186,7 +197,7 @@ const oppositeHorizontal: Record<string, string> = {
   ArrowRight: 'ArrowLeft',
 }
 
-function movementActions({ handlers, canvas, dirty, state }: Inputs) {
+function movementActions({ handlers, canvas, dirty, state, keyboard }: Inputs) {
   const { board, path, tool } = handlers.tools
   const enabled =
     tool.selection.size > 0 &&
@@ -199,6 +210,7 @@ function movementActions({ handlers, canvas, dirty, state }: Inputs) {
   function move(key: string, big: boolean) {
     const settings = canvas.settings
     const direction = canvas.flipped ? oppositeHorizontal[key] ?? key : key
+    if (keyboard) return keyboard.move(increment(direction, big))
     const anchor = add(axes, state.pending?.movement ?? { x: 0, y: 0 })
     const delta = settings?.grid.snap
       ? snappedStep(anchor, directions[direction], big, settings)
@@ -210,13 +222,31 @@ function movementActions({ handlers, canvas, dirty, state }: Inputs) {
     [false, true].map((big) =>
       action(
         'nudge' + key + big,
-        movementLabel(key, big, !!canvas.settings?.grid.snap),
+        movementLabel(key, big, !keyboard && !!canvas.settings?.grid.snap),
         (big ? 'Shift+' : '') + key,
         () => move(key, big),
-        !enabled || dirty,
+        !keyboard && (!enabled || dirty),
       ),
     ),
   )
+}
+
+function keyboardTransforms({ keyboard, canvas }: Inputs) {
+  if (!keyboard) return []
+  const action = bind('Keyboard')
+  const turns = keyboardTurns.map(([shortcut, degrees]) => {
+    const direction = degrees > 0 ? 'counterclockwise' : 'clockwise'
+    return action(
+      'rotate-keyboard-' + degrees,
+      'Rotate keyboard ' + direction + ' ' + Math.abs(degrees) + '°',
+      shortcut,
+      () => keyboard.rotate(canvas.flipped ? -degrees : degrees),
+    )
+  })
+  return [
+    ...turns,
+    action('reset-keyboard-transform', 'Reset keyboard position and rotation', undefined, keyboard.reset),
+  ]
 }
 
 function gridActions({ gridControls }: Inputs) {
@@ -260,7 +290,7 @@ function configurationActions({ handlers, onShowProperties }: Inputs) {
 }
 
 function workspaceActions(input: Inputs) {
-  const { handlers, points, shapes, pcb, activePath } = input
+  const { handlers, points, shapes, pcb, activePath, keyboard } = input
   const { config, board, tool, setTool, commit } = handlers.tools
   const path = activePath ?? handlers.tools.path
   const point = bind('Points')
@@ -324,16 +354,16 @@ function workspaceActions(input: Inputs) {
     bind('PCBs')(
       'counterclockwise',
       'Rotate footprint counterclockwise',
-      '[',
+      keyboard ? undefined : '[',
       () => pcb.rotate(90),
-      !isFootprintPath(path),
+      !!keyboard || !isFootprintPath(path),
     ),
     bind('PCBs')(
       'clockwise',
       'Rotate footprint clockwise',
-      ']',
+      keyboard ? undefined : ']',
       () => pcb.rotate(-90),
-      !isFootprintPath(path),
+      !!keyboard || !isFootprintPath(path),
     ),
     bind('PCBs')(
       'place',
@@ -441,6 +471,7 @@ export function actionsFor(input: Inputs) {
     ...gridActions(input),
     ...clipboardActions(input),
     ...movementActions(input),
+    ...keyboardTransforms(input),
     ...workspaceActions(input),
   ]
   function execute(id: string) {
@@ -477,7 +508,7 @@ export function actionsFor(input: Inputs) {
 function combo(event: KeyboardEvent) {
   const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
   const mod = event.metaKey || event.ctrlKey ? 'Mod+' : ''
-  const shift = event.shiftKey && /\p{L}/u.test(key) ? 'Shift+' : ''
+  const shift = event.shiftKey && /[\p{L}\[\]]/u.test(key) ? 'Shift+' : ''
   return mod + shift + key
 }
 
@@ -487,6 +518,8 @@ export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
     'Mod+Y': 'Mod+Shift+Z',
     '=': '+',
     Backspace: 'Delete',
+    '{': 'Shift+[',
+    '}': 'Shift+]',
   }
   if (
     event.target &&

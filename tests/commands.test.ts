@@ -122,7 +122,7 @@ describe('command search', () => {
   })
 })
 
-function editorActions(
+function editorController(
   options: Partial<Parameters<typeof actionsFor>[0]> = {},
 ) {
   const state = options.state ?? initialEditor
@@ -147,7 +147,11 @@ function editorActions(
     pages: { search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen: vi.fn() },
     dirty: false,
     ...options,
-  }).actions
+  })
+}
+
+function editorActions(options?: Partial<Parameters<typeof actionsFor>[0]>) {
+  return editorController(options).actions
 }
 
 describe('editor keyboard bindings', () => {
@@ -188,6 +192,40 @@ describe('editor keyboard bindings', () => {
     )
     expect(actionFor('h')).toBe('pan')
     expect(actionFor('v')).toBe('select')
+  })
+
+  it('nudges the whole keyboard in screen directions and offers unique rotation shortcuts', () => {
+    const keyboard = { move: vi.fn(), rotate: vi.fn(), reset: vi.fn() }
+    const canvas = canvasHandlers(initialEditor.current.board, initialViewport.set('flipped', true), vi.fn(), vi.fn(), vi.fn())
+    const controller = editorController({ keyboard, canvas })
+    const bindings = controller.actions.flatMap(({ shortcut }) => shortcut ? [shortcut] : [])
+    expect(new Set(bindings).size).toBe(bindings.length)
+    function press(key: string, shiftKey = false) {
+      const id = keyboardAction({ key, shiftKey } as KeyboardEvent, controller.actions)?.id
+      if (id) controller.execute(id)
+    }
+    press('ArrowRight')
+    press('ArrowUp', true)
+    expect(keyboard.move.mock.calls).toEqual([[{ x: -0.1, y: 0 }], [{ x: 0, y: 1 }]])
+    press('[')
+    press(']')
+    press('{', true)
+    press(']', true)
+    expect(keyboard.rotate.mock.calls).toEqual([[-1], [1], [-15], [15]])
+    const reset = searchActions(controller.actions, 'reset keyboard')[0]
+    controller.execute(reset.id)
+    expect(keyboard.reset).toHaveBeenCalledOnce()
+  })
+
+  it('protects the keyboard root from clipboard and deletion actions', () => {
+    const keyboard = { move: vi.fn(), rotate: vi.fn(), reset: vi.fn() }
+    const state = initialEditor.set('tool', initialEditor.tool.merge({
+      path: ['keyboard'],
+      selection: List([['keyboard']]),
+    }))
+    const controller = editorController({ keyboard, state, clips: List<Clip>([{} as Clip]) })
+    expect(controller.actions.filter(({ id }) => ['copy', 'cut', 'paste', 'delete'].includes(id))
+      .every(({ disabled }) => disabled)).toBe(true)
   })
 
   it('leaves native clipboard shortcuts available without an object selection', () => {
