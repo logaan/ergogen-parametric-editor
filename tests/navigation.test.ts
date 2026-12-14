@@ -17,7 +17,7 @@ type HistoryEntry = { id: string; from?: string }
 
 function browser(hash = '') {
   const location = { hash }
-  const document = { title: '' }
+  const document = { title: '', querySelector: vi.fn() }
   const history = {
     state: undefined as HistoryEntry | undefined,
     pushState: vi.fn((state: HistoryEntry, _: string, hash: string) => {
@@ -133,6 +133,56 @@ describe('page navigation', () => {
     expect(session.current.editor.past.size).toBe(1)
     expect(session.current.editor.selected).toBe('key')
     expect(openEditors(session.current).get('second')?.current.name).toBe('Second')
+  })
+
+  it('finishes writes on an inactive board without changing the active board or browser history', () => {
+    const mock = browser('#editor')
+    const first = open(startSession(), 'first', 'First').merge({ opened: false, screen: 'editor' })
+    const session = app(first.set('editor', first.editor.set('saving', true)))
+    const finish = session.pages.updateBoard
+    session.pages.addAnother()
+    session.set(open(session.current, 'second', 'Second').merge({ opened: false, screen: 'editor' }))
+    const history = mock.history.state
+    finish('first', (editor) => editor.merge({ saving: false, saveError: 'Write failed' }))
+    expect(session.current.id).toBe('second')
+    expect(session.current.editor.saveError).toBe('')
+    expect(mock.history.state).toBe(history)
+    expect(openEditors(session.current).get('first')).toMatchObject({
+      saving: false,
+      saveError: 'Write failed',
+    })
+    session.pages.activate('first')
+    expect(session.current.editor.saveError).toBe('Write failed')
+    session.pages.closeBoard('second')
+    finish('second', (editor) => editor.set('error', 'Closed board'))
+    expect(session.current.saved.has('second')).toBe(false)
+  })
+
+  it('keeps pending confirmation intact when the active board finishes a write', () => {
+    browser('#editor')
+    const first = open(startSession(), 'first', 'First').merge({ opened: false, screen: 'editor' })
+    const session = app(first.set('editor', first.editor.set('saving', true)))
+    const confirm = vi.fn()
+    session.pages.requestDiscard(confirm)
+    session.pages.updateBoard('first', (editor) => editor.set('saving', false))
+    expect(session.current.proceed).toBe(confirm)
+    expect(session.current.editor.saving).toBe(false)
+  })
+
+  it('uses the supported disk picker and otherwise opens the Home file upload', () => {
+    const mock = browser('#editor')
+    const first = open(startSession(), 'first', 'First').merge({ opened: false, screen: 'editor' })
+    const session = app(first)
+    const click = vi.fn()
+    mock.document.querySelector.mockReturnValue({ click })
+    session.pages.onOpen()
+    expect(session.current.screen).toBe('home')
+    expect(mock.document.querySelector).toHaveBeenLastCalledWith('.gallery-upload input')
+    Object.assign(mock.window, { isSecureContext: true, showOpenFilePicker: vi.fn() })
+    vi.stubGlobal('FileSystemFileHandle', class { createWritable() {} })
+    session.pages.onOpen()
+    expect(mock.document.querySelector).toHaveBeenLastCalledWith('.gallery-disk')
+    expect(click).toHaveBeenCalledTimes(2)
   })
 
   it('cancels a pending addition on Back and restores the add route on Forward', () => {

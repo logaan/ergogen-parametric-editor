@@ -6,7 +6,7 @@ import {
   searchActions,
   type Action,
 } from '../src/controllers/commands'
-import { actionsFor, keyboardAction } from '../src/controllers/actions'
+import { actionsFor, keyboardAction, listen } from '../src/controllers/actions'
 import { canvasHandlers, initialViewport } from '../src/controllers/canvas'
 import { editorHandlers, initialEditor } from '../src/controllers/editor'
 import { pointsHandlers } from '../src/controllers/points'
@@ -178,8 +178,8 @@ describe('editor keyboard bindings', () => {
     expect(actionFor('k', { shiftKey: true })).toBeUndefined()
     expect(actionFor('Home')).toBe('home')
     expect(actionFor('n')).toBeUndefined()
-    expect(actionFor('O', { metaKey: true })).toBeUndefined()
-    expect(actionFor('o', { ctrlKey: true })).toBeUndefined()
+    expect(actionFor('O', { metaKey: true })).toBe('open')
+    expect(actionFor('o', { ctrlKey: true })).toBe('open')
     expect(actionFor('z', { metaKey: true, shiftKey: true })).toBe('redo')
   })
 
@@ -292,8 +292,58 @@ describe('editor keyboard bindings', () => {
       expect(actionFor('a', { target, ctrlKey: true })).toBeUndefined()
       expect(actionFor('Home', { target })).toBeUndefined()
       expect(actionFor('Enter', { target, ctrlKey: true })).toBe('apply')
+      expect(actionFor('o', { target, ctrlKey: true })).toBe('open')
+      expect(actionFor('s', { target, ctrlKey: true })).toBe('save')
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('labels and runs the file-opening command across supported browsers and upload fallback', () => {
+    const onOpen = vi.fn()
+    const pages = { search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen }
+    const upload = editorController({ pages })
+    expect(searchActions(upload.actions, 'upload configuration')[0]?.id).toBe('open')
+    upload.execute('open')
+    const addEventListener = vi.fn()
+    vi.stubGlobal('window', { addEventListener, isSecureContext: true, showOpenFilePicker: vi.fn() })
+    vi.stubGlobal('FileSystemFileHandle', class { createWritable() {} })
+    try {
+      const direct = editorController({ pages })
+      expect(searchActions(direct.actions, 'open configuration')[0]?.id).toBe('open')
+      listen('help', vi.fn(), direct)
+      const preventDefault = vi.fn()
+      addEventListener.mock.calls[0][1]({ key: 'o', metaKey: true, preventDefault })
+      expect(preventDefault).toHaveBeenCalledOnce()
+      expect(onOpen).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('labels linked saves and disables them while saving or rendering', () => {
+    const key = {
+      name: 'matrix', zone: 'matrix', column: 'default', row: 'default',
+      x: 0, y: 0, r: 0, width: 18, height: 18, mirrored: false,
+    }
+    const current = {
+      ...initialEditor.current,
+      board: { ...initialEditor.current.board, keys: List([key]) },
+    }
+    const standalone = initialEditor.set('current', current)
+    const linked = standalone.set('disk', {} as NonNullable<typeof standalone.disk>)
+    const onDownload = vi.fn()
+    function save(state: typeof linked) {
+      const handlers = { ...editorHandlers(state, vi.fn(), vi.fn()), onDownload }
+      const controller = editorController({ state, handlers })
+      const action = keyboardAction({ key: 's', metaKey: true } as KeyboardEvent, controller.actions)
+      controller.execute('save')
+      return action
+    }
+    expect(save(standalone)).toMatchObject({ label: 'Download configuration', disabled: false })
+    expect(save(linked)).toMatchObject({ label: 'Save configuration', disabled: false })
+    expect(save(linked.set('saving', true))?.disabled).toBe(true)
+    expect(save(linked.set('pending', { config: current.config, name: current.name }))?.disabled).toBe(true)
+    expect(onDownload).toHaveBeenCalledTimes(2)
   })
 })

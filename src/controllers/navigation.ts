@@ -7,6 +7,7 @@ import { initialEditor, type Editor } from './editor'
 import { selectionAxes } from '../models/axes'
 import { layerSelection } from '../models/layerTree'
 import { samePath } from '../models/shapes'
+import { fileSupportError } from './files'
 
 const titles = {
   home: 'Home',
@@ -87,16 +88,18 @@ function anchorSelection(previous: Editor, next: Editor) {
   return next.set('gridOrigin', { x, y })
 }
 
+function edit(previous: Editor, action: SetStateAction<Editor>) {
+  const next = typeof action === 'function' ? action(previous) : action
+  return anchorSelection(previous, pointWorkspace(next))
+}
+
 export function updateEditor(
   current: Session,
   action: SetStateAction<Editor>,
   id: string,
 ) {
   const previous = current.editor
-  const editor = anchorSelection(
-    previous,
-    pointWorkspace(typeof action === 'function' ? action(previous) : action),
-  )
+  const editor = edit(previous, action)
   if (!previous.pending?.opened || editor.current === previous.current)
     return current.merge({
       editor,
@@ -203,7 +206,8 @@ export function navigation(current: Session, set: SetSession) {
   }
   function onOpen() {
     flushSync(() => go('home', false, adding))
-    document.querySelector<HTMLInputElement>('.gallery-upload input')?.click()
+    const selector = fileSupportError() ? '.gallery-upload input' : '.gallery-disk'
+    document.querySelector<HTMLElement>(selector)?.click()
   }
   function back() {
     const target = id ? 'editor' : 'home'
@@ -242,7 +246,11 @@ export function navigation(current: Session, set: SetSession) {
     })
   }
   function updateBoard(id: string, action: SetStateAction<Editor>) {
-    set((value) => value.id === id ? updateEditor(value, action, id) : value)
+    set((value) => {
+      if (value.id === id) return value.set('editor', edit(value.editor, action))
+      const saved = value.saved.get(id)
+      return saved ? value.set('saved', value.saved.set(id, edit(saved, action))) : value
+    })
   }
   return {
     update,

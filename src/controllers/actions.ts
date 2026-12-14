@@ -25,6 +25,7 @@ import type { editorHandlers, Editor } from './editor'
 import type { canvasHandlers } from './canvas'
 import { isKeyDefaults, type Path } from '../models/tree'
 import type { Vector } from '../models/transform'
+import { fileSupportError } from './files'
 
 type Bound = Action & { run: () => void }
 export const workspaceShortcuts: Readonly<
@@ -381,6 +382,31 @@ function workspaceActions(input: Inputs) {
   ]
 }
 
+function fileActions({
+  pages,
+  state,
+  handlers,
+  dirty,
+}: Pick<Inputs, 'pages' | 'state' | 'handlers' | 'dirty'>) {
+  const app = bind('File')
+  return [
+    app('home', 'Home', 'Home', pages.onHome),
+    app(
+      'open',
+      fileSupportError() ? 'Upload configuration' : 'Open configuration',
+      'Mod+O',
+      pages.onOpen,
+    ),
+    app(
+      'save',
+      state.disk ? 'Save configuration' : 'Download configuration',
+      'Mod+S',
+      handlers.onDownload,
+      dirty || state.saving || !!state.pending || state.current.board.keys.isEmpty(),
+    ),
+  ]
+}
+
 function generalActions({
   exitKeyboard,
   toggleLayers,
@@ -394,7 +420,6 @@ function generalActions({
   dirty,
   pages,
 }: Inputs) {
-  const app = bind('File')
   const view = bind('Canvas')
   const edit = bind('Edit')
   const help = bind('Commands')
@@ -418,14 +443,7 @@ function generalActions({
   return [
     help('search', 'Find an action', '/', pages.search),
     help('help', 'Keyboard shortcuts', '?', pages.help),
-    app('home', 'Home', 'Home', pages.onHome),
-    app(
-      'save',
-      'Download configuration',
-      'Mod+S',
-      handlers.onDownload,
-      dirty || !state.current.board.keys.size,
-    ),
+    ...fileActions({ pages, state, handlers, dirty }),
     edit('undo', 'Undo', 'Mod+Z', handlers.undo, !state.past.size),
     edit('redo', 'Redo', 'Mod+Shift+Z', handlers.redo, !state.future.size),
     edit(
@@ -502,12 +520,6 @@ export function actionsFor(input: Inputs) {
     },
     help: () => execute('help'),
     search: () => execute('search'),
-    open: bind('File')(
-      'open',
-      'Open configuration',
-      'Mod+O',
-      input.pages.onOpen,
-    ),
   }
 }
 
@@ -531,7 +543,7 @@ export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
     event.target &&
     event.target instanceof Element &&
     event.target.closest('input,textarea,select,[contenteditable]') &&
-    name !== 'Mod+Enter'
+    !['Mod+Enter', 'Mod+O', 'Mod+S'].includes(name)
   )
     return
   const action = actions.find((a) => a.shortcut === (aliases[name] ?? name))
@@ -556,15 +568,11 @@ export function listen(
       event.preventDefault()
       return back()
     }
-    if (screen !== 'home') return
-    const action = keyboardAction(event, [
-      controller.open,
-      ...controller.actions,
-    ])
-    if (action?.id === 'open') {
-      event.preventDefault()
-      controller.open.run()
-    } else if (action && ['search', 'help'].includes(action.id)) {
+    const action = keyboardAction(event, controller.actions)
+    if (
+      action?.id === 'open' ||
+      (screen === 'home' && action && ['search', 'help'].includes(action.id))
+    ) {
       event.preventDefault()
       controller.execute(action.id)
     }
