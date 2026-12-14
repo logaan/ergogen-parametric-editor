@@ -1,11 +1,12 @@
 import { List, OrderedMap, isOrderedMap } from 'immutable'
+import type { Path } from './tree'
 import { keyPath, replace, type Key, type Config } from './design'
 
 export type Geometry = Partial<Pick<Key, 'width' | 'height' | 'r' | 'x' | 'y'>>
 
-export function section(config: Config, path: string[], key?: Key): Config {
+export function section(config: Config, path: Path, key?: Key): unknown {
   const current = config.getIn(path)
-  if (isOrderedMap(current) && current.size) return current as Config
+  if (current != null && (!isOrderedMap(current) || current.size)) return current
   if (key && path.length === 7)
     return OrderedMap({ width: key.width, height: key.height })
   return OrderedMap()

@@ -1,4 +1,4 @@
-import { List, OrderedMap, fromJS, isKeyed } from 'immutable'
+import { List, OrderedMap, fromJS, isCollection, isKeyed } from 'immutable'
 import { parse, stringify } from 'yaml'
 
 export type Config = OrderedMap<string, unknown>
@@ -52,19 +52,23 @@ function mapping(children: Iterable<[string, unknown]>) {
   }, OrderedMap<string, unknown>())
 }
 
-export function read(source: string): Config {
+export function readValue(source: string): unknown {
   const data = parse(source, { maxAliasCount: 50, merge: true })
-  const config = fromJS(data, (_, children) =>
+  return fromJS(data, (_, children) =>
     isKeyed(children)
       ? mapping(children.entrySeq() as Iterable<[string, unknown]>)
       : children.toList(),
   )
+}
+
+export function read(source: string): Config {
+  const config = readValue(source)
   if (!OrderedMap.isOrderedMap(config)) throw Error('Expected a YAML mapping')
   return config as Config
 }
 
-export function print(config: Config) {
-  return stringify(config.toJS(), {
+export function print(config: unknown) {
+  return stringify(isCollection(config) ? config.toJS() : config, {
     lineWidth: 0,
     nullStr: '',
     collectionStyle: 'block',

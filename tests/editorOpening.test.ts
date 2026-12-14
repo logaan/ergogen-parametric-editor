@@ -1,6 +1,6 @@
 import { List } from 'immutable'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { editorHandlers, initialEditor, renderBoard, type Editor } from '../src/controllers/editor'
+import { editorHandlers, initialEditor, inspection, renderBoard, type Editor } from '../src/controllers/editor'
 import { generate } from '../src/controllers/engine'
 import { read } from '../src/models/design'
 
@@ -124,7 +124,7 @@ describe('discard transitions', () => {
 
   it('does not discard when the caller has supplied no confirmation screen', () => {
     const app = editor(pendingEdit(), false)
-    app.handlers.setScope('points')
+    app.handlers.tools.choose(['points'])
     expect(app.state.scope).toBe('config')
     expect(app.state.tool.edits).toBe(tool.edits)
     expect(app.state.draft).toBe(draft)
@@ -173,4 +173,56 @@ it('keeps the Keyboard root selected through property edits, undo and redo', asy
   app.handlers.redo()
   expect(app.state.tool.selection.toArray()).toEqual([root])
   expect(app.state.current.config.has('keyboard')).toBe(false)
+})
+
+describe('selection YAML', () => {
+  const config = read(`
+points:
+  mirror: 10
+  zones.matrix: {}
+outlines.plate:
+  - what: rectangle
+cases.shell:
+  - extrude: 2
+  - extrude: 4
+`)
+  function selected(path: (string | number)[]) {
+    const app = editor(initialEditor.set('current', { ...original, config }))
+    app.handlers.selectLayers(List([path]))
+    return app
+  }
+
+  it('edits a case part without replacing its siblings or losing selection', () => {
+    const path = ['cases', 'shell', 1]
+    const app = selected(path)
+    expect(inspection(app.state).source).toBe('extrude: 4\n')
+    app.handlers.setDraft('extrude: 6')
+    app.handlers.apply()
+    expect(app.state.pending?.config.toJS().cases).toEqual({
+      shell: [{ extrude: 2 }, { extrude: 6 }],
+    })
+    expect(app.state.pending?.next?.path).toEqual(path)
+  })
+
+  it('allows a list or scalar as the selected fragment', () => {
+    const outline = selected(['outlines', 'plate'])
+    expect(inspection(outline.state).source).toBe('- what: rectangle\n')
+    outline.handlers.setDraft('- what: circle')
+    outline.handlers.apply()
+    expect(outline.state.pending?.config.getIn(['outlines', 'plate', 0, 'what'])).toBe('circle')
+    const mirror = selected(['points', 'mirror'])
+    expect(inspection(mirror.state).source).toBe('10\n')
+    mirror.handlers.setDraft('12')
+    mirror.handlers.apply()
+    expect(mirror.state.pending?.config.getIn(['points', 'mirror'])).toBe(12)
+  })
+
+  it('shows the whole configuration for Keyboard and requires a mapping', () => {
+    const app = selected(['keyboard'])
+    expect(read(inspection(app.state).source)).toEqual(config)
+    app.handlers.setDraft('12')
+    app.handlers.apply()
+    expect(app.state.error).toContain('Expected a YAML mapping')
+    expect(app.state.pending).toBeNull()
+  })
 })

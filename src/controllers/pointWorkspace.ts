@@ -20,7 +20,7 @@ function parent(path: Path): Path {
 export function pointWorkspace(state: Editor) {
   const { tool, current } = state
   const { path, selection } = tool
-  if (!geometric(path) || !selection.every(geometric)) return state
+  if (!geometric(path) || !selection.every((item) => item.length > 1 && geometric(item))) return state
   const focus = parent(path)
   if (!selection.every((item) => samePath(parent(item), focus))) return state
   const keys = selection.size

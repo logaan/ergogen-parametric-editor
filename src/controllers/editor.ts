@@ -6,6 +6,7 @@ import {
   keyPath,
   print,
   read,
+  readValue,
   replace,
   type Board,
   type Config,
@@ -15,7 +16,7 @@ import { addZone, section, type Geometry } from '../models/edit'
 import {
   groupKeys, pointGroup, pointSelectionKeys, type PointDrag,
 } from '../models/points'
-import { ordered } from '../models/tree'
+import { ordered, write } from '../models/tree'
 import {
   applyFields,
   changeKeys,
@@ -249,18 +250,6 @@ export function renderBoard(doc: Document | null, update: Update) {
   }
 }
 
-function scopePath(scope: Scope, selected?: Key) {
-  if (scope === 'config') return []
-  const depths: Partial<{ [name in Scope]: number }> = {
-    key: 7,
-    column: 5,
-    zone: 3,
-  }
-  const depth = depths[scope]
-  if (depth && selected) return keyPath(selected).slice(0, depth)
-  return [scope]
-}
-
 export function inspection(state: Editor) {
   const selected = editableKeys(state.current.board.keys).find(
     (key) => key.name === state.selected,
@@ -269,9 +258,12 @@ export function inspection(state: Editor) {
     !selected && ['key', 'column', 'zone'].includes(state.scope)
       ? 'config'
       : state.scope
-  const path = scopePath(scope, selected)
+  const { tool, current } = state
+  const targets = layerSelection(current.board, tool.selection, tool.focus)
+  const active = targets.last() ?? tool.focus
+  const path = active[0] === 'keyboard' ? [] : active
   const source = print(section(state.current.config, path, selected))
-  return { selected, scope, path, source, draft: state.draft ?? source }
+  return { selected, scope, path, targets, source, draft: state.draft ?? source }
 }
 
 function travel(state: Editor, direction: 'past' | 'future') {
@@ -306,7 +298,7 @@ export function editorHandlers(
   requestDiscard?: (proceed: () => void) => void,
 ) {
   const { current } = state
-  const { draft, path, source } = inspection(state)
+  const { draft, path, source, targets } = inspection(state)
   const patch = (changes: Partial<ReturnType<Editor['toObject']>>) =>
     update((prev) => prev.merge(changes))
   const fail = (error: unknown) => patch({ error: String(error) })
@@ -523,25 +515,15 @@ export function editorHandlers(
     accept,
     open,
     transform,
-    setScope(scope: Scope) {
-      accept(() => patch({ scope, draft: null, error: '' }))
-    },
     resetDraft: () => patch({ draft: null, error: '' }),
     setDraft: (draft: string) => patch({ draft, error: '' }),
     apply() {
       try {
-        const value = read(draft)
         const updated = path.length
-          ? replace(current.config, path, value)
-          : value
-        const fields = selectedKeys(current.board, tool.selection).map((k) =>
-          keyPath(k).slice(0, path.length),
-        )
-        const sameScope = path[0] === 'points' && path[1] === 'zones'
-        const edited = sameScope
-          ? applyFields(current.config, updated, path, fields)
-          : updated
-        change(edited, [], tool.selection, state.selected)
+          ? write(current.config, path, readValue(draft))
+          : read(draft)
+        const edited = applyFields(current.config, updated, path, targets)
+        change(edited, tool.path, tool.selection, state.selected)
       } catch (error) {
         fail(error)
       }
