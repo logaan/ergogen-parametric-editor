@@ -56,6 +56,13 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
           </section>
         ))}
       </div>
+      <section className="command-pointer-help" aria-label="Layers">
+        <h2>Layers</h2>
+        <p>
+          Press <kbd>Shift</kbd>+<kbd>H</kbd> while focused on a layer to hide
+          or show it.
+        </p>
+      </section>
       <section className="command-pointer-help" aria-label="Canvas selection">
         <h2>Canvas selection</h2>
         <p>
