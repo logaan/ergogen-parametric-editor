@@ -1,3 +1,4 @@
+import { pathDraft } from '../src/models/outlinePath'
 import { List } from 'immutable'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -165,6 +166,18 @@ it('registers every library outline and stock footprint as a unique search actio
     expect(actions).toContainEqual(expect.objectContaining({ id: kind, group: 'PCBs' }))
   expect(searchActions(actions, 'mx outline')[0]?.id).toBe('outline-mx')
   expect(searchActions(actions, 'mx footprint')[0]?.id).toBe('mx')
+})
+
+it('reserves Backspace and disables SVG import while sketching either kind of outline', () => {
+  const idle = initialEditor.tool.set('path', ['outlines'])
+  for (const tool of [idle, idle.set('action', 'draw-polygon'), idle.set('pathDraft', pathDraft())]) {
+    const actions = editorActions({ state: initialEditor.set('tool', tool) })
+    const drawing = tool !== idle
+    const backspace = keyboardAction({ key: 'Backspace' } as KeyboardEvent, actions)
+    expect(backspace?.id).toBe(drawing ? 'undo-sketch-point' : 'delete')
+    expect(actions.find(action => action.id === 'finish')?.disabled).toBe(!drawing)
+    expect(actions.find(action => action.id === 'import-outline-svg')?.disabled).toBe(drawing)
+  }
 })
 
 describe('editor keyboard bindings', () => {

@@ -1,3 +1,4 @@
+import { drawingOutline } from '../models/outlinePath'
 import type { Set } from 'immutable'
 import { isHidden, keyHidden } from '../models/visibility'
 import { Plus } from 'lucide-react'
@@ -9,7 +10,7 @@ import type { pcbHandlers } from '../controllers/pcb'
 import { addedFootprintLabel, addedFootprints } from '../models/pcb'
 import { libraryOutlines, outlineParts, stockFootprints } from '../models/catalog'
 import { previousGroups } from '../models/objects'
-import { isKeyDefaults } from '../models/tree'
+import { supportsPointTools } from '../models/tree'
 import { Points, PointsTools, PointToolDetails } from './Points'
 import { PcbTools } from './Pcb'
 import { ShapeTools, SvgImport } from './Shapes'
@@ -147,37 +148,37 @@ function CaseActions({ config, properties, path }: Props) {
 }
 
 export function WorkspaceTools(props: Props) {
-  const area = props.path[0]
-  if (props.tool.pathDraft || props.tool.action === 'draw-polygon') return (
-    <div className="workspace-tools">
-      <ShapeTools {...props} handlers={props.shapes} />
-    </div>
-  )
   return (
     <div className="workspace-tools">
-      {area === 'points' && !isKeyDefaults(props.path) && (
-        <PointsTools {...props} handlers={props.points} />
-      )}
-      {area === 'outlines' && (
-        <>
-          <OutlineActions {...props} />
-          <SvgImport {...props} handlers={props.shapes} />
-        </>
-      )}
-      {area === 'cases' && <CaseActions {...props} />}
-      {area === 'pcbs' && <BoardActions {...props} />}
-      {area === 'keyboard' && (
-        <span>Keyboard · Edit metadata, units, variables, and shared definitions in Properties.</span>
-      )}
+      <WorkspaceActions {...props} />
     </div>
   )
+}
+
+function WorkspaceActions(props: Props) {
+  const area = props.path[0]
+  if (drawingOutline(props.tool)) return <ShapeTools {...props} handlers={props.shapes} />
+  if (supportsPointTools(props.path))
+    return <PointsTools {...props} handlers={props.points} />
+  if (area === 'outlines')
+    return (
+      <>
+        <OutlineActions {...props} />
+        <SvgImport {...props} handlers={props.shapes} />
+      </>
+    )
+  if (area === 'cases') return <CaseActions {...props} />
+  if (area === 'pcbs') return <BoardActions {...props} />
+  if (area === 'keyboard')
+    return <span>Keyboard · Edit metadata, units, variables, and shared definitions in Properties.</span>
+  return null
 }
 
 export function PointOverlay(
   props: Props & { hidden: Set<string>; editing: boolean },
 ) {
   const { board, hidden, path, editing } = props
-  if (path[0] !== 'points' || !editing || isKeyDefaults(path)) return null
+  if (!editing || !supportsPointTools(path)) return null
   const mirror = path.slice(0, 3).concat('mirror')
   const keys = board.keys.filter((key) => !keyHidden(hidden, key, board))
   return (

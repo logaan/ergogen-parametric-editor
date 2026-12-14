@@ -1,3 +1,4 @@
+import { drawingOutline } from '../models/outlinePath'
 import { visibleHits } from '../models/visibility'
 import { List, Set } from 'immutable'
 import type { Dispatch, MouseEvent, SetStateAction } from 'react'
@@ -25,7 +26,7 @@ import type { shapeHandlers } from './shapes'
 import { canPlaceFootprint, type pcbHandlers } from './pcb'
 import type { editorHandlers, Editor } from './editor'
 import type { canvasHandlers } from './canvas'
-import { isKeyDefaults, type Path } from '../models/tree'
+import { isKeyDefaults, supportsPointTools, type Path } from '../models/tree'
 import type { Vector } from '../models/transform'
 import type { Config } from '../models/design'
 import { fileSupportError } from './files'
@@ -229,11 +230,12 @@ function movementActions({ handlers, canvas, dirty, state, keyboard }: Inputs) {
       isFootprintPath(path))
   const action = bind('Movement')
   const axes = selectionAxes(board, tool.selection, tool.instance, tool.focus)
+  const pending = state.pending?.movement ?? { x: 0, y: 0 }
   function move(key: string, big: boolean) {
     const settings = canvas.settings
     const direction = canvas.flipped ? oppositeHorizontal[key] ?? key : key
     if (keyboard) return keyboard.move(increment(direction, big))
-    const anchor = add(axes, state.pending?.movement ?? { x: 0, y: 0 })
+    const anchor = add(axes, pending)
     const delta = settings?.grid.snap
       ? snappedStep(anchor, directions[direction], big, settings)
       : rotate(increment(direction, big), axes.r)
@@ -317,17 +319,10 @@ function creationDisabled(config: Config, path: Path, kind: string) {
   return ['outline', 'case-reference'].includes(kind) && !previousGroups(config, path).length
 }
 
-function canImportSvg(path: Path, tool: Inputs['handlers']['tools']['tool']) {
-  return path[0] === 'outlines' && tool.action !== 'draw-polygon' && !tool.pathDraft
-}
-
-function workspaceActions(input: Inputs) {
-  const { handlers, points, shapes, pcb, activePath, keyboard } = input
-  const { config, board, tool, setTool, commit } = handlers.tools
-  const path = activePath ?? handlers.tools.path
+function pointCommands({ handlers, points }: Inputs, path: Path) {
+  const { tool, setTool } = handlers.tools
   const point = bind('Points')
-  const areas = configurationActions(input)
-  const pointTools = path[0] === 'points' && !isKeyDefaults(path)
+  const pointTools = supportsPointTools(path)
   const hasZone = pointTools && path.length >= 3
   const pointModes = pointActions.map((name) =>
     point(
@@ -338,7 +333,16 @@ function workspaceActions(input: Inputs) {
       !pointTools,
     ),
   )
-  function add(
+  return [
+    ...pointModes,
+    point('column', 'Add column', 'Shift+C', points.addColumn, !hasZone),
+    point('row', 'Add row', 'Shift+R', points.addRow, !hasZone),
+  ]
+}
+
+function creationCommand({ handlers }: Inputs, path: Path) {
+  const { config, board, commit } = handlers.tools
+  return function add(
     kind: string,
     area: Workspace,
     label: string,
@@ -356,11 +360,16 @@ function workspaceActions(input: Inputs) {
       creationDisabled(config, target, kind),
     )
   }
+}
+
+type CreateCommand = ReturnType<typeof creationCommand>
+
+function outlineCommands({ handlers, shapes }: Inputs, path: Path, add: CreateCommand) {
+  const { tool } = handlers.tools
+  const drawing = drawingOutline(tool)
+  const outside = path[0] !== 'outlines'
+  const outline = bind('Outlines')
   return [
-    ...areas,
-    ...pointModes,
-    point('column', 'Add column', 'Shift+C', points.addColumn, !hasZone),
-    point('row', 'Add row', 'Shift+R', points.addRow, !hasZone),
     add('new-outline', 'outlines', 'New outline'),
     ...Object.entries(outlineParts).map(([kind, label]) =>
       add(kind, 'outlines', 'Add ' + label),
@@ -368,41 +377,57 @@ function workspaceActions(input: Inputs) {
     ...Object.entries(libraryOutlines).map(([kind, label]) =>
       add(kind, 'outlines', 'Add ' + label + ' outline', 'outline-' + kind),
     ),
-    bind('Outlines')(
+    outline(
       'draw',
       'Draw polygon',
       'D',
       shapes.onDraw,
-      path[0] !== 'outlines',
+      outside,
     ),
-    bind('Outlines')(
+    outline(
       'draw-path',
       'Draw segmented path',
       'Shift+D',
       shapes.onDrawPath,
-      path[0] !== 'outlines',
+      outside,
     ),
-    bind('Outlines')(
+    outline(
       'import-outline-svg',
       'Import SVG outline',
       undefined,
       shapes.openSvgPicker,
-      !canImportSvg(path, tool),
+      outside || drawing,
     ),
-    bind('Outlines')(
+    outline(
       'finish',
       tool.pathDraft ? 'Finish path' : 'Finish polygon',
       'Enter',
       shapes.onFinish,
-      !tool.pathDraft && tool.action !== 'draw-polygon',
+      !drawing,
     ),
-    bind('Outlines')(
+    outline(
       'undo-sketch-point',
       'Undo sketch point',
       'Backspace',
       shapes.undoSketchPoint,
-      !tool.pathDraft && tool.action !== 'draw-polygon',
+      !drawing,
     ),
+  ]
+}
+
+function pcbCommands({ handlers, pcb, keyboard }: Inputs, path: Path, add: CreateCommand) {
+  const { config } = handlers.tools
+  const footprint = bind('PCBs')
+  function turn(direction: string, shortcut: string, degrees: number) {
+    return footprint(
+      direction,
+      'Rotate footprint ' + direction,
+      keyboard ? undefined : shortcut,
+      () => pcb.rotate(degrees),
+      !!keyboard || !isFootprintPath(path),
+    )
+  }
+  return [
     add('new-pcb', 'pcbs', 'New PCB'),
     add('edge', 'pcbs', 'Add PCB outline'),
     ...Object.entries(stockFootprints).map(([kind, { label }]) =>
@@ -411,27 +436,26 @@ function workspaceActions(input: Inputs) {
     ...Object.keys(addedFootprints).map((kind) =>
       add(kind, 'pcbs', 'Add ' + addedFootprintLabel(kind)),
     ),
-    bind('PCBs')(
-      'counterclockwise',
-      'Rotate footprint counterclockwise',
-      keyboard ? undefined : '[',
-      () => pcb.rotate(90),
-      !!keyboard || !isFootprintPath(path),
-    ),
-    bind('PCBs')(
-      'clockwise',
-      'Rotate footprint clockwise',
-      keyboard ? undefined : ']',
-      () => pcb.rotate(-90),
-      !!keyboard || !isFootprintPath(path),
-    ),
-    bind('PCBs')(
+    turn('counterclockwise', '[', 90),
+    turn('clockwise', ']', -90),
+    footprint(
       'place',
       'Place footprint',
       'Shift+P',
       pcb.onPlace,
       !isFootprintPath(path) || !canPlaceFootprint(config, path),
     ),
+  ]
+}
+
+function workspaceActions(input: Inputs) {
+  const path = input.activePath ?? input.handlers.tools.path
+  const add = creationCommand(input, path)
+  return [
+    ...configurationActions(input),
+    ...pointCommands(input, path),
+    ...outlineCommands(input, path, add),
+    ...pcbCommands(input, path, add),
     add('new-case', 'cases', 'New case'),
     add('extrude', 'cases', 'Extrude outline'),
     add('case-reference', 'cases', 'Add case reference'),
@@ -513,7 +537,10 @@ function generalActions({
           pathDraft: undefined,
         }),
       )
-    else if (tool.path[0] === 'keyboard') handlers.selectLayers(List(), [])
+    else deselect()
+  }
+  function deselect() {
+    if (tool.path[0] === 'keyboard') handlers.selectLayers(List(), [])
     else if (exitKeyboard && !tool.selection.size && !tool.focus.length) exitKeyboard()
     else if (tool.selection.isEmpty() && tool.focus.length)
       handlers.selectMany(List<Path>(), ascend(tool.focus))
@@ -621,24 +648,22 @@ function shortcutAction(actions: Action[], name: string) {
     ?? actions.find(action => action.shortcut === (shortcutAliases[name] ?? name))
 }
 
+function editingText(target: EventTarget | null, name: string) {
+  return target && target instanceof Element &&
+    target.closest('input,textarea,select,[contenteditable]') &&
+    !['Mod+Enter', 'Mod+O', 'Mod+S'].includes(name)
+}
+
+function nativeClipboard(action: Action) {
+  return ['copy', 'cut', 'paste'].includes(action.id) &&
+    (action.disabled || globalThis.document?.getSelection()?.isCollapsed === false)
+}
+
 export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
   const name = combo(event)
-  if (
-    event.target &&
-    event.target instanceof Element &&
-    event.target.closest('input,textarea,select,[contenteditable]') &&
-    !['Mod+Enter', 'Mod+O', 'Mod+S'].includes(name)
-  )
-    return
+  if (editingText(event.target, name)) return
   const action = shortcutAction(actions, name)
-  if (
-    action &&
-    ['copy', 'cut', 'paste'].includes(action.id) &&
-    (action.disabled ||
-      globalThis.document?.getSelection()?.isCollapsed === false)
-  )
-    return
-  return action
+  if (action && !nativeClipboard(action)) return action
 }
 
 export function listen(
@@ -653,17 +678,18 @@ export function listen(
       return back()
     }
     const action = keyboardAction(event, controller.actions)
-    if (
-      action?.id === 'open' ||
-      (screen === 'home' && action && ['search', 'help'].includes(action.id))
-    ) {
+    if (!action) return
+    if (action.id === 'open' || (screen === 'home' && ['search', 'help'].includes(action.id))) {
       event.preventDefault()
       controller.execute(action.id)
     }
   }
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey) return
-    if (screen !== 'editor') return pageKey(event)
+    if (screen === 'editor') editorKey(event)
+    else pageKey(event)
+  }
+  function editorKey(event: KeyboardEvent) {
     const action = keyboardAction(event, controller.actions)
     if (!action) return
     if (action.disabled && action.shortcut === 'Enter') return

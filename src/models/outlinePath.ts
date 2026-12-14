@@ -40,6 +40,10 @@ export const pathDraft = Record({
 
 export type PathDraft = ReturnType<typeof pathDraft>
 
+export function drawingOutline({ pathDraft, action }: { pathDraft?: PathDraft; action: string }) {
+  return !!pathDraft || action === 'draw-polygon'
+}
+
 function samePoint(first: Vector, second: Vector) {
   return Math.hypot(first.x - second.x, first.y - second.y) < 0.005
 }

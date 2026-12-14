@@ -1,3 +1,4 @@
+import { drawingOutline } from '../models/outlinePath'
 import { List } from 'immutable'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import {
@@ -256,7 +257,7 @@ export function shapeHandlers(props: ToolProps) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    const drawing = tool.pathDraft || tool.action === 'draw-polygon'
+    const drawing = drawingOutline(tool)
     if (event.key === 'Escape' && (drawing || tool.drag)) {
       event.preventDefault()
       event.stopPropagation()

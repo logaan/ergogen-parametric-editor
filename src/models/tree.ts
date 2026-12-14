@@ -52,3 +52,7 @@ export function unique(node: unknown, stem: string) {
     (name) => !used.includes(name),
   )!
 }
+
+export function supportsPointTools(path: Path) {
+  return path[0] === 'points' && !isKeyDefaults(path)
+}

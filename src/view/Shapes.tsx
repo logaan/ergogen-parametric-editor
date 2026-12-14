@@ -1,3 +1,4 @@
+import { drawingOutline } from '../models/outlinePath'
 import type { Set } from 'immutable'
 import { Check, PenTool, Upload, X } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
@@ -54,7 +55,7 @@ export function Shapes(props: SceneProps & { area: 'outlines' | 'cases'; handles
 }
 
 export function ShapeSketch({ handlers, hidden, editing, tool }: SceneProps) {
-  if (!editing || (!tool.pathDraft && tool.action !== 'draw-polygon') || isHidden(hidden, tool.path))
+  if (!editing || !drawingOutline(tool) || isHidden(hidden, tool.path))
     return null
   return (
     <g
