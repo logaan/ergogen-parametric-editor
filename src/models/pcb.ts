@@ -62,6 +62,12 @@ export function groupPath(config: Config, pcb: string, group: string): Path {
   return [...parent, key]
 }
 
+export function pcbOutlinePath(config: Config, pcb: string, edge: string): Path {
+  const parent = ['pcbs', pcb, 'outlines']
+  const key = List.isList(config.getIn(parent)) ? Number(edge) : edge
+  return [...parent, key]
+}
+
 export function isFootprintPath(path: Path) {
   return path[0] === 'pcbs' && path[2] === 'footprints' && path[3] !== undefined
 }

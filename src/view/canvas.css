@@ -139,14 +139,6 @@
   cursor: nesw-resize;
 }
 
-.board-outline {
-  fill: #e9522210;
-  stroke: #e95222;
-  stroke-width: 1.4px;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-}
-
 .canvas-tool-dock {
   position: absolute;
   top: 18px;
@@ -164,8 +156,7 @@
 }
 
 .canvas-tools,
-.canvas-zoom,
-.canvas-layer {
+.canvas-zoom {
   display: flex;
   align-items: center;
   padding: 4px;
@@ -445,28 +436,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.canvas-layer,
 .canvas-zoom {
   position: absolute;
-}
-
-.canvas-layer {
-  top: 18px;
-  right: 16px;
-  gap: 6px;
-  padding-left: 10px;
-}
-
-.canvas-layer select {
-  min-height: 30px;
-  max-width: 170px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 5px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
 }
 
 .canvas-zoom {
@@ -536,8 +507,4 @@
     margin: 0 2px;
   }
 
-  .canvas-layer {
-    top: 56px;
-    right: 10px;
-  }
 }

@@ -1,3 +1,5 @@
+import type { Set } from 'immutable'
+import { isHidden } from '../models/visibility'
 import type { ToolProps } from '../controllers/tools'
 import { samePath, shapeDrag, type CasePart } from '../models/shapes'
 import { caseGesture } from '../models/shapesBulk'
@@ -46,7 +48,11 @@ function CaseMarks({
   index,
 }: Readonly<{ part: CasePart; index: number }>) {
   const { center, rotation, base, top } = caseGuides(part)
-  const data = { 'data-shape-kind': 'case', 'data-shape-index': index }
+  const data = {
+    'data-layer-path': JSON.stringify(part.path),
+    'data-shape-kind': 'case',
+    'data-shape-index': index,
+  }
   return (
     <>
       <line
@@ -93,14 +99,14 @@ function CaseMarks({
   )
 }
 
-export function ShapesCase({ board, path, tool }: ToolProps) {
-  const name = path[1]
+export function ShapesCase({ board, path, tool, hidden, handles }: ToolProps & { hidden: Set<string>; handles?: boolean }) {
   const parts = board.shapes.cases
   const drag = shapeDrag(tool.drag)
   return parts.map((part, index) => {
     const marked = tool.selection.some((path) => samePath(path, part.path))
-    if (name && part.path[1] !== name && !marked) return null
+    if (isHidden(hidden, part.path)) return null
     const selected = samePath(part.path, path)
+    if (handles && !selected) return null
     const gesture =
       drag && (selected || marked) ? caseGesture(drag, part) : undefined
     const preview =
@@ -109,19 +115,23 @@ export function ShapesCase({ board, path, tool }: ToolProps) {
         : part
     return (
       <g key={part.path.join('.')}>
-        <g
-          className="case-part"
-          data-shape-kind="case"
-          data-shape-index={index}
-          data-selected={selected || marked}
-        >
-          <title>{`${String(part.path[2])}: ${part.name}`}</title>
-          {caseLayers(preview, parts).map((layer, index) => (
-            <CaseSolid key={index} layer={layer} />
-          ))}
-        </g>
-        {selected && <CaseMarks part={preview} index={index} />}
+        {handles ? (
+          <CaseMarks part={preview} index={index} />
+        ) : (
+          <g
+            className="case-part"
+            data-layer-path={JSON.stringify(part.path)}
+            data-shape-kind="case"
+            data-shape-index={index}
+            data-selected={selected || marked}
+          >
+            <title>{`${String(part.path[2])}: ${part.name}`}</title>
+            {caseLayers(preview, parts).map((layer, index) => (
+              <CaseSolid key={index} layer={layer} />
+            ))}
+          </g>
+        )}
       </g>
     )
-  })
+  }).reverse()
 }

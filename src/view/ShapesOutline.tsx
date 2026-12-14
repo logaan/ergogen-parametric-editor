@@ -1,3 +1,5 @@
+import type { Set } from 'immutable'
+import { isHidden } from '../models/visibility'
 import type { ToolProps } from '../controllers/tools'
 import {
   add,
@@ -13,6 +15,7 @@ import {
   type ShapeDrag,
 } from '../models/shapes'
 import { outlineGesture } from '../models/shapesBulk'
+import type { Path } from '../models/tree'
 import type { Vector } from '../models/transform'
 
 type OutlineDrag = Extract<ShapeDrag, { kind: 'outline' }>
@@ -25,11 +28,13 @@ function OutlineMarks({
   geometry,
   index,
   instance,
+  path,
   drag,
 }: Readonly<{
   geometry: OutlineInstance
   index: number
   instance: number
+  path: Path
   drag?: OutlineDrag
 }>) {
   const { width, height, x, y } = geometry.frame
@@ -37,6 +42,7 @@ function OutlineMarks({
   const top = y + height / 2
   const right = x + width / 2
   const edit = {
+    'data-layer-path': JSON.stringify(path),
     'data-shape-kind': 'outline',
     'data-shape-index': index,
     'data-shape-instance': instance,
@@ -158,11 +164,13 @@ function Instances({
   path,
   tool,
   drag,
+  handles,
 }: Readonly<{
   part: OutlinePart
   index: number
   path: ToolProps['path']
   tool: ToolProps['tool']
+  handles?: boolean
   drag?: ShapeDrag
 }>) {
   const marked = tool.selection.some((path) => samePath(path, part.path))
@@ -170,57 +178,60 @@ function Instances({
     const selected =
       samePath(path, part.path) &&
       entry === Math.min(tool.instance, part.instances.length - 1)
+    if (handles && !selected) return null
     const active = instanceDrag(drag, part, geometry, entry, marked)
     return (
       <g key={entry} transform={outlineTransform(part, geometry, active)}>
-        <path
-          d={geometry.profile}
-          className="shape-part"
-          data-shape-kind="outline"
-          data-shape-index={index}
-          data-shape-instance={entry}
-          data-selected={selected || marked}
-          data-operation={part.operation}
-        >
-          <title>{String(part.path[2])}</title>
-        </path>
-        {selected && (
+        {handles ? (
           <OutlineMarks
             geometry={geometry}
             index={index}
             instance={entry}
+            path={part.path}
             drag={active}
           />
+        ) : (
+          <path
+            d={geometry.profile}
+            className="shape-part"
+            data-layer-path={JSON.stringify(part.path)}
+            data-shape-kind="outline"
+            data-shape-index={index}
+            data-shape-instance={entry}
+            data-selected={selected || marked}
+            data-operation={part.operation}
+          >
+            <title>{String(part.path[2])}</title>
+          </path>
         )}
       </g>
     )
   })
 }
 
-export function ShapesOutline({ board, path, tool }: ToolProps) {
-  const name = path[1]
+export function ShapesOutline({ board, path, tool, hidden, handles }: ToolProps & { hidden: Set<string>; handles?: boolean }) {
   const drag = shapeDrag(tool.drag)
   const parts = board.shapes.outlines
-  return (
-    <>
-      {board.outlines.entrySeq().map(
-        ([outline, data]) =>
-          (!name || name === outline) && (
-            <path
-              key={outline}
-              className="shape-composite"
-              data-choose-outline={outline}
-              d={data}
-            >
-              <title>{outline}</title>
-            </path>
-          ),
-      )}
-      {parts.map(
-        (part, index) =>
-          (!name ||
-            name === part.path[1] ||
-            tool.selection.some((path) => samePath(path, part.path))) && (
+  const groups = board.outlines.keySeq().toOrderedSet().union(parts.map((part) => String(part.path[1])))
+  return groups.reverse().map((outline) => {
+    const group = ['outlines', outline]
+    if (isHidden(hidden, group)) return null
+    const data = board.outlines.get(outline)
+    const compositeVisible = !handles && data && !parts.some((part) => part.path[1] === outline && isHidden(hidden, part.path))
+    return (
+      <g key={outline}>
+        {compositeVisible && (
+          <path
+            className="shape-composite"
+            data-choose-outline={outline}
+            data-layer-path={JSON.stringify(group)}
+            d={data}
+          >
+            <title>{outline}</title>
+          </path>
+        )}
+        {parts.map((part, index) =>
+          outline === part.path[1] && !isHidden(hidden, part.path) && (
             <Instances
               key={part.path.join('.')}
               part={part}
@@ -228,9 +239,11 @@ export function ShapesOutline({ board, path, tool }: ToolProps) {
               path={path}
               tool={tool}
               drag={drag}
+              handles={handles}
             />
           ),
-      )}
-    </>
-  )
+        ).reverse()}
+      </g>
+    )
+  })
 }

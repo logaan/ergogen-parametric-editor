@@ -1,10 +1,13 @@
+import type { Set } from 'immutable'
 import { Crosshair, Layers2, RotateCcw, RotateCw, X } from 'lucide-react'
 import { canPlaceFootprint, pcbDrag, type pcbHandlers } from '../controllers/pcb'
 import type { ToolProps } from '../controllers/tools'
 import {
-  isFootprintPath, placeFootprintAction, previewFootprint, visiblePcbLayer,
-  type PcbFootprint, type PcbPad, type PcbPose,
+  groupPath, isFootprintPath, pcbOutlinePath, placeFootprintAction, previewFootprint, visiblePcbLayer,
+  type Pcb as PcbBoard, type PcbFootprint, type PcbPad, type PcbPose,
 } from '../models/pcb'
+import { isHidden } from '../models/visibility'
+import type { Path } from '../models/tree'
 import './pcb.css'
 
 type Props = ToolProps & { handlers: ReturnType<typeof pcbHandlers> }
@@ -22,11 +25,12 @@ function Pad({ pad }: { pad: PcbPad }) {
   </g>
 }
 
-function Footprint({ footprint, layer, selected, focused, delta }: Readonly<{
+function Footprint({ footprint, path, layer, selected, handles, delta }: Readonly<{
   footprint: PcbFootprint
+  path: Path
   layer: string
   selected: boolean
-  focused: boolean
+  handles?: boolean
   delta?: PcbPose
 }>) {
   const { x, y, r } = previewFootprint(footprint, delta)
@@ -35,12 +39,23 @@ function Footprint({ footprint, layer, selected, focused, delta }: Readonly<{
   const texts = footprint.texts.filter(text => visiblePcbLayer(text.layer, layer))
   const hasArt = pads.length || shapes.length || texts.length
   const rotateOffset = Math.min(-9, ...pads.map(pad => pad.y - pad.height / 2 - 4))
+  if (handles) return (
+    <g transform={`translate(${x} ${-y}) rotate(${-r})`} className="pcb-turn"
+      data-footprint-group={footprint.group} data-layer-path={JSON.stringify(path)}
+      data-footprint-index={footprint.index} data-rotate-footprint="true" aria-hidden="true">
+      <title>Rotate footprint</title>
+      <path d={`M 0 -2.4 V ${rotateOffset}`} />
+      <circle className="pcb-turn-target" cy={rotateOffset} r={3} />
+      <circle className="pcb-turn-grip" cy={rotateOffset} r={1.2} />
+    </g>
+  )
   if (!hasArt && !selected && layer !== 'all') return null
   return <g className="pcb-footprint" data-footprint-group={footprint.group}
-    data-footprint-index={footprint.index} data-selected={selected}
+    data-footprint-index={footprint.index} data-selected={selected} data-layer-path={JSON.stringify(path)}
     transform={`translate(${x} ${-y}) rotate(${-r})`}
     role="button" tabIndex={0} aria-pressed={selected}
     aria-label={`${footprint.group} placement ${footprint.index + 1}`}>
+    <title>{footprint.group} placement {footprint.index + 1}</title>
     {shapes.map((shape, index) => <path key={index} className="pcb-print"
       d={shape.d} strokeWidth={Math.max(.12, shape.width)}
       data-filled={shape.filled} data-layer={shape.layer} />)}
@@ -51,39 +66,62 @@ function Footprint({ footprint, layer, selected, focused, delta }: Readonly<{
       textAnchor="middle" dominantBaseline="central">{text.value}</text>)}
     <circle className="pcb-center-target" r={3} />
     {(selected || !hasArt) && <path className="pcb-origin" d="M -2.4 0 H 2.4 M 0 -2.4 V 2.4" />}
-    {focused && <g className="pcb-turn" data-footprint-group={footprint.group}
-      data-footprint-index={footprint.index} data-rotate-footprint="true" aria-hidden="true">
-      <path d={`M 0 -2.4 V ${rotateOffset}`} />
-      <circle className="pcb-turn-target" cy={rotateOffset} r={3} />
-      <circle className="pcb-turn-grip" cy={rotateOffset} r={1.2} />
-    </g>}
+
   </g>
 }
 
-export function Pcb({ board, path, tool, handlers }: Props) {
-  if (path[0] !== 'pcbs' || path[1] === undefined) return null
-  const name = String(path[1])
-  const pcb = board.pcb.find(candidate => candidate.name === name)
-  const group = isFootprintPath(path) ? String(path[3]) : undefined
+type SceneProps = Props & { hidden: Set<string>; editing: boolean }
+
+function BoardLayers({ pcb, config, path, tool, hidden, handles }: SceneProps & { pcb: PcbBoard; handles?: boolean }) {
+  const { name } = pcb
+  const active = path[0] === 'pcbs' && path[1] === name
+  const group = active && isFootprintPath(path) ? String(path[3]) : undefined
   const drag = pcbDrag(tool)
-  const selected = tool.selection.filter(item => item[1] === name)
+  const preview = drag?.path[1] === name ? drag.preview : undefined
+  const selected = tool.selection.filter(item => item[0] === 'pcbs' && item[1] === name)
   const selectedFootprints = selected.filter(isFootprintPath).map(item => String(item[3])).toSet()
   const selectedOutlines = selected.filter(item => item[2] === 'outlines').map(item => String(item[3])).toSet()
-  return <g className="pcb-overlay" onPointerDown={handlers.onPointerDown} onPointerMove={handlers.onPointerMove}
+  const side = active ? tool.pcbLayer : 'all'
+  return (
+    <g data-pcb-name={name}>
+      {!handles && pcb.outlines.slice().reverse().map(outline => {
+        const target = pcbOutlinePath(config, name, outline.name)
+        if (!visiblePcbLayer(outline.layer, side) || isHidden(hidden, target)) return null
+        return <path key={outline.name} className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
+          data-layer-path={JSON.stringify(target)}
+          data-selected={selectedOutlines.has(outline.name)}
+          d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`}>
+          <title>{outline.name}, {outline.layer}</title>
+        </path>
+      })}
+      {pcb.footprints.slice().reverse().map(footprint => {
+        const target = groupPath(config, name, footprint.group)
+        if (isHidden(hidden, target)) return null
+        if (handles && (footprint.group !== group || footprint.index !== tool.instance)) return null
+        return <Footprint key={`${footprint.group}:${footprint.index}`} path={target}
+          footprint={footprint} layer={side} selected={footprint.group === group || selectedFootprints.has(footprint.group)}
+          handles={handles}
+          delta={preview?.get(footprint.group)} />
+      })}
+    </g>
+  )
+}
+
+export function Pcb(props: SceneProps & { handles?: boolean }) {
+  const { board, handlers, hidden, handles, editing } = props
+  if (handles && !editing) return null
+  return <g className="pcb-overlay" data-scene-layer={handles ? undefined : "pcbs"} onPointerDown={handlers.onPointerDown} onPointerMove={handlers.onPointerMove}
     onPointerUp={handlers.onPointerUp} onPointerCancel={handlers.onPointerCancel}
     onLostPointerCapture={handlers.onPointerCancel} onKeyDown={handlers.onKeyDown}>
-    <g data-tool-bounds="true">
-      {pcb?.outlines.filter(outline => visiblePcbLayer(outline.layer, tool.pcbLayer)).map(outline =>
-        <path key={outline.name} className="pcb-outline" data-pcb-outline="true" data-pcb-edge={outline.name}
-          data-selected={selectedOutlines.has(outline.name) || path[2] === 'outlines' && String(path[3]) === outline.name}
-          d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`} />)}
-      {pcb?.footprints.map(footprint => <Footprint key={`${footprint.group}:${footprint.index}`}
-        footprint={footprint} layer={tool.pcbLayer} selected={footprint.group === group || selectedFootprints.has(footprint.group)}
-        focused={footprint.group === group && footprint.index === tool.instance}
-        delta={drag?.preview?.get(footprint.group)} />)}
-    </g>
-    {tool.action === placeFootprintAction && <rect className="pcb-placement-target"
-      x={-1000000} y={-1000000} width={2000000} height={2000000} />}
+    {board.pcb.slice().reverse().map(pcb =>
+      !isHidden(hidden, ['pcbs', pcb.name]) && <BoardLayers key={pcb.name} {...props} pcb={pcb} />)}
+  </g>
+}
+
+export function PcbPlacement({ tool, hidden, editing, handlers }: SceneProps) {
+  if (!editing || tool.action !== placeFootprintAction || isHidden(hidden, tool.path)) return null
+  return <g onPointerDown={handlers.onPointerDown}>
+    <rect className="pcb-placement-target" x={-1000000} y={-1000000} width={2000000} height={2000000} />
   </g>
 }
 
@@ -94,22 +132,22 @@ export function PcbTools({ config, path, tool, handlers }: Props) {
   return <div className="pcb-tools" role="toolbar" aria-label="PCB canvas tools">
     <label className="pcb-layer">
       <Layers2 aria-hidden="true" />
-      <select aria-label="PCB layer" value={tool.pcbLayer} onChange={handlers.onLayer}>
+      <select aria-label="PCB layer" title="Show all, front, or back layers on this PCB" value={tool.pcbLayer} onChange={handlers.onLayer}>
         <option value="all">All layers</option>
         <option value="F">Front</option>
         <option value="B">Back</option>
       </select>
     </label>
     {footprint && <>
-      {canPlaceFootprint(config, path) && <button type="button" aria-pressed={placing} onClick={handlers.onPlace}>
+      {canPlaceFootprint(config, path) && <button type="button" aria-pressed={placing} title="Place footprint (Shift+P)" aria-keyshortcuts="Shift+P" onClick={handlers.onPlace}>
         <Crosshair /> Place footprint
       </button>}
-      <button type="button" aria-label="Rotate footprint counterclockwise" title="Rotate footprint counterclockwise" data-pcb-turn={90} onClick={handlers.onRotate}><RotateCcw /></button>
-      <button type="button" aria-label="Rotate footprint clockwise" title="Rotate footprint clockwise" data-pcb-turn={-90} onClick={handlers.onRotate}><RotateCw /></button>
+      <button type="button" aria-label="Rotate footprint counterclockwise" title="Rotate footprint counterclockwise ([)" aria-keyshortcuts="[" data-pcb-turn={90} onClick={handlers.onRotate}><RotateCcw /></button>
+      <button type="button" aria-label="Rotate footprint clockwise" title="Rotate footprint clockwise (])" aria-keyshortcuts="]" data-pcb-turn={-90} onClick={handlers.onRotate}><RotateCw /></button>
     </>}
     {placing && <>
       <span className="pcb-help">Click the canvas to place the footprint.</span>
-      <button type="button" aria-label="Cancel footprint placement" onClick={handlers.onCancel}><X /></button>
+      <button type="button" aria-label="Cancel footprint placement" title="Cancel footprint placement (Escape)" aria-keyshortcuts="Escape" onClick={handlers.onCancel}><X /></button>
     </>}
   </div>
 }

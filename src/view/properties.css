@@ -234,28 +234,8 @@ main {
   justify-content: flex-start;
   background: #f3f1ec;
 }
-.board-canvas[data-mode='pan'] .overlay * {
+.board-canvas[data-mode='pan'] :is(.overlay, .canvas-scene) * {
   pointer-events: none !important;
-}
-.board-canvas:is(
-    [data-area='pcbs'],
-    [data-area='outlines'],
-    [data-area='cases']
-  )
-  .board-key {
-  opacity: 0.22;
-  pointer-events: none;
-}
-.board-canvas[data-area='cases'] .board-key {
-  opacity: 0.06;
-}
-.board-canvas:is(
-    [data-area='pcbs'],
-    [data-area='outlines'],
-    [data-area='cases']
-  )
-  [aria-label='Show outlines'] {
-  display: none;
 }
 @media (max-height: 660px) and (min-width: 701px) {
   .inspector {

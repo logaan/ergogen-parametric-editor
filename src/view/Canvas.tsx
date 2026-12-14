@@ -2,7 +2,6 @@ import {
   Focus,
   Grid3X3,
   Hand,
-  Layers2,
   Magnet,
   Minus,
   MousePointer2,
@@ -26,8 +25,9 @@ import { depth, inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
 import { rotate } from '../models/shapes'
-import type { List } from 'immutable'
+import type { List, Set } from 'immutable'
 import type { Path } from '../models/tree'
+import { keyHidden } from '../models/visibility'
 import { GridControls } from './GridControls'
 import './canvas.css'
 
@@ -40,7 +40,9 @@ type Props = Readonly<{
   gridOrigin: Vector
   grid: Grid
   gridControls: ReturnType<typeof gridHandlers>
+  scene?: React.ReactNode
   children?: React.ReactNode
+  hidden: Set<string>
   board: Board
   selected: Key | undefined
   viewport: Viewport
@@ -82,11 +84,13 @@ function KeyHandles({
       />
       <path className="key-selection" d={`M 0 ${top} v -5`} />
       <g data-handle="rotate" className="key-rotate">
+        <title>Rotate selection</title>
         <circle className="key-handle-target" cx={0} cy={top - 5.5} r={3.2} />
         <circle className="key-handle" cx={0} cy={top - 5.5} r={1.1} />
       </g>
       {Object.entries(corners).map(([corner, point]) => (
         <g key={corner} data-handle={corner} className="key-resize">
+          <title>Resize from {corner} corner</title>
           <circle
             className="key-handle-target"
             cx={(point.x * width) / 2}
@@ -126,6 +130,7 @@ function Keycap({
       aria-pressed={displayOnly ? undefined : selected}
       tabIndex={displayOnly ? undefined : 0}
     >
+      <title>{name}</title>
       <rect
         className="key-shadow"
         x={left}
@@ -164,23 +169,20 @@ function Keycap({
 }
 
 function CanvasTools({
-  board,
   viewport,
   handlers,
   grid,
   gridControls,
-}: Pick<Props, 'board' | 'viewport' | 'handlers' | 'grid' | 'gridControls'>) {
-  const outline = board.outlines.has(viewport.outline)
-    ? viewport.outline
-    : board.outlines.keySeq().first()
+}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls'>) {
   return (
     <>
       <div className="canvas-tool-dock">
         <div className="canvas-tools" role="toolbar" aria-label="Canvas tools">
           <button
             type="button"
-            aria-label="Select and move keys"
-            title="Select and move keys"
+            aria-label="Select and move objects"
+            title="Select and move objects (V)"
+            aria-keyshortcuts="V"
             aria-pressed={viewport.mode === 'select'}
             data-mode="select"
             onClick={handlers.onMode}
@@ -190,7 +192,8 @@ function CanvasTools({
           <button
             type="button"
             aria-label="Pan canvas"
-            title="Pan canvas"
+            title="Pan canvas (H)"
+            aria-keyshortcuts="H"
             aria-pressed={viewport.mode === 'pan'}
             data-mode="pan"
             onClick={handlers.onMode}
@@ -201,7 +204,8 @@ function CanvasTools({
           <button
             type="button"
             aria-label="Fit board"
-            title="Fit board"
+            title="Fit board (F)"
+            aria-keyshortcuts="F"
             onClick={handlers.onFit}
           >
             <Focus />
@@ -209,7 +213,8 @@ function CanvasTools({
           <button
             type="button"
             aria-label="Show grid"
-            title="Show grid"
+            title="Show grid (G)"
+            aria-keyshortcuts="G"
             aria-pressed={viewport.grid}
             onClick={handlers.onGrid}
           >
@@ -237,40 +242,14 @@ function CanvasTools({
               <Magnet />
             </button>
           )}
-          <button
-            type="button"
-            aria-label="Show outlines"
-            title="Show outlines"
-            aria-pressed={viewport.showOutlines}
-            onClick={handlers.onOutlines}
-          >
-            <Layers2 />
-          </button>
         </div>
       </div>
-      {viewport.showOutlines && (
-        <div className="canvas-layer">
-          <Layers2 size={15} aria-hidden="true" />
-          <select
-            aria-label="Board outline"
-            value={outline ?? ''}
-            onChange={handlers.onOutline}
-            disabled={board.outlines.isEmpty()}
-          >
-            {board.outlines.isEmpty() && <option value="">No outlines</option>}
-            {board.outlines.keySeq().map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       <div className="canvas-zoom" role="toolbar" aria-label="Canvas zoom">
         <button
           type="button"
           aria-label="Zoom out"
-          title="Zoom out"
+          title="Zoom out (-)"
+          aria-keyshortcuts="-"
           data-factor={1 / 1.2}
           onClick={handlers.onZoom}
         >
@@ -282,7 +261,8 @@ function CanvasTools({
         <button
           type="button"
           aria-label="Zoom in"
-          title="Zoom in"
+          title="Zoom in (+)"
+          aria-keyshortcuts="+"
           data-factor={1.2}
           onClick={handlers.onZoom}
         >
@@ -290,19 +270,6 @@ function CanvasTools({
         </button>
       </div>
     </>
-  )
-}
-
-function Outline({
-  board,
-  viewport,
-}: Readonly<{ board: Board; viewport: Viewport }>) {
-  if (!viewport.showOutlines) return null
-  const path = board.outlines.get(viewport.outline) ?? board.outlines.first()
-  return (
-    path && (
-      <path data-board-outline="true" className="board-outline" d={path} />
-    )
   )
 }
 
@@ -358,12 +325,14 @@ function BoardKeys({
   selected,
   viewport,
   area,
+  hidden,
 }: Pick<
   Props,
-  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport'
+  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden'
 >) {
   const drag = viewport.drag?.kind === 'pan' ? undefined : viewport.drag
-  const picked = selectedKeys(board, selection)
+  const keys = board.keys.filter((key) => !keyHidden(hidden, key, board))
+  const picked = selectedKeys(board, selection).filter((key) => !keyHidden(hidden, key, board))
   const pivot = keysFrame(picked)
   const editable = editableKeys(board.keys)
     .map((key) => key.name)
@@ -379,7 +348,7 @@ function BoardKeys({
       : selection.map((path) => path[1]).toSet()
   return (
     <>
-      {board.keys.map((key) => {
+      {keys.map((key) => {
         const displayOnly = !editable.has(key.name)
         const chosen = !displayOnly && points && names.has(key.name)
         const dimmed =
@@ -562,7 +531,9 @@ export function Canvas({
   gridOrigin,
   grid,
   gridControls,
+  scene,
   children,
+  hidden,
   board,
   selected,
   viewport,
@@ -589,7 +560,7 @@ export function Canvas({
         <svg
           {...capture}
           className="board-drawing"
-          aria-label="Keyboard layout"
+          aria-label="Board layout"
           role="group"
           viewBox={viewBox}
           ref={handlers.wheelRef}
@@ -620,22 +591,24 @@ export function Canvas({
               grid={grid}
             />
           )}
-          <Outline board={board} viewport={viewport} />
-          <BoardKeys
-            focus={focus}
-            area={area}
-            selection={selection}
-            board={board}
-            selected={area ? undefined : selected}
-            viewport={viewport}
-          />
+          <g data-scene-bounds="true">
+            <g className="canvas-scene">{scene}</g>
+            <BoardKeys
+              focus={focus}
+              area={area}
+              selection={selection}
+              board={board}
+              selected={selected}
+              viewport={viewport}
+              hidden={hidden}
+            />
+          </g>
           <g className="overlay">{children}</g>
         </svg>
-        {board.keys.isEmpty() && board.outlines.isEmpty() && (
-          <p className="canvas-empty">No keys in this configuration</p>
+        {board.keys.isEmpty() && board.outlines.isEmpty() && !board.pcb.length && !board.shapes.cases.length && (
+          <p className="canvas-empty">No geometry in this configuration</p>
         )}
         <CanvasTools
-          board={board}
           viewport={viewport}
           handlers={handlers}
           grid={grid}

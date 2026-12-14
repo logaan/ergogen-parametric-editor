@@ -1,6 +1,8 @@
+import type { Set } from 'immutable'
 import { Check, PenTool, X } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { shapeHandlers } from '../controllers/shapes'
+import { isHidden } from '../models/visibility'
 import { ShapesCase } from './ShapesCase'
 import { ShapesOutline } from './ShapesOutline'
 import './shapes.css'
@@ -29,14 +31,15 @@ function Sketch({ tool }: Pick<Props, 'tool'>) {
   )
 }
 
-export function Shapes(props: Props) {
-  const { handlers, path, tool } = props
-  const drawing = tool.action === 'draw-polygon'
-  if (path[0] !== 'outlines' && path[0] !== 'cases' && !drawing) return null
+type SceneProps = Props & { hidden: Set<string>; editing: boolean }
+
+export function Shapes(props: SceneProps & { area: 'outlines' | 'cases'; handles?: boolean }) {
+  const { handlers, area, handles, editing } = props
+  if (handles && !editing) return null
   return (
     <g
       className="shape-canvas-layer"
-      data-drawing={drawing}
+      data-scene-layer={handles ? undefined : area}
       onPointerDown={handlers.onPointerDown}
       onPointerMove={handlers.onPointerMove}
       onPointerUp={handlers.onPointerUp}
@@ -44,25 +47,29 @@ export function Shapes(props: Props) {
       onLostPointerCapture={handlers.onPointerCancel}
       onKeyDown={handlers.onKeyDown}
     >
-      <g data-tool-bounds="true">
-        {path[0] === 'cases' ? (
-          <ShapesCase {...props} />
-        ) : (
-          <ShapesOutline {...props} />
-        )}
-      </g>
-      {drawing && (
-        <>
-          <rect
-            className="shape-sketch-target"
-            x={-1000000}
-            y={-1000000}
-            width={2000000}
-            height={2000000}
-          />
-          <Sketch tool={tool} />
-        </>
-      )}
+      {area === 'cases' ? <ShapesCase {...props} /> : <ShapesOutline {...props} />}
+    </g>
+  )
+}
+
+export function ShapeSketch({ handlers, hidden, editing, tool }: SceneProps) {
+  if (!editing || tool.action !== 'draw-polygon' || isHidden(hidden, tool.path))
+    return null
+  return (
+    <g
+      className="shape-canvas-layer"
+      data-drawing="true"
+      onPointerDown={handlers.onPointerDown}
+      onKeyDown={handlers.onKeyDown}
+    >
+      <rect
+        className="shape-sketch-target"
+        x={-1000000}
+        y={-1000000}
+        width={2000000}
+        height={2000000}
+      />
+      <Sketch tool={tool} />
     </g>
   )
 }
@@ -73,13 +80,15 @@ export function ShapeTools({ path, tool, handlers }: Props) {
       <div className="shape-toolbar" onKeyDown={handlers.onKeyDown}>
         <button
           type="button"
+          title="Finish polygon (Enter)"
+          aria-keyshortcuts="Enter"
           onClick={handlers.onFinish}
           disabled={tool.vertices.size < 3}
         >
           <Check />
           Finish polygon
         </button>
-        <button type="button" onClick={handlers.onCancel}>
+        <button type="button" title="Cancel polygon (Escape)" aria-keyshortcuts="Escape" onClick={handlers.onCancel}>
           <X />
           Cancel
         </button>
@@ -91,7 +100,7 @@ export function ShapeTools({ path, tool, handlers }: Props) {
     )
   if (path[0] !== 'outlines') return null
   return (
-    <button type="button" onClick={handlers.onDraw}>
+    <button type="button" title="Draw polygon (D)" aria-keyshortcuts="D" onClick={handlers.onDraw}>
       <PenTool />
       Draw polygon
     </button>

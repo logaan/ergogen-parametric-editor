@@ -1,7 +1,7 @@
 import { List, OrderedMap } from 'immutable'
 import type { ChangeEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
-  editFootprint, groupPath, isFootprintPath, pcbGroupChanges,
+  editFootprint, groupPath, isFootprintPath, pcbGroupChanges, pcbOutlinePath,
   placeFootprint, placeFootprintAction, type PcbFootprint, type PcbPose,
 } from '../models/pcb'
 import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
@@ -57,6 +57,10 @@ function outlineTarget(event: PcbPointerEvent | KeyboardEvent<SVGGElement>) {
   return (event.target as Element).closest<SVGElement>('[data-pcb-edge]')?.dataset.pcbEdge
 }
 
+function boardTarget(event: PcbPointerEvent | KeyboardEvent<SVGGElement>) {
+  return (event.target as Element).closest<SVGElement>('[data-pcb-name]')?.dataset.pcbName
+}
+
 export function canPlaceFootprint(config: ToolProps['config'], path: Path) {
   const group = path.slice(0, 4)
   if (!isFootprintPath(group) || !config.hasIn(group) || config.hasIn([...group, 'adjust'])) return false
@@ -75,7 +79,10 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
 
   function selectFootprint(event: PcbPointerEvent | KeyboardEvent<SVGGElement>) {
     const target = footprintTarget(event)
-    const footprint = pcb?.footprints.find(candidate => candidate.group === target?.footprintGroup && candidate.index === Number(target.footprintIndex))
+    const name = boardTarget(event)
+    if (!target || name === undefined) return
+    const activeBoard = board.pcb.find(candidate => candidate.name === name)
+    const footprint = activeBoard?.footprints.find(candidate => candidate.group === target.footprintGroup && candidate.index === Number(target.footprintIndex))
     if (!footprint) return
     const nextPath = groupPath(config, name, footprint.group)
     if (!config.hasIn(nextPath)) return
@@ -84,10 +91,9 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
 
   function selectOutline(event: PcbPointerEvent | KeyboardEvent<SVGGElement>) {
     const key = outlineTarget(event)
-    if (key === undefined) return
-    const parent = ['pcbs', name, 'outlines']
-    const index = OrderedMap.isOrderedMap(config.getIn(parent)) ? key : Number(key)
-    const nextPath = [...parent, index]
+    const name = boardTarget(event)
+    if (key === undefined || name === undefined) return
+    const nextPath = pcbOutlinePath(config, name, key)
     if (!config.hasIn(nextPath)) return
     event.stopPropagation()
     choose(nextPath)
@@ -103,6 +109,8 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
   }
 
   function footprintsFor(primary: PcbFootprint, primaryPath: Path) {
+    const name = String(primaryPath[1])
+    const pcb = board.pcb.find(candidate => candidate.name === name)
     const paths = focused(tool.selection, primaryPath)
     const groups = paths
       .filter(path => isFootprintPath(path) && path[1] === name)
@@ -114,6 +122,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
   }
 
   function updateGroups(delta: OrderedMap<string, PcbPose>, destination: Path) {
+    const name = String(destination[1])
     const next = delta.reduce((current, change, group) => editFootprint(current, groupPath(current, name, group), change), config)
     if (next !== config) commit(next, destination)
   }

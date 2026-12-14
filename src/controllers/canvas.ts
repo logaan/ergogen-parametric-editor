@@ -1,6 +1,5 @@
 import { Record } from 'immutable'
 import type {
-  ChangeEvent,
   Dispatch,
   KeyboardEvent,
   MouseEvent,
@@ -13,7 +12,6 @@ import { add, rotate } from '../models/shapes'
 import {
   corners,
   keysFrame,
-  mergeFrames,
   moveKey,
   padFrame,
   resizeKey,
@@ -52,8 +50,6 @@ type ViewportState = {
   zoom: number
   mode: 'select' | 'pan'
   grid: boolean
-  showOutlines: boolean
-  outline: string
   drag?: PanDrag | KeyDrag
   tap?: KeyTap
   lastTap?: LastTap
@@ -66,8 +62,6 @@ const createViewport = Record<ViewportState>({
   zoom: 1,
   mode: 'select',
   grid: true,
-  showOutlines: false,
-  outline: '',
   drag: undefined,
   tap: undefined,
   lastTap: undefined,
@@ -235,14 +229,12 @@ function zoomViewport(
   })
 }
 
-function outlineFrame(button: Element): Frame | undefined {
-  const outline = button
+function sceneFrame(button: Element): Frame | undefined {
+  const scene = button
     .closest('.board-canvas')
-    ?.querySelector<SVGGraphicsElement>(
-      '[data-tool-bounds], [data-board-outline]',
-    )
-  if (!outline) return
-  const { x, y, width, height } = outline.getBBox()
+    ?.querySelector<SVGGraphicsElement>('[data-scene-bounds]')
+  if (!scene) return
+  const { x, y, width, height } = scene.getBBox()
   if (!width && !height) return
   return { x: x + width / 2, y: -y - height / 2, width, height }
 }
@@ -413,11 +405,8 @@ export function canvasHandlers(
   }
 
   function fit(button: Element) {
-    const keys = keysFrame(board.keys)
-    const outline = outlineFrame(button)
-    const frame = outline
-      ? padFrame(keys ? mergeFrames(keys, outline) : outline)
-      : undefined
+    const bounds = sceneFrame(button)
+    const frame = bounds && padFrame(bounds)
     setViewport((state) =>
       state.merge({ frame, offset: zero, zoom: 1, drag: undefined }),
     )
@@ -428,15 +417,6 @@ export function canvasHandlers(
   }
   function onGrid() {
     setViewport((state) => state.set('grid', !state.grid))
-  }
-
-  function onOutlines() {
-    setViewport((state) => state.set('showOutlines', !state.showOutlines))
-  }
-
-  function onOutline(event: ChangeEvent<HTMLSelectElement>) {
-    const outline = event.currentTarget.value
-    setViewport((state) => state.set('outline', outline))
   }
 
   function freezeFrame() {
@@ -465,8 +445,6 @@ export function canvasHandlers(
     onZoom,
     onFit,
     onGrid,
-    onOutlines,
-    onOutline,
   }
 }
 

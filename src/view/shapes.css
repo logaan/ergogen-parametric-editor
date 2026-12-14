@@ -21,10 +21,10 @@
 }
 
 .shape-part {
-  fill: transparent;
+  fill: none;
   stroke: #53838054;
   stroke-width: 5px;
-  pointer-events: visiblePainted;
+  pointer-events: visibleStroke;
   cursor: move;
   fill-rule: evenodd;
 }
