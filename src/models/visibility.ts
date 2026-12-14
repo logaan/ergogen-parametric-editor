@@ -1,6 +1,7 @@
-import type { List, Set } from 'immutable'
+import { Set, type List } from 'immutable'
 import { keyPath, type Board, type Key } from './design'
 import type { Path } from './tree'
+import { groupKeys } from './points'
 
 function hiddenAncestor(hidden: Set<string>, path: Path) {
   return path.some((_, index) =>
@@ -49,4 +50,33 @@ export function visibleHits(
     const key = board.keys.find((key) => key.name === path[1])
     return key !== undefined && keyHidden(hidden, key, board)
   })
+}
+
+export function selectionAfterVisibility(
+  board: Board,
+  paths: List<Path>,
+  layers: List<Path>,
+  before: Set<string>,
+  after: Set<string>,
+) {
+  const affected = layers.flatMap((layer) => {
+    if (layer[0] !== 'points' || layer.at(-1) === 'mirror') return []
+    const members = groupKeys(board, layer)
+    if (
+      !members.some(
+        (key) => keyHidden(after, key, board) && !keyHidden(before, key, board),
+      )
+    )
+      return []
+    return [{ layer, members }]
+  })
+  const removedLayers = Set(affected.map(({ layer }) => JSON.stringify(layer)))
+  const removedKeys = Set(
+    affected.flatMap(({ members }) => members.map(({ name }) => name)),
+  )
+  return visibleHits(board, paths, after).filterNot((path) =>
+    path[0] === 'keys'
+      ? removedKeys.has(String(path[1]))
+      : removedLayers.has(JSON.stringify(path)),
+  )
 }

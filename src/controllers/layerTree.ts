@@ -17,7 +17,11 @@ import {
 } from '../models/layerTree'
 import { ascend } from '../models/hierarchy'
 import type { Path } from '../models/tree'
-import { isHidden, visibleHits } from '../models/visibility'
+import {
+  isHidden,
+  selectionAfterVisibility,
+  visibleHits,
+} from '../models/visibility'
 import type { editorHandlers } from './editor'
 
 const tree = Record({
@@ -88,11 +92,8 @@ export function treeHandlers(
   update: Update,
 ) {
   const { tool, config, board } = editor.tools
-  const selection = layerSelection(
-    board,
-    visibleHits(board, tool.selection, state.hidden),
-    tool.focus,
-  )
+  const semanticSelection = layerSelection(board, tool.selection, tool.focus)
+  const selection = visibleHits(board, semanticSelection, state.hidden)
   const current = expandSelection(state, selection)
   const rows = treeRows(
     config,
@@ -128,7 +129,13 @@ export function treeHandlers(
     const hidden = current.hidden.has(id)
       ? current.hidden.remove(id)
       : current.hidden.add(id)
-    const remaining = visibleHits(board, tool.selection, hidden)
+    const remaining = selectionAfterVisibility(
+      board,
+      tool.selection,
+      semanticSelection,
+      current.hidden,
+      hidden,
+    )
     const focus = visibleFocus(hidden, tool.focus)
     const selectedLayer = layerPath(tool.path)
     const active = visibleParent(hidden, selectedLayer)

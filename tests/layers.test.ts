@@ -344,4 +344,35 @@ describe('Layer visibility', () => {
     expect(state.tool.focus).toEqual([])
     expect(state.tool.selection.isEmpty()).toBe(true)
   })
+
+  it('preserves complete semantic groups and clears one when a member is hidden', async () => {
+    const board = await layout()
+    const marker = board.keys.find((key) => key.zone === 'marker')!
+    const markerSelection = ['keys', marker.name]
+    const selection = List<Path>([
+      ['keys', 'matrix_main_top'],
+      ['keys', 'matrix_main_home'],
+      markerSelection,
+    ])
+    let state = initialEditor.merge({
+      current: { ...initialEditor.current, config: source, board },
+      tool: initialEditor.tool.set('selection', selection),
+    })
+    const editor = editorHandlers(
+      state,
+      (next) => {
+        state = typeof next === 'function' ? next(state) : next
+      },
+      () => {},
+    )
+    const partlyHidden = initialTree.set('hidden', Set([JSON.stringify(home)]))
+    expect(
+      treeHandlers(editor, partlyHidden, () => {}).selection.toArray(),
+    ).toEqual([zone, ['points', 'zones', 'marker']])
+    const handlers = treeHandlers(editor, initialTree, () => {})
+    handlers.toggleVisibility({
+      currentTarget: { dataset: { path: JSON.stringify(home) } },
+    } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
+    expect(state.tool.selection.toArray()).toEqual([markerSelection])
+  })
 })
