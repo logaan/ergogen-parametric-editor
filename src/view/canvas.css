@@ -67,6 +67,11 @@
   cursor: move;
 }
 
+.board-drawing[data-flipped]:has(.pcb-footprint)
+  .board-key:not([aria-pressed='true'], :focus-visible) {
+  opacity: 0.45;
+}
+
 .board-key[data-display-only] {
   pointer-events: none;
 }
@@ -144,11 +149,13 @@
   cursor: nesw-resize;
 }
 
-:where(.board-drawing[data-flipped]) .key-resize:is([data-handle='northwest'], [data-handle='southeast']) {
+:where(.board-drawing[data-flipped])
+  .key-resize:is([data-handle='northwest'], [data-handle='southeast']) {
   cursor: nesw-resize;
 }
 
-:where(.board-drawing[data-flipped]) .key-resize:is([data-handle='northeast'], [data-handle='southwest']) {
+:where(.board-drawing[data-flipped])
+  .key-resize:is([data-handle='northeast'], [data-handle='southwest']) {
   cursor: nwse-resize;
 }
 

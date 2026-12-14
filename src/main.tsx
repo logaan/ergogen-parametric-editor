@@ -147,11 +147,12 @@ function App() {
     ...active,
     properties: propertiesHandlers(active),
     points: pointsHandlers(active),
-    pcb: pcbHandlers(tools),
+    pcb: pcbHandlers(tools, viewport.flipped),
     shapes: shapeHandlers(tools),
   }
   const scene = {
     ...workspace,
+    flipped: viewport.flipped,
     hidden: tree.hidden,
     editing: viewport.mode === 'select',
   }

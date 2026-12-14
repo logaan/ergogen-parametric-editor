@@ -7,6 +7,7 @@ import {
   Rotate3D,
   Settings2,
 } from 'lucide-react'
+import { flipShortcut } from '../controllers/actions'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
 import type { gridHandlers } from '../controllers/grid'
 import { editableKeys, type Board, type Key } from '../models/design'
@@ -204,8 +205,8 @@ function CanvasTools({
         type="button"
         className="canvas-flip"
         aria-label="Flip board"
-        title={viewport.flipped ? 'View front of board (Shift+F)' : 'View back of board (Shift+F)'}
-        aria-keyshortcuts="Shift+F"
+        title={`View ${viewport.flipped ? 'front' : 'back'} of board (${flipShortcut})`}
+        aria-keyshortcuts={flipShortcut}
         aria-pressed={viewport.flipped}
         onClick={handlers.onFlip}
       >

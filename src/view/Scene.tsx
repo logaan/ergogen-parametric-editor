@@ -8,16 +8,19 @@ import { Shapes, ShapeSketch } from './Shapes'
 type Props = ToolProps & {
   hidden: Set<string>
   editing: boolean
+  flipped: boolean
   shapes: ReturnType<typeof shapeHandlers>
   pcb: ReturnType<typeof pcbHandlers>
 }
 
-export function Scene(props: Props) {
+export function Scene(props: Props & { handles?: boolean }) {
+  const pcb = <Pcb {...props} handlers={props.pcb} />
   return (
     <>
-      <Shapes {...props} area="cases" handlers={props.shapes} />
-      <Pcb {...props} handlers={props.pcb} />
-      <Shapes {...props} area="outlines" handlers={props.shapes} />
+      <Shapes {...props} handlers={props.shapes} area="cases" />
+      {!props.flipped && pcb}
+      <Shapes {...props} handlers={props.shapes} area="outlines" />
+      {props.flipped && pcb}
     </>
   )
 }
@@ -25,9 +28,7 @@ export function Scene(props: Props) {
 export function SceneActions(props: Props) {
   return (
     <>
-      <Shapes {...props} area="cases" handlers={props.shapes} handles />
-      <Pcb {...props} handlers={props.pcb} handles />
-      <Shapes {...props} area="outlines" handlers={props.shapes} handles />
+      <Scene {...props} handles />
       <PcbPlacement {...props} handlers={props.pcb} />
       <ShapeSketch {...props} handlers={props.shapes} />
     </>
