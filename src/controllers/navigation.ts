@@ -1,4 +1,4 @@
-import { Map, Record } from 'immutable'
+import { List, Map, OrderedMap, Record } from 'immutable'
 import type { Dispatch, MouseEvent, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type { Action } from './commands'
@@ -21,11 +21,14 @@ const hashes: { [K in Screen]: string } = {
   help: '#shortcuts',
   search: '#search',
 }
+const addHash = '#add-keyboard'
 type Proceed = () => void
 const session = Record({
   screen: 'home' as Screen,
+  adding: false,
   editor: initialEditor,
   id: '',
+  ids: List<string>(),
   saved: Map<string, Editor>(),
   opened: false,
   proceed: undefined as Proceed | undefined,
@@ -47,8 +50,15 @@ export function startSession() {
 
 function save(current: Session) {
   if (!current.id) return current.saved
-  const editor = current.editor.merge({ pending: null, error: '' })
-  return current.saved.set(current.id, editor)
+  const { editor } = current
+  const pending = editor.pending?.opened ? null : editor.pending
+  return current.saved.set(current.id, editor.merge({ pending, error: '' }))
+}
+
+export function openEditors(current: Session): OrderedMap<string, Editor> {
+  return OrderedMap(current.ids.map((id) =>
+    [id, id === current.id ? current.editor : current.saved.get(id)!] as const,
+  ))
 }
 
 function sameSelection(previous: Editor, next: Editor) {
@@ -95,26 +105,49 @@ export function updateEditor(
   return current.merge({
     editor,
     id,
+    ids: openingIds(current, id),
     saved: save(current),
     opened: true,
+    adding: false,
     proceed: undefined,
   })
 }
 
+function openingIds(current: Session, id: string) {
+  if (current.adding || current.ids.isEmpty()) return current.ids.push(id)
+  return current.ids.set(current.ids.indexOf(current.id), id)
+}
+
+function activateBoard(current: Session, id: string) {
+  const editor = current.saved.get(id)
+  if (!editor || current.id === id) return current
+  return current.merge({ id, editor, saved: save(current), proceed: undefined })
+}
+
+function closeBoard(current: Session, id: string) {
+  const index = current.ids.indexOf(id)
+  if (index === -1 || current.ids.size === 1) return current
+  const ids = current.ids.delete(index)
+  const next = current.id === id
+    ? activateBoard(current, ids.get(index) ?? ids.last()!)
+    : current
+  return next.merge({ ids, saved: next.saved.delete(id), proceed: undefined })
+}
+
 export function restore(current: Session, hash: string, id: string) {
-  const previous = current.saved.get(id)
-  const next =
-    previous && id !== current.id
-      ? current.merge({
-          id,
-          editor: previous,
-          saved: save(current),
-          proceed: undefined,
-        })
-      : current
+  const canActivate = current.ids.includes(id) || current.ids.size === 1
+  const active = canActivate ? activateBoard(current, id) : current
+  const next = active.id && !active.ids.includes(active.id)
+    ? active.set('ids', List([active.id]))
+    : active
+  return restoreScreen(next, hash)
+}
+
+function restoreScreen(next: Session, hash: string) {
   const screen = fromHash(hash, !!next.id)
   return next.merge({
     screen,
+    adding: hash === addHash && !!next.id,
     proceed: undefined,
     opened: false,
     editor: next.editor.pending?.opened
@@ -123,30 +156,31 @@ export function restore(current: Session, hash: string, id: string) {
   })
 }
 
-function write(screen: Screen, id: string, replace = false) {
-  const from = replace ? undefined : location.hash
+function write(hash: string, id: string, replace = false) {
+  const from = replace ? history.state?.from : location.hash
   history[replace ? 'replaceState' : 'pushState'](
     { id, from },
     '',
-    hashes[screen],
+    hash,
   )
 }
 
 export function syncPage(current: Session, set: SetSession, reset: () => void) {
-  const { screen, id } = current
+  const { screen, id, adding } = current
   if (current.opened) {
-    write('editor', id)
+    write(hashes.editor, id)
     window.scrollTo(0, 0)
-    reset()
+    if (current.ids.size === 1) reset()
     set((value) => value.merge({ screen: 'editor', opened: false }))
     return
   }
-  if (location.hash !== hashes[screen] || history.state?.id !== id)
-    write(screen, id, true)
+  const hash = adding ? addHash : hashes[screen]
+  if (location.hash !== hash || history.state?.id !== id) write(hash, id, true)
   document.title = titles[screen] + ' · Ergogen Studio'
   function pop() {
     const destination = history.state?.id
-    if (destination !== id) reset()
+    if (destination !== id && current.ids.size === 1 && current.saved.has(destination))
+      reset()
     set((value) => restore(value, location.hash, destination))
   }
   window.addEventListener('popstate', pop)
@@ -154,11 +188,12 @@ export function syncPage(current: Session, set: SetSession, reset: () => void) {
 }
 
 export function navigation(current: Session, set: SetSession) {
-  const { id, screen, proceed } = current
-  function go(target: Screen, replace = false) {
-    if (target === screen) return
-    write(target, id, replace)
-    set((value) => value.merge({ screen: target, proceed: undefined }))
+  const { id, screen, proceed, adding } = current
+  function go(target: Screen, replace = false, add = false) {
+    if (target === screen && adding === add) return
+    const hash = add ? addHash : hashes[target]
+    write(hash, id, replace)
+    set((value) => restoreScreen(value, hash))
     window.scrollTo(0, 0)
   }
   function onHome(event?: MouseEvent<HTMLAnchorElement>) {
@@ -167,7 +202,7 @@ export function navigation(current: Session, set: SetSession) {
     go('home')
   }
   function onOpen() {
-    flushSync(() => go('home'))
+    flushSync(() => go('home', false, adding))
     document.querySelector<HTMLInputElement>('.gallery-upload input')?.click()
   }
   function back() {
@@ -201,10 +236,22 @@ export function navigation(current: Session, set: SetSession) {
   }
   const update: Dispatch<SetStateAction<Editor>> = (action) => {
     const nextId = current.editor.pending?.opened ? crypto.randomUUID() : id
-    set((value) => updateEditor(value, action, nextId))
+    set((value) => {
+      if (value.id !== id || (adding && !value.adding)) return value
+      return updateEditor(value, action, nextId)
+    })
+  }
+  function updateBoard(id: string, action: SetStateAction<Editor>) {
+    set((value) => value.id === id ? updateEditor(value, action, id) : value)
   }
   return {
     update,
+    updateBoard,
+    addAnother: () => { if (id) go('home', false, true) },
+    activate: (id: string) => set((value) =>
+      value.ids.includes(id) ? activateBoard(value, id) : value,
+    ),
+    closeBoard: (id: string) => set((value) => closeBoard(value, id)),
     resume,
     available,
     back,

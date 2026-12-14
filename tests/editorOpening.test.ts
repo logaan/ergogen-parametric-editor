@@ -17,7 +17,7 @@ const tool = initialEditor.tool.merge({
   edits: read(draft),
 })
 
-function editor(initial: Editor, confirm = true) {
+function editor(initial: Editor, confirm = true, adding = false) {
   let state = initial
   const confirmDiscard = vi.fn<(proceed: () => void) => void>()
   const resetView = vi.fn()
@@ -27,7 +27,7 @@ function editor(initial: Editor, confirm = true) {
   return {
     get state() { return state },
     get handlers() {
-      return editorHandlers(state, update, resetView, confirm ? confirmDiscard : undefined)
+      return editorHandlers(state, update, resetView, confirm ? confirmDiscard : undefined, adding)
     },
     update,
     confirmDiscard,
@@ -89,6 +89,18 @@ describe('opening a design', () => {
     expect(app.state.draft).toBe(draft)
     expect(app.state.error).toBe('Ergogen rejected the configuration')
     expect(app.resetView).not.toHaveBeenCalled()
+  })
+
+  it('loads an additional design without asking to discard an existing draft', () => {
+    const app = editor(pendingEdit(), true, true)
+    app.handlers.open('Additional', replacement)
+    expect(app.confirmDiscard).not.toHaveBeenCalled()
+    expect(app.state.pending?.opened).toBe(true)
+    render(app, { error: 'Ergogen rejected the configuration' })
+    expect(app.state.current).toBe(original)
+    expect(app.state.draft).toBe(draft)
+    expect(app.state.tool).toBe(tool)
+    expect(app.state.error).toBe('Ergogen rejected the configuration')
   })
 
   it('replaces the original, selection, drafts, and history only after a successful render', async () => {

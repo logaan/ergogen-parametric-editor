@@ -296,6 +296,7 @@ export function editorHandlers(
   update: Update,
   resetView: () => void,
   requestDiscard?: (proceed: () => void) => void,
+  adding = false,
 ) {
   const { current } = state
   const { draft, path, source, targets } = inspection(state)
@@ -319,7 +320,9 @@ export function editorHandlers(
   function open(name: string, text: string) {
     try {
       const config = read(text)
-      accept(() => patch({ pending: { config, name, opened: true }, error: '' }), true)
+      const load = () => patch({ pending: { config, name, opened: true }, error: '' })
+      if (adding) load()
+      else accept(load, true)
     } catch (error) {
       fail(error)
     }

@@ -5,6 +5,7 @@ import type { Action } from '../src/controllers/commands'
 import {
   fromHash,
   navigation,
+  openEditors,
   restore,
   startSession,
   syncPage,
@@ -57,6 +58,18 @@ function open(current: Session, id: string, name: string) {
   )
 }
 
+function app(initial: Session) {
+  let current = initial
+  const set = (action: SetStateAction<Session>) => {
+    current = typeof action === 'function' ? action(current) : action
+  }
+  return {
+    get current() { return current },
+    get pages() { return navigation(current, set) },
+    set,
+  }
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('page navigation', () => {
@@ -93,6 +106,72 @@ describe('page navigation', () => {
     const forward = restore(back, '#editor', 'second')
     expect(forward.editor.current.name).toBe('Second')
     expect(forward.editor.draft).toBe('meta.name: Second draft')
+  })
+
+  it('adds boards in order, preserving separate drafts and histories when switching', () => {
+    const mock = browser('#editor')
+    const first = open(startSession(), 'first', 'First').merge({ opened: false, screen: 'editor' })
+    const session = app(first.set('editor', first.editor.merge({
+      draft: 'meta.name: First draft',
+      past: first.editor.past.push(first.editor.current),
+    })))
+    session.pages.addAnother()
+    expect(session.current.screen).toBe('home')
+    expect(session.current.adding).toBe(true)
+    expect(mock.location.hash).toBe('#add-keyboard')
+    expect(mock.history.state).toEqual({ id: 'first', from: '#editor' })
+    session.set(open(session.current, 'second', 'Second'))
+    const reset = vi.fn()
+    syncPage(session.current, session.set, reset)
+    expect(reset).not.toHaveBeenCalled()
+    expect(session.current.adding).toBe(false)
+    expect(openEditors(session.current).keySeq().toArray()).toEqual(['first', 'second'])
+    expect(session.current.editor.current.name).toBe('Second')
+    session.pages.activate('first')
+    session.pages.updateBoard('first', (editor) => editor.set('selected', 'key'))
+    expect(session.current.editor.draft).toBe('meta.name: First draft')
+    expect(session.current.editor.past.size).toBe(1)
+    expect(session.current.editor.selected).toBe('key')
+    expect(openEditors(session.current).get('second')?.current.name).toBe('Second')
+  })
+
+  it('cancels a pending addition on Back and restores the add route on Forward', () => {
+    browser('#editor')
+    const first = open(startSession(), 'first', 'First').merge({ opened: false, screen: 'editor' })
+    const session = app(first)
+    session.pages.addAnother()
+    session.pages.update((editor) => editor.set('pending', {
+      config: read('points.zones.matrix: {}'),
+      name: 'Second',
+      opened: true,
+    }))
+    const result = session.pages.update
+    session.set(restore(session.current, '#editor', 'first'))
+    result((editor) => editor.set('draft', 'stale upload'))
+    expect(session.current.editor.pending).toBeNull()
+    expect(session.current.editor.draft).toBeNull()
+    expect(session.current.adding).toBe(false)
+    session.set(restore(session.current, '#add-keyboard', 'first'))
+    expect(session.current.adding).toBe(true)
+    expect(session.current.ids.toArray()).toEqual(['first'])
+  })
+
+  it('replaces only the active board on ordinary Home and never restores a closed board', () => {
+    browser('#editor')
+    const first = open(startSession(), 'first', 'First').merge({ opened: false, screen: 'editor' })
+    const session = app(first)
+    session.pages.addAnother()
+    session.set(open(session.current, 'second', 'Second').merge({ opened: false, screen: 'editor' }))
+    session.pages.onHome()
+    session.set(open(session.current, 'third', 'Third').merge({ opened: false, screen: 'editor' }))
+    expect(session.current.ids.toArray()).toEqual(['first', 'third'])
+    session.pages.closeBoard('third')
+    expect(session.current.id).toBe('first')
+    expect(session.current.saved.has('third')).toBe(false)
+    session.set(restore(session.current, '#editor', 'third'))
+    expect(session.current.id).toBe('first')
+    session.pages.closeBoard('first')
+    expect(session.current.ids.toArray()).toEqual(['first'])
   })
 
   it('stores only routing data in browser history and starts without a board on reload', () => {
