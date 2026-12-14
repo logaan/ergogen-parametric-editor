@@ -71,8 +71,8 @@ function sameSelection(previous: Editor, next: Editor) {
 
 function anchorSelection(previous: Editor, next: Editor) {
   if (sameSelection(previous, next)) return next
-  const { selection, instance } = next.tool
-  const { x, y } = selectionAxes(next.current.board, selection, instance)
+  const { selection, instance, focus } = next.tool
+  const { x, y } = selectionAxes(next.current.board, selection, instance, focus)
   return next.set('gridOrigin', { x, y })
 }
 

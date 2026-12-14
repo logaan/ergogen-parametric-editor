@@ -100,7 +100,7 @@ function App() {
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
   const { tool } = handlers.tools
-  const pivot = selectionAxes(board, tool.selection, tool.instance)
+  const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
   const settings = { grid, angle: pivot.r, pivot, origin: state.gridOrigin }
   const area = tool.path[0]
   const showCrumbs = !area || area === 'points'
