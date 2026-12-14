@@ -420,6 +420,7 @@ function fileActions({
   dirty,
 }: Pick<Inputs, 'pages' | 'state' | 'handlers' | 'dirty'>) {
   const app = bind('File')
+  const download = state.current.bundle ? 'Download Ergogen bundle' : 'Download configuration'
   return [
     app('home', 'Home', 'Home', pages.onHome),
     app(
@@ -431,7 +432,7 @@ function fileActions({
     app('outputs', 'Generated files', undefined, pages.outputs),
     app(
       'save',
-      state.disk ? 'Save configuration' : 'Download configuration',
+      state.disk ? 'Save configuration' : download,
       'Mod+S',
       handlers.onDownload,
       dirty || state.saving || !!state.pending || state.current.board.keys.isEmpty(),

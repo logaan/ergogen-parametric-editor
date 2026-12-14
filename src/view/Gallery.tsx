@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import type { ChangeEventHandler, MouseEventHandler, ReactNode } from 'react'
 import { templateHash, templates } from '../models/templates'
+import { acceptedDesignFiles } from '../models/imports'
 import './gallery.css'
 
 const emptyTemplate = 'Empty YAML configuration'
@@ -48,6 +49,10 @@ type Props = Readonly<{
   adding?: boolean
   hasBoard: boolean
   pending: boolean
+  reading?: boolean
+  executableName?: string
+  onTrustImport?: () => void
+  onCancelImport?: () => void
   error: string
   confirmation?: ReactNode
 }>
@@ -108,14 +113,14 @@ function GalleryActions({
         </span>
         <span className="gallery-action-copy">
           <strong>Upload configuration</strong>
-          <small>Edit a copy and download your changes.</small>
+          <small>Upload YAML, JSON, JavaScript, or an Ergogen bundle.</small>
         </span>
         <ArrowRight className="gallery-arrow" aria-hidden="true" />
         <input
           type="file"
           aria-label="Upload configuration"
           title={uploadTitle}
-          accept=".yaml,.yml,.json"
+          accept={acceptedDesignFiles}
           onChange={onUpload}
           disabled={pending}
         />
@@ -137,12 +142,36 @@ function GalleryActions({
           <strong>Open configuration</strong>
           <small id="gallery-disk-description">
             {fileSupportError ||
-              'Save to the original file. Saving rewrites formatting and removes comments.'}
+              'Save to the original YAML or Ergogen JSON file. Other formats open as copies.'}
           </small>
         </span>
         <ArrowRight className="gallery-arrow" aria-hidden="true" />
       </button>
     </div>
+  )
+}
+
+function TrustImport({
+  executableName,
+  onTrustImport,
+  onCancelImport,
+}: Pick<Props, 'executableName' | 'onTrustImport' | 'onCancelImport'>) {
+  if (!executableName) return null
+  return (
+    <section className="discard-strip gallery-trust" aria-labelledby="import-trust-title">
+      <div className="discard-message">
+        <h2 id="import-trust-title">Run JavaScript from {executableName}?</h2>
+        <p>Continue only if you trust its source. Ergogen runs this code in an isolated worker.</p>
+      </div>
+      <div className="discard-actions">
+        <button type="button" title="Cancel and leave the current keyboard open" onClick={onCancelImport}>
+          Cancel import
+        </button>
+        <button type="button" className="discard-confirm" title="Trust this input and run its JavaScript" onClick={onTrustImport}>
+          Trust and open
+        </button>
+      </div>
+    </section>
   )
 }
 
@@ -155,10 +184,15 @@ export function Gallery({
   hasBoard,
   adding,
   pending,
+  reading,
+  executableName,
+  onTrustImport,
+  onCancelImport,
   error,
   confirmation,
 }: Props) {
-  const disabled = pending || !!confirmation
+  const loading = pending || reading
+  const disabled = !!(loading || confirmation || executableName)
   return (
     <div className="gallery">
       {confirmation ?? (
@@ -174,7 +208,7 @@ export function Gallery({
                 className="gallery-return"
                 title="Return to editor (Esc)"
                 onClick={onClose}
-                disabled={disabled}
+                disabled={pending || !!confirmation}
               >
                 <ArrowLeft aria-hidden="true" /> Return to editor
               </button>
@@ -197,7 +231,12 @@ export function Gallery({
             fileSupportError={fileSupportError}
             pending={disabled}
           />
-          {pending && (
+          <TrustImport
+            executableName={executableName}
+            onTrustImport={onTrustImport}
+            onCancelImport={onCancelImport}
+          />
+          {loading && !confirmation && (
             <p className="gallery-status" role="status">
               <LoaderCircle aria-hidden="true" /> Loading board…
             </p>

@@ -1,8 +1,8 @@
-import { generateOutputs } from './outputEngine'
+import { outputsRequest, type EngineRequest } from './engineRequests'
 
-self.onmessage = async ({ data }) => {
+self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
   try {
-    self.postMessage({ artifacts: await generateOutputs(data.config) })
+    if (data.kind === 'outputs') self.postMessage(await outputsRequest(data.input))
   } catch (error) {
     self.postMessage({ error: String(error) })
   }

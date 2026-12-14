@@ -99,6 +99,7 @@ function editorDisplay(state: Editor, confirming: boolean) {
     disableDownload: dirty || busy || state.current.board.keys.isEmpty(),
     saved: savedToDisk(state) && !dirty,
     diskName: state.disk?.handle.name,
+    bundleExtension: state.current.bundle?.extension,
   }
 }
 
@@ -258,7 +259,8 @@ function App() {
   const { editor: state, screen, id } = session
   const [outputs, setOutputs] = useState(initialOutputs)
   const appliedConfig = outputConfig(screen, state)
-  useEffect(() => loadOutputs(appliedConfig, setOutputs), [appliedConfig])
+  const bundle = state.current.bundle
+  useEffect(() => loadOutputs(appliedConfig, setOutputs, bundle), [appliedConfig, bundle])
   useEffect(
     () => cancelPanelResize(setSizes),
     [screen, keyboards.visible, details.visible],
@@ -271,6 +273,7 @@ function App() {
     dirty,
     disableDownload,
     diskName,
+    bundleExtension,
     saved,
     canvasSelection,
     showCrumbs,
@@ -301,7 +304,7 @@ function App() {
     )
   }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
-  useEffect(() => renderBoard(state.pending, update), [state.pending])
+  useEffect(() => renderBoard(state.pending, update, bundle), [state.pending, bundle])
   const handlers = editorHandlers(
     state,
     update,
@@ -463,6 +466,8 @@ function App() {
         adding={session.adding}
         hasBoard={!!id}
         pending={pending}
+        reading={!!state.reading}
+        executableName={state.importPrompt?.name}
         error={state.error}
         onClose={pages.resume}
       />
@@ -498,6 +503,7 @@ function App() {
           onOutputs={pages.outputs}
           name={name}
           diskName={diskName}
+          bundleExtension={bundleExtension}
           saving={state.saving}
           saveError={state.saveError}
           saved={saved}

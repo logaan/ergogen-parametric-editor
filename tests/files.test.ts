@@ -62,6 +62,8 @@ describe('Local configuration files', () => {
           accept: {
             'application/yaml': ['.yaml', '.yml'],
             'application/json': ['.json'],
+            'text/javascript': ['.js'],
+            'application/zip': ['.zip', '.ekb'],
           },
         },
       ],

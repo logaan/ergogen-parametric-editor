@@ -416,3 +416,21 @@
     animation: none;
   }
 }
+
+.gallery .gallery-trust {
+  margin-top: 14px;
+  padding-block: 10px;
+  border: 1px solid #ead4c4;
+  border-radius: 8px;
+}
+
+.gallery .gallery-trust h2 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 570px) {
+  .gallery .gallery-trust {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

@@ -34,8 +34,11 @@ import { samePath } from '../models/shapes'
 import { templateFromHash, templates } from '../models/templates'
 import { makeTool, type Tool, type ToolProps } from './tools'
 import { workspacePath, type Workspace } from '../models/objects'
-import { download, openFile, saveFile, type DiskFile } from './files'
-import type { Result } from './engine'
+import { downloadDesign, openFile, saveFile, type DiskFile } from './files'
+import { importDisk, importUpload } from './imports'
+import { runEngine } from './runEngine'
+import type { RenderReply } from './engineRequests'
+import { assetsFor, hasExecutableCode, type Bundle, type Source } from '../models/imports'
 import type { Scope } from './inspector'
 
 type Document = Readonly<{
@@ -44,6 +47,8 @@ type Document = Readonly<{
   next?: Tool
   opened?: boolean
   disk?: DiskFile
+  bundle?: Bundle
+  source?: Source
   selected?: string
   movement?: Vector
   targets?: List<Key>
@@ -67,6 +72,8 @@ export const initialEditor = Record({
   gridOrigin: { x: 0, y: 0 } as Vector,
   current: { config: OrderedMap(), name: '', board: empty } as Snapshot,
   pending: null as Document | null,
+  importPrompt: null as Document | null,
+  reading: null as object | null,
   past: List<Snapshot>(),
   future: List<Snapshot>(),
   selected: '',
@@ -180,7 +187,7 @@ function resolveSelection(state: Editor, doc: Document, current: Snapshot) {
 function completed(
   state: Editor,
   doc: Document,
-  result: Result & { corrected?: object },
+  result: RenderReply,
 ) {
   const board: Board = {
     keys: List(result.keys),
@@ -198,11 +205,13 @@ function completed(
       ? (ordered(result.corrected) as Config)
       : doc.config,
     board,
+    bundle: doc.opened ? doc.bundle : state.current.bundle,
   }
   if (doc.opened) {
+    const disk = result.converted ? undefined : doc.disk
     return state.merge({
-      disk: doc.disk,
-      savedConfig: doc.disk ? current.config : undefined,
+      disk,
+      savedConfig: disk ? current.config : undefined,
       saving: false,
       saveError: '',
       current,
@@ -229,7 +238,7 @@ function completed(
 
 function cleared(state: Editor, doc: Document) {
   return state.merge({
-    current: { config: doc.config, name: doc.name, board: empty },
+    current: { ...state.current, config: doc.config, name: doc.name, board: empty },
     pending: null,
     tool: doc.next?.path[0] === 'keyboard' ? doc.next : makeTool(),
     selected: '',
@@ -241,11 +250,8 @@ function cleared(state: Editor, doc: Document) {
   })
 }
 
-export function renderBoard(doc: Document | null, update: Update) {
+export function renderBoard(doc: Document | null, update: Update, bundle?: Bundle) {
   if (!doc) return
-  const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), {
-    type: 'module',
-  })
   const fail = (error: string) =>
     update((state) => {
       if (state.pending !== doc) return state
@@ -257,30 +263,25 @@ export function renderBoard(doc: Document | null, update: Update) {
         return cleared(state, doc)
       return state.merge({ pending: null, error })
     })
-  const timer = setTimeout(
-    () => fail('Rendering timed out. Check the configuration.'),
-    20000,
-  )
-  worker.onerror = (event) => fail(event.message || 'Unable to start Ergogen')
-  worker.onmessage = ({ data }: { data: Result | { error: string } }) => {
-    if ('error' in data) fail(data.error)
-    else
-      update((state) =>
-        state.pending === doc ? completed(state, doc, data) : state,
-      )
-  }
   const targets = doc.targets
-  const multiple = targets && targets.map((k) => k.zone).toSet().size > 1
-  worker.postMessage({
+  const multiple = targets && targets.map((key) => key.zone).toSet().size > 1
+  const input = {
     config: doc.config.toJS(),
+    source: doc.source,
+    assets: assetsFor(doc.opened ? doc.bundle : bundle),
     targets: multiple
       ? targets.map(({ name, x, y, r }) => ({ name, x, y, r })).toArray()
       : [],
-  })
-  return () => {
-    clearTimeout(timer)
-    worker.terminate()
   }
+  return runEngine<RenderReply>(
+    { kind: 'render', input },
+    () => new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' }),
+    (reply) => {
+      if ('error' in reply) fail(reply.error)
+      else update((state) => state.pending === doc ? completed(state, doc, reply) : state)
+    },
+    'Rendering timed out. Check the configuration and any custom JavaScript.',
+  )
 }
 
 export function inspection(state: Editor) {
@@ -349,7 +350,7 @@ export function editorHandlers(
   state: Editor,
   update: Update,
   resetView: () => void,
-  requestDiscard?: (proceed: () => void) => void,
+  requestDiscard?: (proceed: () => void, eligible?: (editor: Editor) => boolean) => void,
   adding = false,
   updateFile: Update = update,
 ) {
@@ -358,7 +359,7 @@ export function editorHandlers(
   const patch = (changes: Partial<ReturnType<Editor['toObject']>>) =>
     update((prev) => prev.merge(changes))
   const fail = (error: unknown) => patch({ error: String(error) })
-  function accept(proceed: () => void, preserveDraft = false) {
+  function accept(proceed: () => void, preserveDraft = false, eligible?: (editor: Editor) => boolean) {
     if (draft === source && !state.tool.edits) {
       proceed()
       return
@@ -370,7 +371,7 @@ export function editorHandlers(
         )
       }
       proceed()
-    })
+    }, eligible)
   }
   function open(name: string, text: string, disk?: DiskFile) {
     try {
@@ -380,6 +381,23 @@ export function editorHandlers(
       else accept(load, true)
     } catch (error) {
       fail(error)
+    }
+  }
+  async function readInput(load: () => Promise<Document | undefined>) {
+    const token = {}
+    const eligible = (editor: Editor) => editor.reading === token
+    const finish = (changes: Partial<ReturnType<Editor['toObject']>>) =>
+      update((editor) => eligible(editor) ? editor.merge({ reading: null, ...changes }) : editor)
+    patch({ reading: token, importPrompt: null, error: '' })
+    try {
+      const document = await load()
+      if (!document) return finish({})
+      const executable = hasExecutableCode(document.source, assetsFor(document.bundle))
+      const stage = () => finish(executable ? { importPrompt: document } : { pending: document })
+      if (adding) stage()
+      else accept(stage, true, eligible)
+    } catch (error) {
+      finish({ error: String(error) })
     }
   }
   const { tool } = state
@@ -586,19 +604,19 @@ export function editorHandlers(
         fail(error)
       }
     },
-    async onOpenFile() {
-      try {
-        const disk = await openFile()
-        if (disk) open(disk.handle.name.replace(/\.(ya?ml|json)$/i, ''), disk.text, disk)
-      } catch (error) {
-        fail(error)
-      }
+    onOpenFile: () => readInput(async () => {
+      const file = await openFile()
+      if (file) return importDisk(file)
+    }),
+    onTrustImport() {
+      if (state.importPrompt) patch({ pending: state.importPrompt, importPrompt: null })
     },
+    onCancelImport: () => patch({ importPrompt: null }),
     onDownload() {
       if (state.disk) return writeBoard(state, updateFile)
-      download(current.name, current.config)
+      return downloadDesign(current.name, current.config, current.bundle).catch(fail)
     },
-    downloadCopy: () => download(current.name, current.config),
+    downloadCopy: () => downloadDesign(current.name, current.config, current.bundle).catch(fail),
     dismissSaveError: () => patch({ saveError: '' }),
     add() {
       accept(() => {
@@ -634,12 +652,7 @@ export function editorHandlers(
     async onUpload(event: ChangeEvent<HTMLInputElement>) {
       const file = event.currentTarget.files?.[0]
       event.currentTarget.value = ''
-      if (!file) return
-      try {
-        open(file.name.replace(/\.(ya?ml|json)$/i, ''), await file.text())
-      } catch (error) {
-        fail(error)
-      }
+      if (file) await readInput(() => importUpload(file))
     },
     undo() {
       if (state.past.size) accept(() => update((prev) => travel(prev, 'past')))
