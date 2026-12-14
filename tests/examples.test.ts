@@ -6,6 +6,19 @@ import { templates } from '../src/models/templates'
 it('includes all stable starting configurations', () =>
   expect(templates.size).toBe(14))
 
+it('recognizes the tagged placement points in Corney Island', async () => {
+  const { keys } = await generate(read(templates.get('Corney Island')!).toJS())
+  expect(keys.filter((key) => key.helper).map((key) => key.name)).toEqual([
+    'mcu',
+    'display',
+    'corne_screw_1',
+    'corne_screw_2',
+    'corne_screw_3',
+    'corne_screw_4',
+    'corne_screw_5',
+  ])
+})
+
 it.each(templates.entrySeq().toArray())(
   'renders and exports %s',
   async (_, source) => {

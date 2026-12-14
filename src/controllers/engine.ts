@@ -13,6 +13,12 @@ for (const [path, part] of Object.entries(parts)) {
   engine.inject('footprint', path.slice(path.indexOf('ceoloide/'), -3), part)
 }
 
+function hasHelperTag(tags: unknown): boolean {
+  if (Array.isArray(tags)) return tags.includes('helper')
+  if (tags && typeof tags === 'object') return Object.hasOwn(tags, 'helper')
+  return tags === 'helper'
+}
+
 export async function generate(config: object) {
   const result = await engine.process(config, { debug: true })
   const keys: Key[] = Object.entries(result.points).map(
@@ -27,6 +33,7 @@ export async function generate(config: object) {
       width: meta.width,
       height: meta.height,
       mirrored: !!meta.mirrored,
+      ...(hasHelperTag(meta.tags) ? { helper: true } : {}),
     }),
   )
   const outlines = Object.entries(result.outlines).map(

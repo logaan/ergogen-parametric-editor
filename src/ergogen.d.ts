@@ -9,6 +9,7 @@ declare module 'ergogen' {
       col: { name: string }
       row: string
       mirrored?: boolean
+      tags?: unknown
       width: number
       height: number
     }

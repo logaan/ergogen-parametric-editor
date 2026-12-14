@@ -8,6 +8,7 @@ export type Key = Readonly<{
   column: string
   row: string
   mirrored: boolean
+  helper?: boolean
   x: number
   y: number
   r: number
