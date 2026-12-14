@@ -457,7 +457,7 @@ function App() {
           <PanelResize side="layers" panel={resize.layers} />
         </div>
       )}
-      <main inert={busy} data-comparing={display.comparing || undefined}>
+      <main inert={busy} data-keyboard-entered={work.entered || undefined}>
         <Toolbar
           toggleLayers={layers.togglePanel}
           layersVisible={keyboards.visible}
