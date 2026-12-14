@@ -9,6 +9,7 @@ import type {
 import { editableKeys, type Board, type Key } from '../models/design'
 import { snapDelta, type SnapGrid } from '../models/grid'
 import { add, rotate } from '../models/shapes'
+import { boardMatrix, worldPoint, type ScreenInverse } from './canvasPosition'
 import {
   corners,
   keysFrame,
@@ -22,7 +23,12 @@ import {
   type Vector,
 } from '../models/transform'
 
-type PointerOrigin = Readonly<{ screen: Vector; world: Vector; scale: number }>
+type PointerOrigin = Readonly<{
+  screen: Vector
+  world: Vector
+  scale: number
+  inverse: ScreenInverse
+}>
 type Drag = Readonly<{ pointerId: number; origin: PointerOrigin }>
 type PanDrag = Drag & Readonly<{ kind: 'pan'; offset: Vector }>
 type ResizeGroup = Frame & Readonly<{ minWidth: number; minHeight: number }>
@@ -100,25 +106,30 @@ function canvasTarget(
 }
 
 function pointerOrigin(
-  svg: SVGSVGElement,
+  matrix: DOMMatrix | null | undefined,
   clientX: number,
   clientY: number,
 ): PointerOrigin | undefined {
-  const matrix = svg.getScreenCTM()
   if (!matrix) return
   const scale = Math.hypot(matrix.a, matrix.b)
   if (!scale) return
   const screen = { x: clientX, y: clientY }
-  const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse())
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
-  return { screen, world: { x: point.x, y: -point.y }, scale }
+  const inverse = matrix.inverse()
+  const world = worldPoint(inverse, clientX, clientY)
+  if (world) return { screen, world, scale, inverse }
 }
 
 function pointerDelta(
   event: PointerEvent<SVGSVGElement>,
-  origin: PointerOrigin,
+  drag: PanDrag | KeyDrag,
   flipped: boolean,
 ): Vector {
+  const { origin } = drag
+  if (drag.kind !== 'pan') {
+    const point = worldPoint(origin.inverse, event.clientX, event.clientY)
+    if (!point) return zero
+    return { x: point.x - origin.world.x, y: point.y - origin.world.y }
+  }
   return {
     x: ((event.clientX - origin.screen.x) / origin.scale) * horizontalSign(flipped),
     y: (origin.screen.y - event.clientY) / origin.scale,
@@ -294,10 +305,12 @@ export function canvasHandlers(
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
     if (viewport.drag || event.button > 1) return
     const svg = event.currentTarget
-    const origin = pointerOrigin(svg, event.clientX, event.clientY)
+    const pan = viewport.mode === 'pan' || event.button === 1
+    const matrix = pan ? svg.getScreenCTM() : boardMatrix(svg)
+    const origin = pointerOrigin(matrix, event.clientX, event.clientY)
     if (!origin) return
     const pointerId = event.pointerId
-    if (viewport.mode === 'pan' || event.button === 1) {
+    if (pan) {
       event.preventDefault()
       svg.setPointerCapture(pointerId)
       setViewport((state) =>
@@ -336,7 +349,7 @@ export function canvasHandlers(
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
     const drag = viewport.drag
     if (!drag || event.pointerId !== drag.pointerId) return
-    const delta = pointerDelta(event, drag.origin, viewport.flipped)
+    const delta = pointerDelta(event, drag, viewport.flipped)
     if (drag.kind === 'pan') {
       setViewport((state) => state.set('offset', panOffset(drag, delta)))
       return
@@ -356,7 +369,7 @@ export function canvasHandlers(
   function onPointerUp(event: PointerEvent<SVGSVGElement>) {
     const drag = viewport.drag
     if (!drag || event.pointerId !== drag.pointerId) return
-    const delta = pointerDelta(event, drag.origin, viewport.flipped)
+    const delta = pointerDelta(event, drag, viewport.flipped)
     if (drag.kind === 'pan') {
       setViewport((state) =>
         state.merge({ drag: undefined, offset: panOffset(drag, delta) }),
@@ -429,7 +442,7 @@ export function canvasHandlers(
       if (viewport.drag || toolDragging) return
       const zooming = event.ctrlKey || event.metaKey
       const delta = wheelPixels(event, drawing)
-      const position = pointerOrigin(drawing, event.clientX, event.clientY)
+      const position = pointerOrigin(drawing.getScreenCTM(), event.clientX, event.clientY)
       if (!position) return
       const pixels = horizontalScroll(delta, event.shiftKey)
       setViewport((state) => {
@@ -450,7 +463,7 @@ export function canvasHandlers(
       if (viewport.drag || toolDragging) return
       const { clientX, clientY, scale } = event as PinchEvent
       if (!Number.isFinite(scale) || scale <= 0) return
-      const position = pointerOrigin(drawing, clientX, clientY)
+      const position = pointerOrigin(drawing.getScreenCTM(), clientX, clientY)
       setViewport((state) =>
         zoomViewport(state, board, scale / (state.gestureScale ?? 1), position?.world)
           .set('gestureScale', scale),

@@ -1,22 +1,10 @@
 import type { SetStateAction } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { canvasHandlers, initialViewport, type Viewport } from '../src/controllers/canvas'
 import { initialEditor } from '../src/controllers/editor'
 
 const frame = { x: 0, y: 0, width: 100, height: 100 }
 const noop = () => {}
-
-beforeEach(() => {
-  vi.stubGlobal('DOMPoint', class {
-    constructor(readonly x: number, readonly y: number) {}
-
-    matrixTransform(matrix: { a: number; d: number }) {
-      return { x: this.x * matrix.a, y: this.y * matrix.d }
-    }
-  })
-})
-
-afterEach(() => vi.unstubAllGlobals())
 
 function input(viewport = initialViewport.set('frame', frame), toolDragging = false) {
   const svg = Object.assign(new EventTarget(), {
@@ -25,7 +13,7 @@ function input(viewport = initialViewport.set('frame', frame), toolDragging = fa
     getScreenCTM() {
       const scale = viewport.zoom * 2
       const xScale = viewport.flipped ? -scale : scale
-      return { a: xScale, b: 0, inverse: () => ({ a: 1 / xScale, d: 1 / scale }) }
+      return { a: xScale, b: 0, inverse: () => ({ a: 1 / xScale, b: 0, c: 0, d: 1 / scale, e: 0, f: 0 }) }
     },
   })
   const update = (next: SetStateAction<Viewport>) => {

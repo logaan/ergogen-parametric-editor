@@ -67,7 +67,7 @@ function rowPath(button: HTMLButtonElement) {
 }
 
 export function keepLayerButtonActivation(
-  event: KeyboardEvent<HTMLButtonElement>,
+  event: Pick<KeyboardEvent<HTMLButtonElement>, 'key' | 'stopPropagation'>,
 ) {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
 }

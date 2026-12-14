@@ -8,6 +8,7 @@ import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
 import { focused } from '../models/selection'
 import { samePath } from '../models/shapes'
 import { type Vector } from '../models/transform'
+import { boardPointer } from './canvasPosition'
 import type { Path, ToolProps } from './tools'
 
 type PcbPointerEvent = PointerEvent<SVGGElement>
@@ -27,12 +28,8 @@ export function pcbDrag(tool: ToolProps['tool']): PcbDrag | undefined {
 }
 
 function pointer(event: PcbPointerEvent) {
-  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM()
-  if (!matrix) return
-  const scale = Math.hypot(matrix.a, matrix.b)
-  if (!scale) return
-  const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-  return { scale, point: { x: position.x, y: -position.y } }
+  const pointer = boardPointer(event.currentTarget.ownerSVGElement, event.clientX, event.clientY)
+  if (pointer) return { scale: pointer.scale, point: pointer.position }
 }
 
 function angularChange(center: Vector, start: Vector, end: Vector) {

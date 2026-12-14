@@ -1,6 +1,7 @@
 import { List, Set } from 'immutable'
 import type { PointerEvent } from 'react'
 import type { Viewport } from './canvas'
+import { activeBoard, boardPointer } from './canvasPosition'
 import type { Path, ToolProps } from './tools'
 import { editableKeys, keyPath } from '../models/design'
 import {
@@ -40,13 +41,7 @@ function activeArea(path: Path): Area | undefined {
 }
 
 function worldPosition(event: SvgPointer): Vector | undefined {
-  const matrix = event.currentTarget.getScreenCTM()
-  if (!matrix) return
-  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
-    matrix.inverse(),
-  )
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
-  return { x: point.x, y: -point.y }
+  return boardPointer(event.currentTarget, event.clientX, event.clientY)?.position
 }
 
 function objectPath(
@@ -101,7 +96,7 @@ function pathsWithin(
     y: event.clientY,
   })
   return Array.from(
-    event.currentTarget.querySelectorAll<SVGElement>(candidates[area]),
+    activeBoard(event.currentTarget).querySelectorAll<SVGElement>(candidates[area]),
   ).flatMap((element) => {
     const box = element.getBoundingClientRect()
     if ((!box.width && !box.height) || !overlaps(rectangle, box)) return []

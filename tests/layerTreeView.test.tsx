@@ -59,10 +59,7 @@ describe('Layers for open keyboards', () => {
   it('keeps Enter and Space on Layers controls from running global shortcuts', () => {
     const stopPropagation = vi.fn()
     for (const key of ['Enter', ' ', 'Escape']) {
-      const event = { key, stopPropagation } as Parameters<
-        typeof keepLayerButtonActivation
-      >[0]
-      keepLayerButtonActivation(event)
+      keepLayerButtonActivation({ key, stopPropagation })
     }
     expect(stopPropagation).toHaveBeenCalledTimes(2)
   })

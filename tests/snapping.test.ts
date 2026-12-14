@@ -33,7 +33,8 @@ function pointer(
   flipped = false,
 ) {
   const board = { ...initialEditor.current.board, keys: List(rendered.keys) }
-  let viewport = initialViewport.merge({ drag, flipped })
+  const origin = { ...drag.origin, inverse: { ...drag.origin.inverse, a: flipped ? -0.1 : 0.1 } }
+  let viewport = initialViewport.merge({ drag: { ...drag, origin }, flipped })
   const update = (next: SetStateAction<Viewport>) => {
     viewport = typeof next === 'function' ? next(viewport) : next
   }
@@ -46,7 +47,10 @@ function pointer(
   return { board, preview, transform, viewport }
 }
 
-const origin = { screen: { x: 0, y: 0 }, world: { x: 0, y: 0 }, scale: 10 }
+const origin = {
+  screen: { x: 0, y: 0 }, world: { x: 0, y: 0 }, scale: 10,
+  inverse: { a: 0.1, b: 0, c: 0, d: 0.1, e: 0, f: 0 },
+}
 
 describe('key pointer snapping', () => {
   it('moves keys and pans with the pointer on a flipped board', () => {

@@ -7,6 +7,7 @@ import {
 } from '../models/points'
 import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
 import type { Vector } from '../models/transform'
+import { boardPointer } from './canvasPosition'
 import type { ToolProps } from './tools'
 
 export { pointActions } from '../models/points'
@@ -15,10 +16,7 @@ const dragModes = new Set<string>(['mirror', 'spread', 'stagger', 'splay'])
 type PointGesture = PointDrag & Readonly<{ anchor?: Vector }>
 
 function pointer(event: PointerEvent<SVGElement>) {
-  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM()
-  if (!matrix) return
-  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-  return { position: { x: point.x, y: -point.y }, scale: Math.hypot(matrix.a, matrix.b) }
+  return boardPointer(event.currentTarget.ownerSVGElement, event.clientX, event.clientY)
 }
 
 const difference = (start: Vector, end: Vector) => ({ x: end.x - start.x, y: end.y - start.y })

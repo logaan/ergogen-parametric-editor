@@ -16,18 +16,13 @@ import { caseGuides } from '../models/shapesCase'
 import { editSelectedShapes } from '../models/shapesBulk'
 import { unique } from '../models/tree'
 import type { Vector } from '../models/transform'
+import { boardPointer } from './canvasPosition'
 import type { Tool, ToolProps } from './tools'
 
 export { shapeDrag } from '../models/shapes'
 
 function location(event: PointerEvent<SVGGElement>): Vector | undefined {
-  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM()
-  if (!matrix) return
-  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
-    matrix.inverse(),
-  )
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
-  return { x: point.x, y: -point.y }
+  return boardPointer(event.currentTarget.ownerSVGElement, event.clientX, event.clientY)?.position
 }
 
 function grip(target: SVGElement): Handle {
