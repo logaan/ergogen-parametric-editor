@@ -6,6 +6,7 @@ import {
   listAddition,
   renameNode,
   scalar,
+  writeProperty,
 } from '../models/fields'
 import {
   create,
@@ -14,7 +15,7 @@ import {
   type Change,
   type Workspace,
 } from '../models/objects'
-import { isKeyDefaults, write, type Path } from '../models/tree'
+import { isKeyDefaults, type Path } from '../models/tree'
 import type { ToolProps } from './tools'
 
 type Click = MouseEvent<HTMLButtonElement>
@@ -59,7 +60,7 @@ export function propertiesHandlers(props: ToolProps) {
   }
   function edit(field: Path, value: unknown) {
     try {
-      setTool(tool.merge({ edits: write(source, field, value), error: '' }))
+      setTool(tool.merge({ edits: writeProperty(source, field, value), error: '' }))
     } catch (error) {
       fail(error)
     }

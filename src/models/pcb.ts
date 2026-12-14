@@ -1,5 +1,6 @@
 import { List, OrderedMap } from 'immutable'
 import type { Config } from './design'
+import { stockFootprints } from './catalog'
 import { write, type Path } from './tree'
 import type { Vector } from './transform'
 
@@ -44,7 +45,7 @@ export type Pcb = Readonly<{
 
 export const placeFootprintAction = 'place-footprint'
 
-export const footprintDefaults: Record<string, object> = {
+export const addedFootprints = {
   'ceoloide/battery_connector_jst_ph_2': {},
   'ceoloide/diode_tht_sod123': { from: 'DIODE_FROM', to: 'DIODE_TO' },
   'ceoloide/display_nice_view': {},
@@ -58,6 +59,15 @@ export const footprintDefaults: Record<string, object> = {
   'ceoloide/trrs_pj320a': {},
   'ceoloide/utility_ergogen_logo': {},
   'ceoloide/utility_text': { text: 'Keyboard' },
+}
+
+export const footprintDefaults: Record<string, object> = {
+  ...Object.fromEntries(Object.entries(stockFootprints).map(([kind, { params }]) => [kind, params])),
+  ...addedFootprints,
+}
+
+export function addedFootprintLabel(kind: string) {
+  return kind.slice('ceoloide/'.length).replaceAll('_', ' ')
 }
 
 export function groupPath(config: Config, pcb: string, group: string): Path {

@@ -2,6 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import type { Config, Board } from './design'
 import { entries, unique, write, type Path } from './tree'
 import { footprintDefaults } from './pcb'
+import { libraryOutlines } from './catalog'
 
 export const workspaces = {
   keys: 'Keys',
@@ -16,24 +17,38 @@ export type Workspace = keyof typeof workspaces
 export type Item = { path: Path; label: string }
 export type Change = { config: Config; path: Path }
 
-export function partInfo(value: unknown) {
+const operations: Readonly<Record<string, string>> = {
+  '+': 'add',
+  '-': 'subtract',
+  '~': 'intersect',
+  '^': 'stack',
+}
+
+export function previousGroups(config: Config, path: Path) {
+  const names = entries(config.get(String(path[0]))).map(([name]) => String(name))
+  const index = names.indexOf(String(path[1]))
+  return index < 0 ? [] : names.slice(0, index)
+}
+
+export function caseSources(config: Config, path: Path, what: unknown) {
+  return what === 'case'
+    ? previousGroups(config, path)
+    : entries(config.get('outlines')).map(([name]) => String(name))
+}
+
+export function partInfo(value: unknown, cases: readonly string[]) {
   if (typeof value !== 'string') return value
-  const op: Record<string, string> = {
-    '+': 'add',
-    '-': 'subtract',
-    '~': 'intersect',
-    '^': 'stack',
-  }
-  const operation = op[value[0]]
+  const operation = operations[value[0]]
+  const name = operation ? value.slice(1) : value
   return OrderedMap({
-    what: 'outline',
-    name: operation ? value.slice(1) : value,
+    what: cases.includes(name) ? 'case' : 'outline',
+    name,
     operation: operation ?? 'add',
   })
 }
 
-function partLabel(value: unknown) {
-  const part = partInfo(value) as Config
+function partLabel(value: unknown, cases: readonly string[]) {
+  const part = partInfo(value, cases)
   if (!OrderedMap.isOrderedMap(part)) return 'Part'
   const what = String(part.get('what', 'outline'))
   return [part.get('operation'), part.get('name', what)]
@@ -51,9 +66,10 @@ export function items(config: Config, path: Path): Item[] {
         label: group === 'outlines' ? 'Edge · ' + key : String(key),
       })),
     )
+  const cases = area === 'cases' ? previousGroups(config, path) : []
   return entries(config.getIn([area, name])).map(([key, value]) => ({
     path: [area, name, key],
-    label: (typeof key === 'number' ? key + 1 : key) + ' · ' + partLabel(value),
+    label: (typeof key === 'number' ? key + 1 : key) + ' · ' + partLabel(value, cases),
   }))
 }
 
@@ -141,6 +157,12 @@ function newCase(
   })
 }
 
+function addCaseReference(config: Config, path: Path) {
+  const name = previousGroups(config, path).at(-1)
+  if (!name) throw Error('Create a second case to reference an earlier case.')
+  return append(config, path.slice(0, 2), { what: 'case', name })
+}
+
 function append(config: Config, group: Path, part: unknown): Change {
   const parts = config.getIn(group)
   const index = OrderedMap.isOrderedMap(parts)
@@ -174,8 +196,8 @@ function pcbPart(
     })
   }
   const params = footprintDefaults[kind]
-  if (!params) throw Error('Choose a footprint')
-  const key = board.keys.first()!
+  if (!Object.hasOwn(footprintDefaults, kind)) throw Error('Choose a footprint')
+  const key = board.keys.first()
   const node = config.getIn(group)
   const index = List.isList(node)
     ? node.size
@@ -184,20 +206,22 @@ function pcbPart(
   return {
     config: write(config, target, {
       what: kind,
-      where: { ref: key.name },
+      where: key ? { ref: key.name } : {},
       params,
     }),
     path: target,
   }
 }
 
-function primitive(board: Board, kind: string) {
-  const first = board.keys.first()!
-  const where = { shift: [first.x, first.y] }
-  const what = kind
-  if (kind === 'rectangle') return { what, where, size: [22, 18], corner: 1 }
-  if (kind === 'circle') return { what, where, radius: 6 }
-  if (kind === 'hull')
+function defaultOutlinePart(board: Board, what: string) {
+  const first = board.keys.first()
+  const where = { shift: [first?.x ?? 0, first?.y ?? 0] }
+  if (Object.hasOwn(libraryOutlines, what)) return { what, where }
+  if (what === 'rectangle') return { what, where, size: [22, 18], corner: 1 }
+  if (what === 'circle') return { what, where, radius: 6 }
+  if (what === 'svg')
+    return { what, where, paths: ['M -8 -8 H 8 V 8 H -8 Z'] }
+  if (what === 'hull')
     return {
       what,
       points: board.keys.map((k) => k.name).toArray(),
@@ -210,7 +234,9 @@ function primitive(board: Board, kind: string) {
     [0, 24],
     [-24, 0],
   ].map((shift) => ({ shift }))
-  return { what, where, points }
+  return what === 'path'
+    ? { what, where, segments: [{ type: 'line', points }] }
+    : { what, where, points }
 }
 
 function newPart(config: Config, board: Board, path: Path, kind: string) {
@@ -222,18 +248,13 @@ function newPart(config: Config, board: Board, path: Path, kind: string) {
       size: 18,
       corner: 1,
     })
-  if (kind !== 'outline') return append(config, group, primitive(board, kind))
-  const source = groups(config, 'outlines')
-    .slice(
-      0,
-      groups(config, 'outlines').findIndex((o) => o.label === group[1]),
-    )
-    .at(-1)
+  if (kind !== 'outline') return append(config, group, defaultOutlinePart(board, kind))
+  const source = previousGroups(config, group).at(-1)
   if (!source)
     throw Error('Create a second outline to reference an earlier outline.')
   return append(config, group, {
     what: 'outline',
-    name: source.label,
+    name: source,
     operation: 'add',
   })
 }
@@ -246,6 +267,7 @@ export function create(
 ): Change {
   if (kind === 'new-outline') return newOutline(config, board)
   if (kind === 'new-pcb') return addPcb(config)
+  if (kind === 'case-reference') return addCaseReference(config, path)
   if (path[0] === 'cases')
     return newCase(config, board, path, kind === 'new-case')
   if (path[0] === 'pcbs') return pcbPart(config, board, path, kind)

@@ -13,6 +13,7 @@ import { pointsHandlers } from '../src/controllers/points'
 import { pcbHandlers } from '../src/controllers/pcb'
 import type { Clip } from '../src/models/clipboard'
 import { shapeHandlers } from '../src/controllers/shapes'
+import { libraryOutlines, stockFootprints } from '../src/models/catalog'
 
 const actions: Action[] = [
   {
@@ -153,6 +154,18 @@ function editorController(
 function editorActions(options?: Partial<Parameters<typeof actionsFor>[0]>) {
   return editorController(options).actions
 }
+
+it('registers every library outline and stock footprint as a unique search action', () => {
+  const actions = editorActions()
+  const ids = actions.map(({ id }) => id)
+  expect(new Set(ids).size).toBe(ids.length)
+  for (const kind of Object.keys(libraryOutlines))
+    expect(actions).toContainEqual(expect.objectContaining({ id: 'outline-' + kind, group: 'Outlines' }))
+  for (const kind of Object.keys(stockFootprints))
+    expect(actions).toContainEqual(expect.objectContaining({ id: kind, group: 'PCBs' }))
+  expect(searchActions(actions, 'mx outline')[0]?.id).toBe('outline-mx')
+  expect(searchActions(actions, 'mx footprint')[0]?.id).toBe('mx')
+})
 
 describe('editor keyboard bindings', () => {
   const bindings = editorActions()
