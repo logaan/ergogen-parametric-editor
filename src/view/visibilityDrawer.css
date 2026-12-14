@@ -1,0 +1,64 @@
+.visibility-drawer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  padding: 3px;
+  border: 1px solid #ded6c8;
+  border-radius: 9px;
+  background: #fffdf8;
+}
+
+.visibility-drawer button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 28px;
+  padding: 0;
+  color: #514c44;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.visibility-drawer button:hover {
+  background: #f3ede3;
+}
+
+.visibility-drawer button[aria-pressed='true'] {
+  color: #963711;
+  background: #ffe1ce;
+}
+
+.visibility-drawer svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .visibility-drawer {
+    animation: reveal-visibility 140ms ease-out;
+  }
+
+  @keyframes reveal-visibility {
+    from {
+      clip-path: inset(0 0 0 100%);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+@supports (left: anchor(center)) {
+  .canvas-tools [data-selection-visibility] {
+    anchor-name: --visibility-control;
+  }
+
+  .canvas-stage > #canvas-visibility-drawer {
+    position-anchor: --visibility-control;
+    left: clamp(8px, anchor(center) - 65px, 100% - 138px);
+    right: auto;
+  }
+}

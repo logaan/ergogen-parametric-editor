@@ -261,9 +261,6 @@ function CanvasTools({
   const fit = shared ? 'Fit all boards' : 'Fit board'
   return (
     <>
-      {visibility?.expanded && (
-        <VisibilityDrawer state={visibility.state} onChoose={visibility.choose} />
-      )}
       <div className="canvas-tools" role="group" aria-label="Canvas controls">
         <button
           type="button"
@@ -346,6 +343,9 @@ function CanvasTools({
           <Plus />
         </button>
       </div>
+      {visibility?.expanded && (
+        <VisibilityDrawer state={visibility.state} onChoose={visibility.choose} />
+      )}
     </>
   )
 }

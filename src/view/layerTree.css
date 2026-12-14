@@ -308,3 +308,12 @@
 .layer-tree-row[data-faded='true'][data-faded-here='false'] .layer-tree-visibility {
   opacity: 0.65;
 }
+
+.layer-tree-board > .visibility-drawer {
+  margin: 2px 0 4px auto;
+}
+
+.layer-tree-visibility[aria-expanded='true'] {
+  background: #edddcf;
+  color: #8e3012;
+}

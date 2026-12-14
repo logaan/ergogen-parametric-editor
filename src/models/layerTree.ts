@@ -24,6 +24,8 @@ export type TreeRow = Readonly<{
   hiddenHere: boolean
   faded: boolean
   fadedHere: boolean
+  outlined: boolean
+  outlinedHere: boolean
 }>
 
 function columnLayerPath(path: Path): Path {
@@ -233,6 +235,7 @@ export function treeRows(
   expanded: Set<string>,
   hidden = Set<string>(),
   faded = Set<string>(),
+  outlined = Set<string>(),
 ) {
   const marked = Set(selection.map((p) => JSON.stringify(p)))
   const helpers = board.keys
@@ -263,6 +266,8 @@ export function treeRows(
         hiddenHere: hidden.has(id),
         faded: isHidden(faded, path),
         fadedHere: faded.has(id),
+        outlined: isHidden(outlined, path),
+        outlinedHere: outlined.has(id),
       }
       return row.expanded ? [row, ...visit(nodes, depth + 1)] : [row]
     })

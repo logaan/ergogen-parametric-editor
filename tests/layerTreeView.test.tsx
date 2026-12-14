@@ -52,8 +52,21 @@ describe('Layers for open keyboards', () => {
     const markup = render()
     expect(markup).toContain('data-id="first" aria-label="Close First board"')
     expect(markup).toContain('data-id="second" aria-label="Close Second board"')
-    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(1)
+    expect(markup.match(/role="treeitem"[^>]*aria-expanded="false"/g)).toHaveLength(1)
     expect(markup.match(/>Points<\/span>/g)).toHaveLength(1)
+  })
+
+  it('shows one drawer with the current layer mode and four choices', () => {
+    const path = JSON.stringify(['points'])
+    const state = initialTree.merge({
+      drawer: path,
+      outlined: initialTree.outlined.add(path),
+    })
+    const handlers = treeHandlers(editor, state, () => {})
+    const markup = render(boards.take(1).map(board => ({ ...board, handlers })))
+    expect(markup.match(/class="visibility-drawer"/g)).toHaveLength(1)
+    expect(markup.match(/data-visibility="/g)).toHaveLength(4)
+    expect(markup).toMatch(/data-visibility="outline"[^>]*aria-pressed="true"/)
   })
 
   it('keeps Enter and Space on Layers controls from running global shortcuts', () => {

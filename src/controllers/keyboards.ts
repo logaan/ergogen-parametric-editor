@@ -52,7 +52,9 @@ function updateTree(id: string, tree: Tree, update: Update) {
       const next = typeof action === 'function' ? action(base) : action
       return prev.merge({
         visible: next.visible,
-        trees: prev.trees.set(id, next),
+        trees: next.drawer && next.drawer !== base.drawer
+          ? prev.trees.map((item) => item.set('drawer', '')).set(id, next)
+          : prev.trees.set(id, next),
       })
     })
 }

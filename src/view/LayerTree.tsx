@@ -1,5 +1,4 @@
 import {
-  Blend,
   Box,
   Braces,
   ChevronDown,
@@ -7,8 +6,6 @@ import {
   CircuitBoard,
   Columns3,
   Cpu,
-  Eye,
-  EyeOff,
   FileText,
   Grid3X3,
   Keyboard,
@@ -33,6 +30,7 @@ import {
 } from '../controllers/layerTree'
 import { keyboardId, type TreeRow } from '../models/layerTree'
 import { isKeyDefaults } from '../models/tree'
+import { VisibilityDrawer, visibilityIcon } from './VisibilityDrawer'
 import './layerTree.css'
 
 type LayerBoard = Readonly<{
@@ -165,14 +163,15 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
   )
 }
 
-function visibilityAction(row: TreeRow, name: string) {
-  if (row.hiddenHere) return 'Show ' + name
-  if (row.fadedHere) return 'Hide ' + name
-  return 'Show ' + name + ' at 50% opacity'
+function visibilityMode(hidden: boolean, outlined: boolean, faded: boolean) {
+  if (hidden) return 'hidden'
+  if (outlined) return 'outline'
+  return faded ? 'transparent' : 'visible'
 }
 
 function inheritedVisibility(row: TreeRow) {
   if (row.hidden && !row.hiddenHere) return ' · Parent hidden'
+  if (row.outlined && !row.outlinedHere) return ' · Parent outlines only'
   if (row.faded && !row.fadedHere) return ' · Parent at 50% opacity'
   return ''
 }
@@ -181,11 +180,12 @@ function VisibilityButton({
   row,
   handlers,
 }: Pick<RowProps, 'row' | 'handlers'>) {
-  const Icon = row.hidden ? EyeOff : row.faded ? Blend : Eye
+  const state = visibilityMode(row.hidden, row.outlined, row.faded)
   const target = isKeyDefaults(row.path)
     ? 'points using ' + row.path.join('.')
     : row.label
-  const label = visibilityAction(row, target)
+  const label = 'Visibility options for ' + target
+  const action = row.hiddenHere ? 'show' : 'hide'
   const inherited = inheritedVisibility(row)
   return (
     <button
@@ -193,12 +193,13 @@ function VisibilityButton({
       className="layer-tree-visibility"
       data-path={JSON.stringify(row.path)}
       aria-label={label}
+      aria-expanded={handlers.drawer === JSON.stringify(row.path)}
       aria-keyshortcuts="Shift+H"
-      title={`${label} (Shift+H) · Double-click to hide${inherited}`}
+      title={`${label} (Shift+H) · Double-click to ${action}${inherited}`}
       onClick={handlers.toggleVisibility}
       onKeyDown={handlers.visibilityKey}
     >
-      <Icon aria-hidden="true" />
+      {visibilityIcon(state)}
     </button>
   )
 }
@@ -225,32 +226,47 @@ function CloseButton({ id, label, onClose }: CloseControl & { label: string }) {
 function TreeItem(props: RowProps & { close?: CloseControl }) {
   const { row, handlers } = props
   const style = { '--tree-depth': row.depth } as CSSProperties
+  const path = JSON.stringify(row.path)
   return (
-    <div
-      className="layer-tree-row"
-      role="presentation"
-      style={style}
-      data-depth={row.depth}
-      data-selected={row.selected}
-      data-active={row.active}
-      data-inherited={row.inherited}
-      data-faded={row.faded}
-      data-faded-here={row.fadedHere}
-      data-hidden={row.hidden}
-      data-hidden-here={row.hiddenHere}
-    >
-      {row.branch && <TreeToggle row={row} handlers={handlers} />}
-      <TreeButton {...props} />
-      {props.close && <CloseButton {...props.close} label={row.label} />}
-      {row.path[0] !== 'keyboard' && (
-        <VisibilityButton row={row} handlers={handlers} />
+    <>
+      <div
+        className="layer-tree-row"
+        role="presentation"
+        style={style}
+        data-depth={row.depth}
+        data-selected={row.selected}
+        data-active={row.active}
+        data-inherited={row.inherited}
+        data-faded={row.faded}
+        data-faded-here={row.fadedHere}
+        data-hidden={row.hidden}
+        data-hidden-here={row.hiddenHere}
+      >
+        {row.branch && <TreeToggle row={row} handlers={handlers} />}
+        <TreeButton {...props} />
+        {props.close && <CloseButton {...props.close} label={row.label} />}
+        {row.path[0] !== 'keyboard' && (
+          <VisibilityButton row={row} handlers={handlers} />
+        )}
+      </div>
+      {handlers.drawer === path && (
+        <VisibilityDrawer
+          path={path}
+          state={visibilityMode(
+            row.hiddenHere,
+            row.outlinedHere,
+            row.fadedHere,
+          )}
+          onChoose={handlers.setVisibility}
+        />
       )}
-    </div>
+    </>
   )
 }
 
 function boardStatus(row: TreeRow) {
   if (row.hidden) return 'Hidden'
+  if (row.outlined) return 'Outline only'
   return row.faded ? '50%' : ''
 }
 

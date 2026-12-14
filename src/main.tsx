@@ -214,6 +214,14 @@ function constructionLabels(
   )
 }
 
+function visibilityActions(work: Work) {
+  return {
+    toggleVisibilityDrawer: work.layers.visibility?.run,
+    closeVisibilityDrawer: work.boards.find((item) => !!item.handlers.drawer)
+      ?.handlers.closeDrawer,
+  }
+}
+
 function App() {
   const [details, setDetails] = useState(initialDetails)
   const panels = detailHandlers(details, setDetails)
@@ -310,6 +318,7 @@ function App() {
         board,
         hidden: item.tree.hidden,
         faded: item.tree.faded,
+        outlined: item.tree.outlined,
         frame: slot?.frame,
         offset: slot ? boardPose(slot) : { x: 0, y: 0 },
         orderedKeys: pointPaintOrder(config, board),
@@ -318,6 +327,7 @@ function App() {
             {...tools}
             hidden={item.tree.hidden.delete(keyboardId)}
             faded={item.tree.faded}
+            outlined={item.tree.outlined}
             editing={false}
             flipped={viewport.flipped}
             shapes={shapeHandlers(tools)}
@@ -373,11 +383,12 @@ function App() {
     flipped: viewport.flipped,
     hidden: tree.hidden.delete(keyboardId),
     faded: tree.faded,
+    outlined: tree.outlined,
     editing: canvasEditing(work, viewport),
   }
   const shortcuts = actionsFor({
     keyboard: display.transforms,
-    cycleVisibility: layers.visibility?.run,
+    ...visibilityActions(work),
     exitKeyboard: work.leave,
     hidden: tree.hidden,
     activePath: active.path,
@@ -488,6 +499,7 @@ function App() {
           toolActive={!!tool.action}
           hidden={tree.hidden}
           faded={tree.faded}
+          outlined={tree.outlined}
           visibility={layers.visibility}
           scene={<Scene {...scene} />}
           activeBoardId={id}
