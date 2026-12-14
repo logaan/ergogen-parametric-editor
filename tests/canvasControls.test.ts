@@ -46,7 +46,7 @@ function renderCanvas(
       orderedKeys,
       grid,
       scene,
-      gridControls: gridHandlers(grid, vi.fn()),
+      gridControls: gridHandlers(vi.fn()),
       hidden: Set<string>(),
       area: selected && 'points',
       selection: selected ? List([keyPath(selected)]) : initialEditor.tool.selection,
@@ -66,6 +66,8 @@ it('groups selection, grid settings and zoom in that order', () => {
   )
   expect(markup).not.toContain('Show grid')
   expect(markup).not.toContain('Snap to grid')
+  expect(markup).toContain('board-grid-margin')
+  expect(renderCanvas(true)).not.toMatch(/Major grid preset|Grid width|Grid height/)
   expect(renderCanvas(true)).toMatch(
     /id="canvas-grid-settings".*Show grid.*Snap to grid/,
   )

@@ -1,4 +1,4 @@
-import { pointAnchors, pointMirrors, pointRotations } from './pointsEngine'
+import { gridSizes, pointAnchors, pointMirrors, pointRotations } from './pointsEngine'
 import { shapeGeometry } from './shapesEngine'
 import { pcbGeometry } from './pcbEngine'
 import engine from './stockEngine'
@@ -71,6 +71,7 @@ export async function generate(config: object) {
     keys,
     units: result.units,
     canonical: hasPreprocessing(config) ? result.canonical : undefined,
+    gridEntries: gridSizes(result),
     anchors: pointAnchors(result),
     mirrors: pointMirrors(result),
     rotations: pointRotations(result),

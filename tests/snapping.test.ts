@@ -22,7 +22,7 @@ points.zones.main:
 `)
 const rendered = await generate(config.toJS())
 const key = rendered.keys[0]
-const grid = initialGrid.merge({ preset: 'custom', width: 20, height: 20, snap: true })
+const grid = initialGrid.merge({ width: 20, height: 20, snap: true })
 const settings: SnapGrid = { grid, angle: 0 }
 const noop = () => {}
 

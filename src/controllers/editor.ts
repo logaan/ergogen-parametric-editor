@@ -188,6 +188,7 @@ function completed(
     keys: List(result.keys),
     units: OrderedMap(result.units),
     resolved: result.canonical ? ordered(result.canonical) as Config : undefined,
+    gridSizes: OrderedMap(result.gridEntries),
     anchors: OrderedMap(result.anchors),
     mirrors: OrderedMap(result.mirrors),
     rotations: OrderedMap(result.rotations),

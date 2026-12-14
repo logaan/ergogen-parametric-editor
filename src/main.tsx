@@ -74,7 +74,7 @@ import { boardPose, workspaceFrame, type Layout } from './models/arrangement'
 import { KeyboardOverlay, KeyboardGeometry } from './view/KeyboardPlacement'
 import { makeTool } from './controllers/tools'
 import { keyboardId, pointPaintOrder } from './models/layerTree'
-import { initialGrid, workspaceGrid } from './models/grid'
+import { focusedGrid, gridPose, initialGrid, workspaceGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
 import { Scene, SceneActions } from './view/Scene'
@@ -276,8 +276,8 @@ function App() {
   const pages = navigation(session, setSession)
   const { update } = pages
   const commands = query.set('mode', commandMode(screen))
-  const [grid, setGrid] = useState(initialGrid)
-  const gridControls = gridHandlers(grid, setGrid)
+  const [gridOptions, setGrid] = useState(initialGrid)
+  const gridControls = gridHandlers(setGrid)
   const [viewport, setViewport] = useState(initialViewport)
   const [caseDisplay, setCaseDisplay] = useState(initialCaseViewer)
   const [caseRenderer] = useState(createCaseRenderer)
@@ -361,6 +361,7 @@ function App() {
   )
   useLayoutEffect(() => caseRenderer.render(caseView.drawing))
   const pivot = selectionAxes(board, tool.selection, tool.instance, tool.focus)
+  const grid = focusedGrid(gridOptions, board, tool.focus, work.comparing)
   const settings = workspaceGrid(grid, pivot, placement)
   const { center } = inspectionTarget(
     tool.focus,
@@ -566,6 +567,7 @@ function App() {
           selection={tools.tool.selection}
           area={area}
           grid={grid}
+          gridPose={gridPose(grid, placement)}
           gridControls={gridControls}
           board={board}
           selected={canvasSelection}

@@ -17,6 +17,7 @@ export type Key = Readonly<{
   height: number
 }>
 export type Board = Readonly<{
+  gridSizes?: OrderedMap<string, import('./grid').GridSize>
   anchors: OrderedMap<string, { x: number; y: number; r: number }>
   mirrors: OrderedMap<string, number>
   rotations: OrderedMap<string, number>

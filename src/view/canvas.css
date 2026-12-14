@@ -30,6 +30,11 @@
   fill: #d3d2cc;
 }
 
+.board-grid-margin {
+  fill: #93836726;
+  fill-rule: evenodd;
+}
+
 .board-grid-line {
   fill: none;
   stroke: #a8a59966;
@@ -396,98 +401,6 @@ main[data-keyboard-entered] .canvas-companion-content {
   height: 14px;
 }
 
-.canvas-grid-field {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-  color: #5e5b53;
-  font-size: 11px;
-  font-weight: 550;
-}
-
-.canvas-grid-field select,
-.canvas-grid-input {
-  min-width: 0;
-  height: 31px;
-  border: 1px solid #dedbd4;
-  border-radius: 5px;
-  background-color: #fffefa;
-  color: #38362f;
-  font-size: 12px;
-}
-
-.canvas-grid-field select {
-  width: 100%;
-  min-width: 108px;
-  padding: 0 6px;
-}
-
-.canvas-grid-field select:focus-visible,
-.canvas-grid-input:focus-within {
-  outline: 1px solid #d7542a;
-  outline-offset: 1px;
-}
-
-.canvas-grid-fields {
-  display: grid;
-  width: 170px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.canvas-grid-input {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 5px 0 7px;
-  white-space: nowrap;
-}
-
-.canvas-grid-input:has(input:disabled) {
-  background-color: #f4f3ef;
-  color: #67645c;
-}
-
-.canvas-grid-input:has(input:invalid) {
-  border-color: #ac482a;
-}
-
-.canvas-grid-input input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  appearance: textfield;
-  background: transparent;
-  color: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-.canvas-grid-input input::-webkit-inner-spin-button {
-  margin: 0;
-  appearance: none;
-}
-
-.canvas-grid-input span {
-  font-size: 10px;
-  font-weight: 400;
-}
-
-.canvas-grid-error {
-  display: none;
-  flex-basis: 100%;
-  order: 1;
-  margin: 0;
-  color: #a83919;
-  font-size: 11px;
-}
-
-.canvas-grid-fields:has(input:invalid) + .canvas-grid-error {
-  display: block;
-}
-
 .canvas-grid-divisions {
   min-width: 0;
   width: 121px;
@@ -573,15 +486,10 @@ main[data-keyboard-entered] .canvas-companion-content {
     padding-inline: 10px;
   }
 
-  .canvas-grid-error {
-    grid-column: 1 / -1;
-  }
-
   .canvas-grid-toggles {
     grid-column: 1 / -1;
   }
 
-  .canvas-grid-fields,
   .canvas-grid-divisions {
     width: auto;
   }

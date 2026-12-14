@@ -1,3 +1,4 @@
+import { rotate } from '../models/shapes'
 import {
   Focus,
   Hand,
@@ -57,6 +58,7 @@ type Props = Readonly<{
   selection: List<Path>
   area?: string | number
   grid: Grid
+  gridPose?: BoardPose
   gridControls: ReturnType<typeof gridHandlers>
   scene?: React.ReactNode
   crumbs?: React.ReactNode
@@ -590,9 +592,9 @@ function readableSpacing(spacing: Vector, minimum: number): Vector {
 }
 
 function gridMarks(center: number, reach: number, spacing: number) {
-  const start = Math.ceil((center - reach) / spacing)
-  const count = Math.max(0, Math.floor((center + reach) / spacing) - start + 1)
-  return Array.from({ length: count }, (_, index) => (start + index) * spacing)
+  const start = Math.ceil((center - reach) / spacing - 0.5)
+  const count = Math.max(0, Math.floor((center + reach) / spacing - 0.5) - start + 1)
+  return Array.from({ length: count }, (_, index) => (start + index + 0.5) * spacing)
 }
 
 function boardGridLines(
@@ -624,7 +626,16 @@ function majorGridTile(spacing: Vector, maximum: number) {
   return { largeX, largeY, width, height, path: vertical + horizontal }
 }
 
+function GridMargin({ spacing, grid }: { spacing: Vector; grid: Grid }) {
+  const w = Math.min(grid.contentWidth, spacing.x)
+  const h = Math.min(grid.contentHeight, spacing.y)
+  const x = (spacing.x - w) / 2
+  const y = (spacing.y - h) / 2
+  return <path className="board-grid-margin" d={`M0 0h${spacing.x}v${spacing.y}H0Z M${x} ${y}h${w}v${h}h${-w}Z`} />
+}
+
 function MajorGrid({
+  grid,
   center,
   extent,
   coverage,
@@ -633,6 +644,7 @@ function MajorGrid({
   center: Vector
   extent: number
   coverage: Frame
+  grid: Grid
   spacing: Vector
 }>) {
   const tile = majorGridTile(spacing, extent * 2)
@@ -648,9 +660,12 @@ function MajorGrid({
             <pattern
               id="board-grid-major"
               patternUnits="userSpaceOnUse"
+              x={-tile.width / 2}
+              y={-tile.height / 2}
               width={tile.width}
               height={tile.height}
             >
+              {tile.width === grid.width && tile.height === grid.height && <GridMargin spacing={spacing} grid={grid} />}
               <path className="board-grid-line" d={tile.path} />
             </pattern>
           </defs>
@@ -668,28 +683,31 @@ function MajorGrid({
 }
 
 function BoardGrid({
+  pose = { x: 0, y: 0, r: 0 },
   frame,
   zoom,
   grid,
 }: Readonly<{
   frame: Frame
+  pose?: BoardPose
   zoom: number
   grid: Grid
 }>) {
   const extent = Math.max(frame.width, frame.height)
   const reach = extent * 32
+  const local = rotate({ x: frame.x - pose.x, y: frame.y - pose.y }, -(pose.r ?? 0))
   const major = readableSpacing({ x: grid.width, y: grid.height }, extent / 140)
   const minor = readableSpacing(minorSpacing(grid), extent / 380)
   const rect = {
-    x: frame.x - reach,
-    y: -frame.y - reach,
+    x: local.x - reach,
+    y: -local.y - reach,
     width: reach * 2,
     height: reach * 2,
   }
-  const center = { x: frame.x, y: -frame.y }
+  const center = { x: local.x, y: -local.y }
   const minorTile = Math.max(minor.x, minor.y) <= extent * 2
   return (
-    <g className="board-grid" aria-hidden="true">
+    <g className="board-grid" aria-hidden="true" transform={boardTransform(pose)}>
       <defs>
         {minorTile && (
           <pattern
@@ -710,6 +728,7 @@ function BoardGrid({
       </defs>
       {minorTile && <rect {...rect} fill="url(#board-grid-dots)" />}
       <MajorGrid
+        grid={grid}
         center={center}
         extent={extent}
         coverage={rect}
@@ -754,6 +773,7 @@ function PlanCanvas({
   pose,
   companions,
   onActivate,
+  gridPose,
   constructionOverlay,
   keyboardOverlay,
   orderedKeys,
@@ -811,6 +831,7 @@ function PlanCanvas({
           </defs>
           {viewport.grid && (
             <BoardGrid
+              pose={gridPose}
               frame={frame}
               zoom={viewport.zoom}
               grid={grid}

@@ -1,24 +1,26 @@
-import { boardPose, type Placement } from './arrangement'
+import { boardPose, toWorkspace, type Placement } from './arrangement'
 import { Record } from 'immutable'
 import { add, rotate, subtract } from './shapes'
 import type { Vector } from './transform'
 
-export const presets = {
-  mx: { label: 'Cherry MX', width: 19.05, height: 19.05 },
-  choc1: { label: 'Choc v1', width: 18, height: 17 },
-  choc2: { label: 'Choc v2', width: 19.05, height: 19.05 },
-  custom: { label: 'Custom' },
-} as const
+import type { Board } from './design'
+import { anchorPose, type Pose } from './points'
+import type { Path } from './tree'
 
-export type Preset = keyof typeof presets
+export type GridSize = Readonly<{
+  width: number
+  height: number
+  contentWidth: number
+  contentHeight: number
+}>
 export type Divisions = 4 | 8 | 10
 
 export const initialGrid = Record({
-  preset: 'mx' as Preset,
-  width: Number(presets.mx.width),
-  height: Number(presets.mx.height),
-  widthDraft: null as string | null,
-  heightDraft: null as string | null,
+  width: 19,
+  height: 19,
+  contentWidth: 18,
+  contentHeight: 18,
+  anchor: undefined as Pose | undefined,
   divisions: 4 as Divisions,
   snap: false,
   expanded: false,
@@ -35,21 +37,23 @@ export type SnapGrid = Readonly<{
 const worldOrigin: Vector = { x: 0, y: 0 }
 
 export function workspaceGrid(grid: Grid, pivot: Vector, placement?: Placement): SnapGrid {
+  if (grid.anchor) return { grid, pivot, angle: grid.anchor.r, origin: grid.anchor }
   if (!placement) return { grid, pivot, angle: 0, origin: worldOrigin }
   const pose = boardPose(placement)
   const origin = rotate(subtract(worldOrigin, pose), -pose.r)
   return { grid, pivot, angle: -pose.r, origin }
 }
 
-export function setPreset(grid: Grid, preset: Preset): Grid {
-  const { width, height } = preset === 'custom' ? grid : presets[preset]
-  return grid.merge({
-    preset,
-    width,
-    height,
-    widthDraft: null,
-    heightDraft: null,
-  })
+export function focusedGrid(grid: Grid, board: Board, focus: Path, comparing = false) {
+  const zone = !comparing && focus[1] === 'zones' ? String(focus[2]) : ''
+  const anchor = zone ? anchorPose(board, zone) : undefined
+  const size = board.gridSizes?.get(zone) ?? board.gridSizes?.get('')
+  return grid.merge(size ?? {}, { anchor })
+}
+
+export function gridPose(grid: Grid, placement?: Placement): Pose {
+  if (!grid.anchor) return { x: 0, y: 0, r: 0 }
+  return { ...toWorkspace(grid.anchor, placement), r: grid.anchor.r + (placement?.angle ?? 0) }
 }
 
 export function minorSpacing(grid: Grid): Vector {

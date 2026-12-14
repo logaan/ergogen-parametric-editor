@@ -1,39 +1,31 @@
+import { OrderedMap } from 'immutable'
+import { generate } from '../src/controllers/engine'
+import { initialEditor } from '../src/controllers/editor'
+import { read } from '../src/models/design'
+import { focusedGrid, gridPose, workspaceGrid } from '../src/models/grid'
 import { gridHandlers } from '../src/controllers/grid'
-import type { ChangeEvent, FocusEvent, KeyboardEvent } from 'react'
+import type { ChangeEvent } from 'react'
 import { describe, expect, it } from 'vitest'
 import {
   initialGrid,
   minorSpacing,
-  setPreset,
   snapDelta,
   snapPoint,
 } from '../src/models/grid'
 import { add, rotate, subtract } from '../src/models/shapes'
 
 describe('grid dimensions and snapping', () => {
-  it('starts with the MX quarter pitch and snapping disabled', () => {
-    expect(initialGrid.preset).toBe('mx')
-    expect(minorSpacing(initialGrid)).toEqual({ x: 4.7625, y: 4.7625 })
+  it('starts with Ergogen quarter pitch and snapping disabled', () => {
+    expect(minorSpacing(initialGrid)).toEqual({ x: 4.75, y: 4.75 })
     const point = { x: 1.7, y: -3.3 }
     expect(snapPoint(point, { grid: initialGrid, angle: 90 })).toBe(point)
     expect(snapDelta(point, point)).toBe(point)
   })
 
-  it('unlocks the last displayed pitch and resets drafts on preset changes', () => {
-    const custom = setPreset(setPreset(initialGrid, 'choc1'), 'custom')
-    expect([custom.width, custom.height]).toEqual([18, 17])
-    const changed = custom.merge({ width: 20, height: 16, widthDraft: '21.' })
-    expect(minorSpacing(changed.set('divisions', 8))).toEqual({ x: 2.5, y: 2 })
-    const next = setPreset(changed, 'choc2')
-    expect(next.widthDraft).toBeNull()
-    expect([next.width, next.height]).toEqual([19.05, 19.05])
-    expect(setPreset(next, 'custom').width).toBe(19.05)
-  })
-
   it.each([0, 30, -75, 90, 180])(
     'aligns the final position with a %i degree rectangular grid',
     (angle) => {
-      const grid = setPreset(initialGrid, 'choc1').merge({
+      const grid = initialGrid.merge({ width: 18, height: 17,
         divisions: 10,
         snap: true,
       })
@@ -56,7 +48,7 @@ describe('grid dimensions and snapping', () => {
 
   it('snaps to a rotated lattice translated away from world zero', () => {
     const settings = {
-      grid: setPreset(initialGrid, 'choc1').merge({ divisions: 10, snap: true }),
+      grid: initialGrid.merge({ width: 18, height: 17, divisions: 10, snap: true }),
       angle: 31,
       origin: { x: -13.3, y: 6.75 },
     }
@@ -73,77 +65,47 @@ describe('grid dimensions and snapping', () => {
   })
 })
 
-function controls() {
+it('keeps controls independent of the zone dimensions', () => {
   let grid = initialGrid
-  const handlers = () =>
-    gridHandlers(grid, (action) => {
-      grid = typeof action === 'function' ? action(grid) : action
-    })
+  const handlers = gridHandlers(action => {
+    grid = typeof action === 'function' ? action(grid) : action
+  })
   function select(value: string) {
     return { currentTarget: { value } } as ChangeEvent<HTMLSelectElement>
   }
-  const input = { dataset: { dimension: 'width' }, value: '' }
-  return {
-    current: () => grid,
-    preset: (value: string) => handlers().onPreset(select(value)),
-    fraction: (value: string) => handlers().onDivisions(select(value)),
-    snap: () => handlers().toggleSnap(),
-    type(value: string) {
-      input.value = value
-      handlers().onDimension({
-        currentTarget: input,
-      } as unknown as ChangeEvent<HTMLInputElement>)
-    },
-    blur: () =>
-      handlers().onDimensionBlur({
-        currentTarget: input,
-      } as unknown as FocusEvent<HTMLInputElement>),
-    press(key: string) {
-      handlers().onDimensionKey({
-        key,
-        currentTarget: input,
-        nativeEvent: {},
-        preventDefault() {},
-        stopPropagation() {},
-      } as unknown as KeyboardEvent<HTMLInputElement>)
-    },
+  handlers.onDivisions(select('8'))
+  handlers.toggleSnap()
+  expect(grid.snap).toBe(true)
+  expect(grid.divisions).toBe(8)
+})
+
+it('uses inherited zone pitch and content dimensions at the rotated anchor even inside a column', async () => {
+  const config = read(`
+units:
+  pitch: cx
+templates.choc: {spread: pitch, padding: cy, width: pitch - 1, height: cy - 1}
+points:
+  key: {spread: 20}
+  zones:
+    base: {}
+    thumb:
+      anchor: {ref: base, shift: [12, -6], rotate: 30}
+      key.$extends: templates.choc
+      columns.outer.key: {width: 24, spread: 25}
+`)
+  const result = await generate(config.toJS())
+  const board = {
+    ...initialEditor.current.board,
+    anchors: OrderedMap(result.anchors),
+    gridSizes: OrderedMap(result.gridEntries),
   }
-}
-
-describe('grid controls', () => {
-  it('locks preset dimensions and retains the visible pitch when choosing Custom', () => {
-    const ui = controls()
-    ui.preset('choc1')
-    ui.type('13')
-    ui.blur()
-    expect(ui.current().width).toBe(18)
-    ui.preset('custom')
-    expect(ui.current().width).toBe(18)
-    expect(ui.current().height).toBe(17)
-    ui.type('19.25')
-    ui.blur()
-    ui.fraction('8')
-    ui.snap()
-    expect(minorSpacing(ui.current())).toEqual({ x: 19.25 / 8, y: 17 / 8 })
-    expect(ui.current().snap).toBe(true)
-    ui.preset('mx')
-    ui.preset('custom')
-    expect(ui.current().width).toBe(19.05)
-    expect(ui.current().snap).toBe(true)
-    expect(ui.current().divisions).toBe(8)
-  })
-
-  it('keeps invalid partial edits out of the active lattice', () => {
-    const ui = controls()
-    ui.preset('custom')
-    ui.type('16.75')
-    ui.press('Enter')
-    for (const value of ['', '0', '-3', '1e999', 'not a number']) {
-      ui.type(value)
-      ui.blur()
-      expect(ui.current().width).toBe(16.75)
-      ui.press('Escape')
-      expect(ui.current().widthDraft).toBeNull()
-    }
-  })
+  const grid = focusedGrid(initialGrid.set('snap', true), board, ['points', 'zones', 'thumb', 'columns', 'outer'])
+  expect(grid.width).toBe(18)
+  expect(grid.height).toBe(17)
+  expect(grid.contentWidth).toBe(17)
+  expect(grid.contentHeight).toBe(16)
+  const pose = gridPose(grid)
+  expect(pose).toMatchObject({ x: 12, y: -6, r: 30 })
+  expect(snapPoint({ x: 12.2, y: -6.7 }, workspaceGrid(grid, pose))).toEqual({ x: 12, y: -6 })
+  expect(focusedGrid(initialGrid, board, []).width).toBe(20)
 })

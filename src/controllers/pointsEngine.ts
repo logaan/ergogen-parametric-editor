@@ -2,8 +2,9 @@ import assertion from 'ergogen/src/assert.js'
 import stock from 'ergogen/src/points.js'
 
 type Pose = { x: number, y: number, r: number }
-type Zone = { anchor?: unknown, mirror?: unknown, rotate?: unknown } | null
-type Points = NonNullable<Zone> & { zones?: Record<string, Zone>, key?: { adjust?: unknown } }
+type KeySettings = { adjust?: unknown; spread?: unknown; padding?: unknown; width?: unknown; height?: unknown }
+type Zone = { key?: KeySettings, anchor?: unknown, mirror?: unknown, rotate?: unknown } | null
+type Points = NonNullable<Zone> & { zones?: Record<string, Zone> }
 
 type RenderedPoint = Pose & {
   meta: { zone: { name: string }; mirrored?: boolean; name?: string }
@@ -97,5 +98,26 @@ export function pointMirrors(result: DebugResult): [string, number][] {
     if (config?.mirror === undefined) return []
     const axis = mirrorAxis(config.mirror, zone, zone ? beforeRotation : points, result.units)
     return axis === undefined ? [] : [[zone, axis]]
+  })
+}
+
+export function gridSizes(result: DebugResult): [string, import('../models/grid').GridSize][] {
+  const { units } = result
+  return groups(result).map(([zone, value]) => {
+    const key = { ...source(result).key, ...value?.key }
+    function dimension(name: keyof KeySettings, fallback: number) {
+      const base = units['$default_' + name]
+      const standard = base > 0 ? base : fallback
+      try {
+        const effective = assertion.mathnum(key[name] ?? standard)(units)
+        return Number.isFinite(effective) && effective > 0 ? effective : standard
+      } catch {
+        return standard
+      }
+    }
+    return [zone, {
+      width: dimension('spread', 19), height: dimension('padding', 19),
+      contentWidth: dimension('width', 18), contentHeight: dimension('height', 18),
+    }]
   })
 }
