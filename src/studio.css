@@ -13,7 +13,7 @@ body {
 }
 #root {
   display: grid;
-  grid-template: 64px minmax(0, 1fr) 30px / minmax(0, 1fr) 344px;
+  grid-template: 64px minmax(0, 1fr) 30px / minmax(0, 1fr) auto;
   height: 100dvh;
 }
 header,
@@ -154,6 +154,8 @@ main {
   padding: 0 13px;
   border-bottom: 1px solid #dfdfda;
   color: #454743;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .toolbar > button {
   flex: none;
@@ -188,9 +190,6 @@ footer span:last-child {
   margin-left: auto;
 }
 @media (max-width: 900px) {
-  #root {
-    grid-template-columns: minmax(0, 1fr) 292px;
-  }
   header {
     gap: 10px;
     padding: 0 10px;

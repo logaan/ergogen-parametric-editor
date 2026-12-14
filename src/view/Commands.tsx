@@ -63,6 +63,18 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
           or show it.
         </p>
       </section>
+      <section className="command-pointer-help" aria-label="Side panels">
+        <h2>Side panels</h2>
+        <p>
+          Drag the inside edge of Layers or Details to resize it. Double-click
+          the edge to restore the default width.
+        </p>
+        <p>
+          With the divider focused, press <kbd>←</kbd> or <kbd>→</kbd> to move
+          it. Use <kbd>Home</kbd> for minimum width or <kbd>End</kbd> for
+          maximum width.
+        </p>
+      </section>
       <section className="command-pointer-help" aria-label="Canvas navigation">
         <h2>Canvas navigation</h2>
         <p>

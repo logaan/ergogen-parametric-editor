@@ -216,25 +216,11 @@
   outline-offset: -2px;
 }
 .layer-pane {
+  position: relative;
   display: flex;
   min-height: 0;
   min-width: 0;
 }
-@media (min-width: 1060px) {
-  #root:has(.layer-pane) {
-    grid-template-columns: 242px minmax(0, 1fr) 344px;
-  }
-}
-@media (min-width: 701px) and (max-width: 1059px) {
-  #root:has(.layer-pane) {
-    grid-template-columns: clamp(160px, 22vw, 230px) minmax(0, 1fr) clamp(
-        250px,
-        29vw,
-        310px
-      );
-  }
-}
-
 @media (max-width: 700px) {
   #root:has(.layer-pane) {
     grid-template-rows:
@@ -252,11 +238,14 @@
 }
 
 @media (min-width: 701px) {
+  #root:has(> .layer-pane) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
   #root:has(> main):not(:has(> #details-pane)) {
     grid-template-columns: minmax(0, 1fr);
   }
   #root:has(> .layer-pane):not(:has(> #details-pane)) {
-    grid-template-columns: min(242px, 22vw) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 @media (max-width: 700px) {

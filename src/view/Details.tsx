@@ -4,7 +4,9 @@ import type {
   KeyboardEventHandler,
   MouseEventHandler,
 } from 'react'
+import type { PanelResize as Panel } from '../controllers/panelResize'
 import { PointGeometry, SelectionYaml, type InspectorProps } from './Inspector'
+import { PanelResize } from './PanelResize'
 import { Properties } from './Properties'
 import './details.css'
 
@@ -22,6 +24,7 @@ type Props = Readonly<{
   identity?: string
   properties: ComponentProps<typeof Properties>
   inspector: InspectorProps
+  panel?: Panel
 }>
 
 export function Details({
@@ -31,6 +34,7 @@ export function Details({
   identity,
   properties,
   inspector,
+  panel,
 }: Props) {
   const area = properties.path[0]
   const points = !area || area === 'points' || area === 'keys'
@@ -40,6 +44,7 @@ export function Details({
       className="details"
       aria-label="Selection"
       inert={properties.busy || inspector.busy}
+      style={{ width: panel?.width }}
     >
       <div className="details-heading">
         <h2>
@@ -84,6 +89,7 @@ export function Details({
           inspector={inspector}
         />
       </div>
+      {panel && <PanelResize side="details" panel={panel} />}
     </aside>
   )
 }

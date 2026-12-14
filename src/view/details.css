@@ -4,7 +4,10 @@
   --inspector-border: #e8e6df;
   --inspector-accent: #e95222;
   display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
+  width: 344px;
   min-width: 0;
   min-height: 0;
   border-inline-start: 1px solid var(--inspector-border);
@@ -43,6 +46,7 @@
 
 .details-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
   padding-inline: 12px;
   border-bottom: 1px solid var(--inspector-border);

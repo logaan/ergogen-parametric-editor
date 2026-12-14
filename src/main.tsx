@@ -24,6 +24,13 @@ import { inspectorHandlers, inspectionTarget } from './controllers/inspector'
 import { Header } from './view/Header'
 import { Gallery } from './view/Gallery'
 import { Details } from './view/Details'
+import { PanelResize } from './view/PanelResize'
+import {
+  cancelPanelResize,
+  panelResize,
+  startPanels,
+  watchPanels,
+} from './controllers/panelResize'
 import {
   detailHandlers,
   initialDetails,
@@ -74,10 +81,17 @@ function App() {
   const [details, setDetails] = useState(initialDetails)
   const panels = detailHandlers(details, setDetails)
   const [tree, setTree] = useState(startTree)
+  const [sizes, setSizes] = useState(startPanels)
+  useEffect(() => watchPanels(setSizes), [])
+  const resize = panelResize(sizes, setSizes, tree.visible, details.visible)
   const [query, setCommands] = useState(initialCommands)
   const [clips, setClips] = useState(List<Clip>())
   const [session, setSession] = useState(startSession)
   const { editor: state, screen, id } = session
+  useEffect(
+    () => cancelPanelResize(setSizes),
+    [screen, tree.visible, details.visible],
+  )
   const pages = navigation(session, setSession)
   const { update } = pages
   const commands = query.set(
@@ -223,8 +237,14 @@ function App() {
         />
       )}
       {tree.visible && (
-        <div id="layer-pane" className="layer-pane" inert={busy}>
+        <div
+          id="layer-pane"
+          className="layer-pane"
+          style={{ width: resize.layers.width }}
+          inert={busy}
+        >
           <LayerTree rows={layers.rows} handlers={layers} />
+          <PanelResize side="layers" panel={resize.layers} />
         </div>
       )}
       <main inert={busy}>
@@ -269,6 +289,7 @@ function App() {
       </main>
       {details.visible && (
         <Details
+          panel={resize.details}
           tab={details.tab}
           onTab={panels.onTab}
           onTabKeyDown={panels.onTabKeyDown}

@@ -1,0 +1,88 @@
+.panel-resize {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.panel-resize-layers {
+  inset-inline-end: 0;
+  border-inline-end: 1px solid #e8e1d6;
+}
+
+.panel-resize-details {
+  inset-inline-start: 0;
+  border-inline-start: 1px solid #e8e6df;
+}
+
+.panel-resize::before {
+  position: absolute;
+  inset-block: 0;
+  width: 4px;
+  content: '';
+}
+
+.panel-resize-layers::before {
+  left: 100%;
+}
+
+.panel-resize-details::before {
+  right: 100%;
+}
+
+.panel-resize::after {
+  position: absolute;
+  inset: 50% 0 auto;
+  width: 2px;
+  height: 24px;
+  margin-inline: auto;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: #9b9387;
+  content: '';
+  pointer-events: none;
+}
+
+.panel-resize:is(:hover, :focus-visible, :active) {
+  background: #fbe1d2;
+  border-color: #bc4219;
+}
+
+.panel-resize:is(:hover, :focus-visible, :active)::after {
+  background: #bc4219;
+}
+
+.panel-resize:focus-visible {
+  outline: 2px solid #bc4219;
+  outline-offset: -2px;
+}
+
+@media (min-width: 701px) {
+  .layer-pane:has(> .panel-resize) {
+    padding-inline-end: 10px;
+    background: #fbf8f1;
+  }
+
+  .layer-pane:has(> .panel-resize) .layer-tree {
+    border-inline-end: 0;
+  }
+
+  .details:has(> .panel-resize) {
+    padding-inline-start: 10px;
+    border-inline-start: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .panel-resize {
+    display: none;
+  }
+
+  #root > :is(.layer-pane, .details) {
+    max-width: 100%;
+    min-width: 100%;
+  }
+}
