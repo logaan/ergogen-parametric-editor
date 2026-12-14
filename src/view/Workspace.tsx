@@ -1,3 +1,4 @@
+import { workspaceShortcuts } from '../controllers/actions'
 import { drawingOutline } from '../models/outlinePath'
 import type { Set } from 'immutable'
 import { isHidden, keyHidden } from '../models/visibility'
@@ -175,7 +176,13 @@ function WorkspaceActions(props: Props) {
   if (area === 'cases') return <CaseActions {...props} />
   if (area === 'pcbs') return <BoardActions {...props} />
   if (area === 'keyboard')
-    return <span>Keyboard · Edit metadata, units, variables, and shared definitions in Properties.</span>
+    return (
+      <>
+        <button type="button" data-path={JSON.stringify(['points'])} onClick={props.properties.selectObject}
+          title={`Edit points and zones (${workspaceShortcuts.points})`}>Edit points</button>
+        <span>Keyboard · Edit metadata, units, variables, and shared definitions in Properties.</span>
+      </>
+    )
   return null
 }
 

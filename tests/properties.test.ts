@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { initialEditor } from '../src/controllers/editor'
 import { propertiesHandlers } from '../src/controllers/properties'
 import { makeTool, type ToolProps } from '../src/controllers/tools'
@@ -76,4 +76,15 @@ it.each([
   }))
   expect(markup).toContain(`<optgroup label="${group}">`)
   kinds.forEach(kind => expect(markup).toContain(`<option value="${kind}">`))
+})
+
+it('duplicates a wheel rib including its placement and expressions', () => {
+  const path = ['outlines', 'wheel', 0]
+  const props = toolProps(path)
+  props.config = read('outlines.wheel: [{what: rectangle, operation: stack, where: {ref: wheel, shift: [-0.3u, 0]}, size: [0.025u, 0.85u]}]')
+  const commit = vi.fn()
+  propertiesHandlers({ ...props, commit }).duplicatePart()
+  const [next, selected] = commit.mock.calls[0]
+  expect(selected).toEqual(['outlines', 'wheel', 1])
+  expect(next.getIn(selected)).toEqual(props.config.getIn(path))
 })

@@ -9,6 +9,7 @@ import {
   writeProperty,
 } from '../models/fields'
 import {
+  appendPart,
   create,
   startOutline,
   reorder,
@@ -176,6 +177,9 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
         config: renameNode(config, field, name),
         path: [...field.slice(0, -1), name, ...path.slice(field.length)],
       }))
+    },
+    duplicatePart() {
+      applyChange(() => appendPart(config, path.slice(0, -1), config.getIn(path)))
     },
     move(event: Click) {
       applyChange(() =>

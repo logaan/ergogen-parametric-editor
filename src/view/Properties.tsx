@@ -1,5 +1,5 @@
 import { List, OrderedMap } from 'immutable'
-import { ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
+import { Copy, ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
@@ -326,6 +326,11 @@ function omit(field: Path, key: string | number) {
   )
 }
 
+function partObject(path: Path) {
+  if (path[0] === 'pcbs') return path.length === 4
+  return (path[0] === 'outlines' || path[0] === 'cases') && path.length === 3
+}
+
 function ObjectActions({ config, path, handlers }: Props) {
   const last = path.at(-1)!
   const defaults = isKeyDefaults(path)
@@ -352,6 +357,10 @@ function ObjectActions({ config, path, handlers }: Props) {
             <Check />
           </button>
         </form>
+      )}
+      {partObject(path) && (
+        <button type="button" aria-label="Duplicate part" title="Duplicate this part with its placement and settings at the end"
+          onClick={handlers.duplicatePart}><Copy /></button>
       )}
       {!defaults && (
         <>
@@ -552,6 +561,14 @@ function PointContents(props: Props) {
 function Contents(props: Props) {
   const { path, handlers, config } = props
   if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
+  if (isKeyDefaults(path))
+    return (
+      <>
+        <button type="button" data-path={encode(path.slice(0, -1))} onClick={handlers.selectObject}
+          title="Return to the parent of these key defaults">← Back to {String(path.at(-2))}</button>
+        <Fields {...props} field={path} />
+      </>
+    )
   if (path[0] === 'points') return <PointContents {...props} />
   if (path.length === 1 && ['pcbs', 'outlines', 'cases'].includes(String(path[0])))
     return (

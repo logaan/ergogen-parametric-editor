@@ -147,7 +147,9 @@ function pointLayers(config: Config, path: Path): Layer[] {
     const mirror = ['points', 'mirror']
     return [
       ...keyDefaults(config, path),
-      ...groups(config, 'points'),
+      ...groups(config, 'points').map(item =>
+        config.hasIn(['outlines', item.label]) ? { ...item, detail: 'Zone' } : item,
+      ),
       ...(config.hasIn(mirror) ? [{ path: mirror, label: 'Mirror' }] : []),
     ]
   }
@@ -167,7 +169,9 @@ function layers(config: Config, path: Path): Layer[] {
       label: workspaces[a],
     }))
   if (area === 'points') return pointLayers(config, path)
-  if (path.length === 1) return groups(config, area)
+  if (path.length === 1) return groups(config, area).map(item =>
+    area === 'outlines' && config.hasIn(['points', 'zones', item.label]) ? { ...item, detail: 'Outline' } : item,
+  )
   if (path.length !== 2) return []
   return items(config, path).map((item) => {
     if (area === 'cases') return { ...item, detail: 'Extrusion' }
