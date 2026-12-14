@@ -7,6 +7,7 @@ import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
 import { footprintDefaults } from '../models/pcb'
+import { previousGroups } from '../models/objects'
 import { isKeyDefaults } from '../models/tree'
 import { Points, PointsTools, PointToolDetails } from './Points'
 import { PcbTools } from './Pcb'
@@ -94,7 +95,8 @@ function BoardActions({ properties, path }: Props) {
   )
 }
 
-function CaseActions({ properties, path }: Props) {
+function CaseActions({ config, properties, path }: Props) {
+  const hasSource = previousGroups(config, path).length > 0
   return (
     <>
       <button
@@ -106,14 +108,25 @@ function CaseActions({ properties, path }: Props) {
         New case
       </button>
       {path.length >= 2 && (
-        <button
-          title="Extrude an outline"
-          data-kind="extrude"
-          onClick={properties.create}
-        >
-          <Plus />
-          Extrude outline
-        </button>
+        <>
+          <button
+            title="Extrude an outline"
+            data-kind="extrude"
+            onClick={properties.create}
+          >
+            <Plus />
+            Extrude outline
+          </button>
+          <button
+            title={hasSource ? 'Reference an earlier case' : 'Create a second case to reference an earlier one'}
+            data-kind="case-reference"
+            disabled={!hasSource}
+            onClick={properties.create}
+          >
+            <Plus />
+            Case reference
+          </button>
+        </>
       )}
     </>
   )

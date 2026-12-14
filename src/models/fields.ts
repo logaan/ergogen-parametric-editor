@@ -1,7 +1,7 @@
 import { List, OrderedMap } from 'immutable'
 import type { Board, Config } from './design'
 import { entries, write, type Path } from './tree'
-import { partInfo } from './objects'
+import { caseSources, partInfo, previousGroups } from './objects'
 import parameters from './parameters.json'
 
 type Fields = Record<string, unknown>
@@ -53,13 +53,20 @@ const shapes: Record<string, Fields> = {
 }
 
 export function editable(config: Config, path: Path) {
+  const area = path[0]
+  if (path.length !== 3 || (area !== 'cases' && area !== 'outlines')) return config
   const current = config.getIn(path)
-  if (
-    typeof current === 'string' &&
-    path.length === 3 &&
-    ['cases', 'outlines'].includes(String(path[0]))
-  )
-    return write(config, path, partInfo(current))
+  if (typeof current === 'string') {
+    const cases = area === 'cases' ? previousGroups(config, path) : []
+    return write(config, path, partInfo(current, cases))
+  }
+  if (area === 'cases') return explicitCaseSource(config, path, current)
+  return config
+}
+
+function explicitCaseSource(config: Config, path: Path, current: unknown) {
+  if (OrderedMap.isOrderedMap(current) && !current.has('what'))
+    return write(config, [...path, 'what'], 'outline')
   return config
 }
 
@@ -126,14 +133,18 @@ function additions(config: Config, path: Path): Fields {
   if (path[0] === 'pcbs') return pcbFields(config, path)
   if (path[0] === 'meta')
     return { name: 'Keyboard', author: '', version: '1.0.0', engine: '4.3.0' }
-  if (path[0] === 'cases')
-    return {
-      operation: 'add',
-      extrude: 1.6,
-      shift: [0, 0, 0],
-      rotate: [0, 0, 0],
-    }
+  if (path[0] === 'cases') return caseFields(config, path)
   return {}
+}
+
+function caseFields(config: Config, path: Path): Fields {
+  if (path.length !== 3) return {}
+  return {
+    operation: 'add',
+    ...(config.getIn([...path, 'what']) === 'case' ? {} : { extrude: 1.6 }),
+    shift: [0, 0, 0],
+    rotate: [0, 0, 0],
+  }
 }
 
 export function missing(config: Config, path: Path) {
@@ -174,16 +185,32 @@ export function options(config: Config, path: Path) {
   if (leaf === 'asym') return ['source', 'clone', 'both', 'left', 'right']
   if (leaf === 'side') return ['F', 'B']
   if (leaf === 'method') return ['average', 'intersect']
-  if (leaf === 'outline' || (leaf === 'name' && path[0] === 'cases'))
-    return entries(config.get('outlines')).map(([name]) => String(name))
-  if (leaf === 'name' && path[0] === 'outlines')
-    return entries(config.get('outlines'))
-      .map(([name]) => String(name))
-      .slice(
-        0,
-        entries(config.get('outlines')).findIndex(([name]) => name === path[1]),
-      )
+  if (leaf === 'outline') return caseSources(config, path, 'outline')
+  if (path[0] === 'cases' && path.length === 4) return caseOptions(config, path)
+  if (leaf === 'name' && path[0] === 'outlines') return previousGroups(config, path)
   return []
+}
+
+function caseOptions(config: Config, path: Path) {
+  const part = path.slice(0, -1)
+  if (path.at(-1) === 'name')
+    return caseSources(config, part, config.getIn([...part, 'what']))
+  if (path.at(-1) === 'what')
+    return ['outline', 'case'].filter((what) => caseSources(config, part, what).length)
+  return []
+}
+
+export function writeProperty(config: Config, path: Path, value: unknown) {
+  if (path[0] !== 'cases' || path.length !== 4 || path[3] !== 'what')
+    return write(config, path, value)
+  const part = path.slice(0, -1)
+  const namePath = [...part, 'name']
+  const choices = caseSources(config, part, value)
+  const previous = String(config.getIn(namePath))
+  const name = choices.includes(previous) ? previous : choices.at(-1)
+  if (!name) throw Error('Choose a source for the case part.')
+  const next = write(write(config, path, value), namePath, name)
+  return value === 'case' ? next.deleteIn([...part, 'extrude']) : next
 }
 
 export function renameNode(config: Config, path: Path, name: string) {

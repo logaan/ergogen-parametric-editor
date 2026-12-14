@@ -5,6 +5,7 @@ import { type Action } from './commands'
 import { copyMany, cutMany, pasteMany, type Clip } from '../models/clipboard'
 import {
   create,
+  previousGroups,
   workspacePath,
   workspaces,
   type Workspace,
@@ -308,6 +309,12 @@ function configurationActions({ handlers, onShowProperties }: Inputs) {
   )
 }
 
+function creationDisabled(config: Inputs['handlers']['tools']['config'], path: Path, kind: string) {
+  if (kind.startsWith('new-')) return false
+  if (path.length < 2) return true
+  return ['outline', 'case-reference'].includes(kind) && !previousGroups(config, path).length
+}
+
 function workspaceActions(input: Inputs) {
   const { handlers, points, shapes, pcb, activePath, keyboard } = input
   const { config, board, tool, setTool, commit } = handlers.tools
@@ -340,7 +347,7 @@ function workspaceActions(input: Inputs) {
         const result = create(config, board, target, kind)
         commit(result.config, result.path)
       },
-      !kind.startsWith('new-') && target.length < 2,
+      creationDisabled(config, target, kind),
     )
   }
   return [
@@ -394,6 +401,7 @@ function workspaceActions(input: Inputs) {
     ),
     add('new-case', 'cases', 'New case'),
     add('extrude', 'cases', 'Extrude outline'),
+    add('case-reference', 'cases', 'Add case reference'),
   ]
 }
 
