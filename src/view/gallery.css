@@ -88,13 +88,14 @@
 
 .gallery-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-top: clamp(22px, 3.1vw, 36px);
 }
 
 .gallery .gallery-start,
-.gallery .gallery-upload {
+.gallery .gallery-upload,
+.gallery .gallery-disk {
   position: relative;
   display: grid;
   grid-template-columns: 45px minmax(0, 1fr) 16px;
@@ -126,7 +127,8 @@
   box-shadow: 0 3px 12px #a74d1820;
 }
 
-.gallery .gallery-upload:hover:not([data-disabled='true']) {
+.gallery .gallery-upload:hover:not([data-disabled='true']),
+.gallery .gallery-disk:enabled:hover {
   border-color: #c8ae95;
   background: #fffaf3;
 }
@@ -134,6 +136,16 @@
 .gallery .gallery-upload[data-disabled='true'] {
   cursor: default;
   opacity: 0.46;
+}
+
+.gallery .gallery-disk[data-unavailable='true'] {
+  color: var(--gallery-muted);
+  background: #f4efe6;
+  opacity: 1;
+}
+
+.gallery-disk[data-unavailable='true'] .gallery-arrow {
+  visibility: hidden;
 }
 
 .gallery-action-icon {
@@ -321,13 +333,15 @@
 
 .gallery .gallery-card:enabled:hover .gallery-arrow,
 .gallery-start .gallery-arrow,
-.gallery-upload:hover .gallery-arrow {
+.gallery-upload:hover .gallery-arrow,
+.gallery-disk:enabled:hover .gallery-arrow {
   color: var(--gallery-accent-dark);
 }
 
 .gallery .gallery-card:enabled:hover .gallery-arrow,
 .gallery-start:enabled:hover .gallery-arrow,
-.gallery-upload:hover:not([data-disabled='true']) .gallery-arrow {
+.gallery-upload:hover:not([data-disabled='true']) .gallery-arrow,
+.gallery-disk:enabled:hover .gallery-arrow {
   transform: translateX(2px);
 }
 
@@ -338,6 +352,11 @@
 }
 
 @media (max-width: 740px) {
+  .gallery-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
   .gallery-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -356,13 +375,9 @@
     font-size: 11px;
   }
 
-  .gallery-actions {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
   .gallery .gallery-start,
-  .gallery .gallery-upload {
+  .gallery .gallery-upload,
+  .gallery .gallery-disk {
     grid-template-columns: 35px minmax(0, 1fr) 14px;
     min-height: 62px;
     gap: 10px;
@@ -397,6 +412,7 @@
 @media (prefers-reduced-motion: reduce) {
   .gallery .gallery-start,
   .gallery .gallery-upload,
+  .gallery .gallery-disk,
   .gallery .gallery-card,
   .gallery-preview rect,
   .gallery-arrow {

@@ -21,7 +21,7 @@ export function Discard({ onDiscard, onCancel, closing }: Props) {
           </h2>
           <p id="discard-description">
             {closing
-              ? 'Changes you have not downloaded will be lost.'
+              ? 'Unsaved changes to this configuration will be lost.'
               : 'Your unapplied edits will be lost.'}
           </p>
         </div>

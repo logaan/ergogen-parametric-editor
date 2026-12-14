@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   FilePlus2,
+  FolderOpen,
   Keyboard,
   LoaderCircle,
   Upload,
@@ -39,6 +40,8 @@ type Props = Readonly<{
   onChoose: MouseEventHandler<HTMLButtonElement>
   onClose: () => void
   onUpload: ChangeEventHandler<HTMLInputElement>
+  onOpenFile: () => void
+  fileSupportError: string
   adding?: boolean
   hasBoard: boolean
   pending: boolean
@@ -71,8 +74,17 @@ function Preview({ name }: { name: string }) {
 function GalleryActions({
   onChoose,
   onUpload,
+  onOpenFile,
+  fileSupportError,
   pending,
-}: Pick<Props, 'onChoose' | 'onUpload' | 'pending'>) {
+}: Pick<
+  Props,
+  'onChoose' | 'onUpload' | 'onOpenFile' | 'fileSupportError' | 'pending'
+>) {
+  const uploadTitle = fileSupportError
+    ? 'Upload configuration (Mod+O)'
+    : 'Upload configuration'
+  const openTitle = fileSupportError || 'Open configuration (Mod+O)'
   return (
     <div className="gallery-actions">
       <button
@@ -94,25 +106,48 @@ function GalleryActions({
       </button>
       <label
         className="open gallery-upload"
-        title="Open configuration (Mod+O)"
+        title={uploadTitle}
         data-disabled={pending}
       >
         <span className="gallery-action-icon">
           <Upload aria-hidden="true" />
         </span>
         <span className="gallery-action-copy">
-          <strong>Open configuration</strong>
-          <small>Upload an Ergogen YAML or JSON file.</small>
+          <strong>Upload configuration</strong>
+          <small>Edit a copy and download your changes.</small>
         </span>
         <ArrowRight className="gallery-arrow" aria-hidden="true" />
         <input
           type="file"
-          title="Open configuration (Mod+O)"
+          aria-label="Upload configuration"
+          title={uploadTitle}
           accept=".yaml,.yml,.json"
           onChange={onUpload}
           disabled={pending}
         />
       </label>
+      <button
+        type="button"
+        className="gallery-disk"
+        aria-label="Open configuration"
+        aria-describedby="gallery-disk-description"
+        title={openTitle}
+        onClick={onOpenFile}
+        disabled={pending || !!fileSupportError}
+        data-unavailable={!!fileSupportError}
+      >
+        <span className="gallery-action-icon">
+          <FolderOpen aria-hidden="true" />
+        </span>
+        <span className="gallery-action-copy">
+          <strong>Open configuration</strong>
+          <small id="gallery-disk-description">
+            {fileSupportError ||
+              'Save to the original file. Saving rewrites formatting and removes comments.'}
+          </small>
+        </span>
+        <ArrowRight className="gallery-arrow" aria-hidden="true" />
+      </button>
     </div>
   )
 }
@@ -121,6 +156,8 @@ export function Gallery({
   onChoose,
   onClose,
   onUpload,
+  onOpenFile,
+  fileSupportError,
   hasBoard,
   adding,
   pending,
@@ -156,12 +193,14 @@ export function Gallery({
           <h1 id="gallery-title">Home</h1>
           <p>
             {adding
-              ? 'Add another keyboard below the open boards. Start from scratch, open a configuration, or choose an example.'
-              : 'Start from scratch, open a configuration, or choose a keyboard example.'}
+              ? 'Add another keyboard below the open boards.'
+              : 'Start a keyboard design, use an existing configuration, or choose an example.'}
           </p>
           <GalleryActions
             onChoose={onChoose}
             onUpload={onUpload}
+            onOpenFile={onOpenFile}
+            fileSupportError={fileSupportError}
             pending={disabled}
           />
           {pending && (
