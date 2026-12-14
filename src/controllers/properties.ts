@@ -45,6 +45,8 @@ function convert(kind: string, previous: unknown, first: string): unknown {
     all: true,
     filter: first,
     anchor: { ref: first },
+    uniform: List.isList(previous) ? previous.first() ?? 0 : previous,
+    margins: [previous, previous, previous, previous],
     pair: [previous, previous],
     pathList: [previous],
     axis: { ref: first, distance: 20 },

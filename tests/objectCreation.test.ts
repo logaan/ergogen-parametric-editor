@@ -6,7 +6,7 @@ import { generate, type Result } from '../src/controllers/engine'
 import { print, read, type Board, type Config } from '../src/models/design'
 import { create, startOutline } from '../src/models/objects'
 import { libraryOutlines, stockFootprints } from '../src/models/catalog'
-import { footprintFlags, controllerPins, labelAssignedPins, additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
+import { renameNode, footprintFlags, controllerPins, labelAssignedPins, additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
 import { footprintDefaults } from '../src/models/pcb'
 import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
@@ -252,4 +252,11 @@ it('shows footprint switches with their library defaults, inherited and explicit
   expect(flags.find(flag => flag.name === 'reversible')).toMatchObject({ value: true, fallback: false })
   expect(flags.find(flag => flag.name === 'choc_v2_support')).toMatchObject({ value: true, fallback: true })
   expect(flags.some(flag => flag.name === 'keycap_width')).toBe(false)
+})
+
+it('names individual list parts while retaining geometry and order', async () => {
+  const config = read('points.zones.matrix: {}\noutlines.plate: [{what: rectangle, size: 20}, {what: circle, radius: 3, operation: subtract}]')
+  const next = renameNode(config, ['outlines', 'plate', 1], 'hole')
+  expect((next.getIn(['outlines', 'plate']) as OrderedMap<string, unknown>).keySeq().toArray()).toEqual(['part1', 'hole'])
+  expect((await roundtrip(next)).outlines).toEqual((await roundtrip(config)).outlines)
 })

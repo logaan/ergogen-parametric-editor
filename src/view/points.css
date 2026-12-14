@@ -175,7 +175,7 @@ main:has(> .points-tool-details) {
   min-width: 0;
 }
 .zone-fields label:nth-child(3),
-.zone-fields label:nth-child(4) {
+.zone-fields label:nth-child(5) {
   flex: 2 1 160px;
 }
 .zone-fields input {

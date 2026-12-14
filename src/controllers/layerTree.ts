@@ -39,6 +39,7 @@ const tree = Record({
   drawer: '',
   expanded: Set([keyboardId, '["points"]']),
   previous: '',
+  temporaryColumn: '',
   focused: '',
 })
 
@@ -57,10 +58,13 @@ export function openTree(previous: Tree, config: Config, board: Board) {
 
 function expandedLayers(state: Tree, selection: List<Path>) {
   const active = selection.last()
-  const expanded = state.expanded.union(ancestorIds(selection))
+  const previous = state.expanded.remove(state.temporaryColumn)
+  const expanded = previous.union(ancestorIds(selection))
   if (active?.length === 3 && active[0] === 'points' && active[1] === 'zones')
-    return expanded.add(JSON.stringify(active))
-  return expanded
+    return { expanded: expanded.add(JSON.stringify(active)), temporaryColumn: '' }
+  const defaults = active?.length === 6 && active[3] === 'columns' && active[5] === 'key'
+  const column = defaults ? JSON.stringify(active.slice(0, 5)) : ''
+  return { expanded, temporaryColumn: previous.has(column) ? '' : column }
 }
 
 export function expandSelection(state: Tree, selection: List<Path>) {
@@ -68,7 +72,7 @@ export function expandSelection(state: Tree, selection: List<Path>) {
   if (signature === state.previous) return state
   const active = selection.last()
   return state.merge({
-    expanded: expandedLayers(state, selection),
+    ...expandedLayers(state, selection),
     previous: signature,
     focused: active ? JSON.stringify(active) : '',
     lastHidden: active ? state.lastHidden.clear() : state.lastHidden,
@@ -164,7 +168,7 @@ export function treeHandlers(
       const expanded = next.expanded.has(id)
         ? next.expanded.remove(id)
         : next.expanded.add(id)
-      return next.merge({ expanded, focused: id })
+      return next.merge({ expanded, focused: id, temporaryColumn: next.temporaryColumn === id ? '' : next.temporaryColumn })
     })
   }
 

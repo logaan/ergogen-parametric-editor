@@ -460,3 +460,7 @@
 .footprint-flag > span {
   width: auto;
 }
+
+.properties .convert.shape-mode {
+  width: 100px;
+}

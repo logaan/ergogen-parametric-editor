@@ -279,6 +279,16 @@ points:
     expect(layerSelection(board, List(), []).isEmpty()).toBe(true)
   })
 
+  it('closes columns opened only to reveal key defaults and leaves manually opened ones alone', () => {
+    const selected = List<Path>([[...column, 'key']])
+    const id = JSON.stringify(column)
+    const editing = expandSelection(initialTree, selected)
+    expect(editing.expanded.has(id)).toBe(true)
+    expect(expandSelection(editing, List<Path>([zone])).expanded.has(id)).toBe(false)
+    const open = initialTree.set('expanded', initialTree.expanded.add(id))
+    expect(expandSelection(expandSelection(open, selected), List<Path>([zone])).expanded.has(id)).toBe(true)
+  })
+
   it('reveals columns when selecting a zone and respects an explicit collapse', () => {
     const selected = List<Path>([zone])
     const expanded = expandSelection(initialTree, selected)

@@ -133,12 +133,19 @@ function Scalar({ config, field, handlers, board }: FieldProps) {
   )
 }
 
+function shapeMode(field: Path, value: unknown) {
+  if (field.at(-1) === 'size') return List.isList(value) ? 'Width × height' : 'Square'
+  if (field.at(-1) === 'bind') return List.isList(value) ? 'Four sides' : 'All sides equal'
+  return 'Type'
+}
+
 function Convert({ config, field, handlers }: FieldProps) {
+  const mode = shapeMode(field, config.getIn(field))
   const variants = Object.entries(conversions(field, config.getIn(field)))
   if (!variants.length) return null
   return (
     <select
-      className="convert"
+      className={mode === 'Type' ? 'convert' : 'convert shape-mode'}
       data-path={encode(field)}
       value=""
       aria-label={'Change ' + field.at(-1) + ' type'}
@@ -146,7 +153,7 @@ function Convert({ config, field, handlers }: FieldProps) {
       onChange={handlers.changeType}
     >
       <option disabled value="">
-        Type
+        {mode}
       </option>
       {variants.map(([key, label]) => (
         <option key={key} value={key}>
@@ -340,7 +347,7 @@ function ObjectActions({ config, path, handlers }: Props) {
   if (path.length === 1 || index === -1) return null
   return (
     <div className="object-actions">
-      {!defaults && typeof last === 'string' && (
+      {!defaults && (typeof last === 'string' || partObject(path)) && (
         <form
           key={encode(path)}
           data-path={encode(path)}
@@ -348,10 +355,11 @@ function ObjectActions({ config, path, handlers }: Props) {
         >
           <input
             aria-label="Object name"
-            title="Edit the object name (Enter to rename)"
+            title={typeof last === 'string' ? 'Edit the object name (Enter to rename)' : 'Name this part and give its siblings sequential names (Enter)'}
             name="name"
             required
-            defaultValue={last}
+            placeholder="Part name"
+            defaultValue={typeof last === 'string' ? last : ''}
           />
           <button title="Rename object (Enter)">
             <Check />

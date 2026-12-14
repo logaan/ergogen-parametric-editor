@@ -60,7 +60,7 @@ describe('stock points edits', () => {
   })
 
   it('creates a named matrix at the origin with parametric row padding', async () => {
-    const fields = OrderedMap({ name: 'ortho', columns: 'pinky, ring', rows: 'home, top', padding: '1U' })
+    const fields = OrderedMap({ name: 'ortho', columns: 'pinky, ring', rows: 'home, top', padding: '1U', spread: '1cx' })
     const config = read('points.zones: {}')
     const board = await build(source)
     const added = createPointZone(config, board, undefined, false, fields)
@@ -70,6 +70,8 @@ describe('stock points edits', () => {
     expect(rendered.keys.map(key => key.name).toArray()).toEqual([
       'ortho_pinky_home', 'ortho_pinky_top', 'ortho_ring_home', 'ortho_ring_top',
     ])
+    expect(added.config.hasIn([...added.path, 'columns', 'pinky', 'key'])).toBe(false)
+    expect(rendered.keys.get(2)?.x).toBeCloseTo(18)
     expect(rendered.keys.get(1)?.y).toBeCloseTo(19.05)
     expect(() => createPointZone(added.config, board, undefined, false, fields)).toThrow(/already exists/)
     expect(() => createPointZone(config, board, undefined, false, fields.set('rows', 'a,a'))).toThrow(/distinct/)

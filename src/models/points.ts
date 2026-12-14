@@ -126,7 +126,11 @@ function namedMembers(input: string, fallback: string, padding?: string) {
 function zoneMembers(fields: OrderedMap<string, string>) {
   const layout = fields.get('layout')
   if (layout === 'single') return {}
-  const columns = namedMembers(fields.get('columns', ''), 'column1')
+  const spread = fields.get('spread', '').trim()
+  const members = namedMembers(fields.get('columns', ''), 'column1')
+  const columns = members.map((column, name) =>
+    spread && name !== members.keySeq().first() ? column.set('key', OrderedMap({ spread })) : column,
+  )
   if (layout === 'columns') return { columns }
   const rows = namedMembers(fields.get('rows', ''), 'row1', fields.get('padding', '').trim())
   return { columns, rows }

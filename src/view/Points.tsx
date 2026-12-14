@@ -65,13 +65,14 @@ function MetadataForm({ field, handlers }: { field: MetadataField, handlers: Pro
 const zoneFields = [
   ['name', 'Zone name', 'Automatic', 'Name this zone'],
   ['columns', 'Columns', 'column1', 'Column names separated by commas, in layout order'],
+  ['spread', 'Column spread', 'Inherited', 'Spacing between successive columns in mm or a unit expression'],
   ['rows', 'Rows', 'row1', 'Row names separated by commas, bottom to top'],
   ['padding', 'Row padding', 'Inherited', 'Spacing between rows in mm or a unit expression'],
 ]
 
 function ZoneForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
   const layout = tool.zoneFields.get('layout', 'matrix')
-  const count = { single: 1, columns: 2, matrix: 4 }[layout]
+  const count = { single: 1, columns: 3, matrix: 5 }[layout]
   return <form className="points-metadata zone-fields" onSubmit={handlers.onZoneSubmit}>
     <label>Layout
       <select name="layout" title="Choose named rows and columns, columns without named rows, or one standalone point"

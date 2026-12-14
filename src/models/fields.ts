@@ -317,10 +317,16 @@ function writeCaseSource(config: Config, path: Path, value: unknown) {
   return value === 'case' ? next.deleteIn([...part, 'extrude']) : next
 }
 
-export function renameNode(config: Config, path: Path, name: string) {
+export function renameNode(config: Config, path: Path, name: string): Config {
   const parent = path.slice(0, -1)
   const old = path.at(-1)
   const node = config.getIn(parent)
+  if (List.isList(node) && typeof old === 'number' && node.has(old)) {
+    const named = OrderedMap(node.map((part, index) => ['part' + (index + 1), part] as const))
+    const current = 'part' + (old + 1)
+    const next = write(config, parent, named)
+    return current === name ? next : renameNode(next, [...parent, current], name)
+  }
   if (!OrderedMap.isOrderedMap(node) || typeof old !== 'string')
     throw Error('Select a named object')
   if (
@@ -366,8 +372,12 @@ export function conversions(path: Path, value: unknown) {
   if (leaf === 'mirror' && path.length <= 4)
     return { number: 'Axis', axis: 'By reference' }
   if (leaf === 'tags') return { tags: 'Tag list', map: 'Named tags' }
-  if (leaf === 'bind' && !List.isList(value)) return { list: 'Four sides' }
-  if (leaf === 'size' && !List.isList(value)) return { pair: 'Width × height' }
+  return dimensionConversions(leaf, value)
+}
+
+function dimensionConversions(leaf: string, value: unknown) {
+  if (leaf === 'bind') return List.isList(value) ? { uniform: 'All sides equal' } : { margins: 'Four sides' }
+  if (leaf === 'size') return List.isList(value) ? { uniform: 'Square' } : { pair: 'Width × height' }
   if (leaf === 'paths' && typeof value === 'string') return { pathList: 'Path list' }
   if (value == null) return { map: 'Object', text: 'Value', list: 'List' }
   return {}
