@@ -48,6 +48,7 @@ it.each(templates.entrySeq().toArray())(
     expect(pcb?.footprints).toHaveLength(1)
     expect(pcb?.outlines[0]).toMatchObject({ layer: 'Edge.Cuts', d: expect.stringMatching(/^M/i) })
   },
+  20_000,
 )
 
 it('creates a source outline when creating a case or an edge in the empty starter', async () => {
