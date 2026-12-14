@@ -165,6 +165,59 @@ it('only marks Select active when no other editing tool is active', () => {
   )
 })
 
+it('draws custom and fallback key legends and keeps full names in their tooltips', () => {
+  const key: Key = {
+    name: 'matrix_inner_home',
+    zone: 'matrix',
+    column: 'inner',
+    row: 'home',
+    legend: 'P7',
+    mirrored: false,
+    x: 0,
+    y: 0,
+    r: 0,
+    width: 18,
+    height: 18,
+  }
+  const fallback = { ...key, name: 'matrix_outer_top', column: 'outer', row: 'top', legend: undefined }
+  const same = { ...key, name: 'same', legend: 'same' }
+  const board = { ...initialEditor.current.board, keys: List([key, fallback, same]) }
+  const markup = renderCanvas(false, false, false, board)
+  expect(markup).toContain('<title>matrix_inner_home · P7 · Select')
+  expect(markup).toContain('<title>matrix_outer_top · outer_top · Select')
+  expect(markup).toContain('<title>same · Select')
+  expect(Array.from(markup.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g), ([, line]) => line)).toEqual([
+    'P7',
+    'outer_',
+    'top',
+    'same',
+  ])
+})
+
+it('fits the entire legend in multiple lines on narrow keycaps', () => {
+  const key: Key = {
+    name: 'matrix_inner_home',
+    zone: 'matrix',
+    column: 'inner',
+    row: 'home',
+    legend: 'north-east-serial_bus_123',
+    mirrored: false,
+    x: 0,
+    y: 0,
+    r: 0,
+    width: 9,
+    height: 14,
+  }
+  const board = { ...initialEditor.current.board, keys: List([key]) }
+  const markup = renderCanvas(false, false, false, board)
+  const lines = Array.from(markup.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g), ([, line]) => line)
+  const fontSize = Number(markup.match(/class="key-legend" font-size="([^"]+)"/)?.[1])
+  expect(lines.length).toBeGreaterThan(1)
+  expect(lines.join('')).toBe(key.legend)
+  expect(fontSize).toBeLessThan(2.6)
+  expect(fontSize).toBeGreaterThan(0)
+})
+
 it('paints helper points in the supplied order with standard point interactions', () => {
   const key: Key = {
     name: 'switch',
@@ -178,7 +231,7 @@ it('paints helper points in the supplied order with standard point interactions'
     width: 18,
     height: 18,
   }
-  const helper = { ...key, name: 'reference', column: 'reference', helper: true }
+  const helper = { ...key, name: 'reference', column: 'reference', legend: 'HELPER', helper: true }
   const mirrored = { ...helper, name: 'mirror_reference', mirrored: true }
   const keys = List([helper, key, mirrored])
   const board = { ...initialEditor.current.board, keys }
@@ -195,5 +248,6 @@ it('paints helper points in the supplied order with standard point interactions'
       markup.indexOf('data-key="reference"'),
     )
     expect(markup.match(/class="key-shell"/g)).toHaveLength(1)
+    expect(markup).not.toContain('HELPER')
   }
 })

@@ -1,4 +1,4 @@
-import { List, Range, type Set } from 'immutable'
+import { List, type Set } from 'immutable'
 import { toWorkspace, type Placement } from './arrangement'
 import { keyPath, type Board, type Config, type Key } from './design'
 import { inside } from './hierarchy'
@@ -6,6 +6,7 @@ import { rotation } from './points'
 import { keyFrame, type Frame, type Vector } from './transform'
 import type { Path } from './tree'
 import { keyHidden } from './visibility'
+import { wrapLabel } from './wrapLabel'
 
 export const targetWidth = 14
 export const targetHeight = 5
@@ -28,44 +29,6 @@ type ConstructionTarget = Readonly<{
   y: number
   end: Vector
 }>
-
-const separator = /[\s\p{P}]/u
-
-function breakPreference(characters: string[], end: number) {
-  const before = characters[end - 1]
-  const after = characters[end]
-  if (separator.test(before)) return 0
-  if (separator.test(after) || (/\p{Ll}/u.test(before) && /\p{Lu}/u.test(after)))
-    return 1
-  return 2
-}
-
-function labelLineLength(characters: string[], start: number) {
-  const remaining = characters.length - start
-  if (remaining <= lineWidth) return remaining
-  const lines = Math.ceil(remaining / lineWidth)
-  const minimum = remaining - (lines - 1) * lineWidth
-  const balanced = Math.ceil(remaining / lines)
-  return Range(minimum, lineWidth + 1).minBy(
-    (length) =>
-      breakPreference(characters, start + length) * lineWidth +
-      Math.abs(length - balanced),
-  )!
-}
-
-function labelLines(label: string) {
-  const characters = Array.from(label)
-  return Range(0, Math.ceil(characters.length / lineWidth)).reduce(
-    ({ start, lines }) => {
-      const end = start + labelLineLength(characters, start)
-      return {
-        start: end,
-        lines: lines.push(characters.slice(start, end).join('')),
-      }
-    },
-    { start: 0, lines: List<string>() },
-  ).lines
-}
 
 function keyTarget(key: Key, side: Side, placement?: Placement) {
   const center = toWorkspace(key, placement)
@@ -153,7 +116,7 @@ function groups(
     .entrySeq()
     .map(([label, members]) => {
       const path = pathFor(members.first()!)
-      const lines = labelLines(label)
+      const lines = wrapLabel(label, lineWidth)
       const height = targetHeight + Math.max(0, lines.size - 1) * lineHeight
       const { end } = members
         .map((key) => keyTarget(key, above ? 'top' : 'left', placement))

@@ -10,7 +10,7 @@ import {
 import { flipShortcut, transparencyShortcut } from '../controllers/actions'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
 import type { gridHandlers } from '../controllers/grid'
-import { editableKeys, type Board, type Key } from '../models/design'
+import { editableKeys, keyLegend, type Board, type Key } from '../models/design'
 import { minorSpacing, type Grid } from '../models/grid'
 import {
   corners,
@@ -29,6 +29,7 @@ import { List, type Set } from 'immutable'
 import type { Path } from '../models/tree'
 import { keyHidden, type Visibility } from '../models/visibility'
 import { keyboardId } from '../models/layerTree'
+import { wrapLabel } from '../models/wrapLabel'
 import { GridControls } from './GridControls'
 import { VisibilityDrawer, visibilityIcon } from './VisibilityDrawer'
 import './canvas.css'
@@ -151,7 +152,8 @@ function BoardPoint({
   visibility,
 }: Readonly<{ value: Key; selected: boolean; displayOnly: boolean; visibility?: PointVisibility }>) {
   const { name, x, y, r, helper } = value
-  const label = helper ? `Helper point ${name}` : name
+  const legend = helper ? undefined : keyLegend(value)
+  const label = keyLabel(name, legend)
   const instructions = ' · Select (Enter or Space) · Move (arrows, Shift for larger steps)'
   const accessibility = displayOnly
     ? { 'aria-hidden': true }
@@ -167,9 +169,18 @@ function BoardPoint({
       {...accessibility}
     >
       <title>{displayOnly ? label : label + instructions}</title>
-      {helper ? <HelperPoint /> : <Keycap value={value} />}
+      {legend === undefined ? (
+        <HelperPoint />
+      ) : (
+        <Keycap value={value} legend={legend} />
+      )}
     </g>
   )
+}
+
+function keyLabel(name: string, legend?: string) {
+  if (legend === undefined) return `Helper point ${name}`
+  return legend && legend !== name ? `${name} · ${legend}` : name
 }
 
 function HelperPoint() {
@@ -182,8 +193,49 @@ function HelperPoint() {
   )
 }
 
-function Keycap({ value }: Readonly<{ value: Key }>) {
-  const { width, height, column } = value
+const legendFontSize = 2.6
+const legendLeading = 1.15
+
+function KeyLegend({
+  label,
+  width,
+  height,
+  center,
+}: Readonly<{ label: string; width: number; height: number; center: number }>) {
+  const length = Array.from(label).length
+  if (!length || width <= 0 || height <= 0) return null
+  const letterWidth = /^[\p{ASCII}\p{Script=Latin}]+$/u.test(label) ? 0.65 : 1
+  const size = Math.min(
+    legendFontSize,
+    width / letterWidth,
+    Math.sqrt((width * height) / (length * letterWidth * legendLeading)),
+  )
+  const lineWidth = Math.min(
+    length,
+    Math.max(1, Math.floor(width / (size * letterWidth))),
+  )
+  const lines = wrapLabel(label, lineWidth)
+  const fontSize = Math.min(size, height / (lines.size * legendLeading))
+  const step = fontSize * legendLeading
+  const first = center - ((lines.size - 1) * step) / 2
+  return (
+    <text
+      className="key-legend"
+      fontSize={fontSize}
+      textAnchor="middle"
+      dominantBaseline="central"
+    >
+      {lines.map((line, index) => (
+        <tspan key={index} x={0} y={first + index * step}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  )
+}
+
+function Keycap({ value, legend }: Readonly<{ value: Key; legend: string }>) {
+  const { width, height } = value
   const left = -width / 2
   const top = -height / 2
   const inset = Math.min(1.15, width / 7, height / 7)
@@ -213,15 +265,12 @@ function Keycap({ value }: Readonly<{ value: Key }>) {
         height={height - 2.5 * inset}
         rx={1.25}
       />
-      <text
-        className="key-legend"
-        x={0}
-        y={-0.2}
-        textAnchor="middle"
-        dominantBaseline="central"
-      >
-        {column}
-      </text>
+      <KeyLegend
+        label={legend}
+        width={(width - 2 * inset) * 0.86}
+        height={(height - 2.5 * inset) * 0.84}
+        center={-inset / 4}
+      />
     </>
   )
 }
