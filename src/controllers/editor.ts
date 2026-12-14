@@ -45,7 +45,6 @@ type Document = Readonly<{
   targets?: List<Key>
 }>
 type Snapshot = Document & Readonly<{ board: Board }>
-const first = { config: read(templates.get('Absolem')!), name: 'Absolem' }
 const empty: Board = {
   keys: List(),
   outlines: OrderedMap(),
@@ -57,20 +56,24 @@ const empty: Board = {
   pcb: [],
 }
 export const initialEditor = Record({
-  current: { ...first, board: empty } as Snapshot,
-  pending: first as Document | null,
+  current: { config: OrderedMap(), name: '', board: empty } as Snapshot,
+  pending: null as Document | null,
   past: List<Snapshot>(),
   future: List<Snapshot>(),
-  selected: 'matrix_ring_home',
-  scope: 'column' as Scope,
+  selected: '',
+  scope: 'config' as Scope,
   draft: null as string | null,
   error: '',
-  gallery: false,
-  tool: makeTool({ selection: List<Path>([['keys', 'matrix_ring_home']]) }),
+  tool: makeTool(),
 })()
 
 export type Editor = typeof initialEditor
 type Update = Dispatch<SetStateAction<Editor>>
+
+export function focusDiscard(button: HTMLButtonElement | null) {
+  button?.focus({ preventScroll: true })
+  button?.closest('.discard-strip')?.scrollIntoView({ block: 'start', inline: 'nearest' })
+}
 
 function layerPresent({ config, board }: Snapshot, path: Path) {
   if (path[0] === 'keys') return board.keys.some((key) => key.name === path[1])
@@ -120,13 +123,25 @@ function completed(
     shapes: result.shapes,
     outlines: OrderedMap(result.outlines),
   }
-  const loaded = doc.opened || doc === first
   const current = {
     name: doc.name,
     config: result.corrected
       ? (ordered(result.corrected) as Config)
       : doc.config,
     board,
+  }
+  if (doc.opened) {
+    return state.merge({
+      current,
+      tool: makeTool(),
+      pending: null,
+      draft: null,
+      error: '',
+      selected: '',
+      scope: 'config',
+      past: List<Snapshot>(),
+      future: List<Snapshot>(),
+    })
   }
   const key =
     board.keys.find((key) => key.name === (doc.selected ?? state.selected)) ??
@@ -144,9 +159,7 @@ function completed(
     draft: null,
     error: '',
     selected: selectionName(doc, selection, key),
-    past: loaded
-      ? List<Snapshot>()
-      : state.past.push(state.current).takeLast(50),
+    past: state.past.push(state.current).takeLast(50),
     future: List<Snapshot>(),
   })
 }
@@ -261,68 +274,67 @@ export function editorHandlers(
   state: Editor,
   update: Update,
   resetView: () => void,
+  requestDiscard?: (proceed: () => void) => void,
 ) {
   const { current } = state
   const { draft, path, source } = inspection(state)
   const patch = (changes: Partial<ReturnType<Editor['toObject']>>) =>
     update((prev) => prev.merge(changes))
-  const fail = (error: unknown) =>
-    patch({ error: String(error), gallery: false })
-  const accept = () =>
-    (draft === source && !state.tool.edits) ||
-    window.confirm('Discard unapplied edits?')
-  function submit(build: () => Config, opened?: string) {
+  const fail = (error: unknown) => patch({ error: String(error) })
+  function accept(proceed: () => void, preserveDraft = false) {
+    if (draft === source && !state.tool.edits) {
+      proceed()
+      return
+    }
+    requestDiscard?.(() => {
+      if (!preserveDraft) {
+        update((prev) =>
+          prev.merge({ draft: null, tool: prev.tool.set('edits', null) }),
+        )
+      }
+      proceed()
+    })
+  }
+  function open(name: string, text: string) {
     try {
-      patch({
-        pending: {
-          config: build(),
-          name: opened ?? current.name,
-          opened: !!opened,
-        },
-        error: '',
-        gallery: false,
-      })
+      const config = read(text)
+      accept(() => patch({ pending: { config, name, opened: true }, error: '' }), true)
     } catch (error) {
       fail(error)
     }
-  }
-  function open(name: string, text: string) {
-    if (!accept()) return
-    submit(() => read(text), name)
-    patch({ selected: '', scope: 'column' })
-    resetView()
   }
   const { tool } = state
   function transform(key: Key, change: Geometry) {
-    if (!accept()) return
-    try {
-      const next = changeKeys(
-        current.config,
-        current.board,
-        tool.selection,
-        key,
-        change,
-      )
-      const selection = focused(tool.selection, ['keys', key.name])
-      const targets = intended(
-        selectedKeys(current.board, selection),
-        key,
-        change,
-      )
-      patch({
-        selected: key.name,
-        scope: scopeFor(tool.focus),
-        pending: {
-          config: next,
-          name: current.name,
-          targets,
-          next: makeTool({ selection, focus: tool.focus }),
-        },
-        error: '',
-      })
-    } catch (error) {
-      fail(error)
-    }
+    accept(() => {
+      try {
+        const next = changeKeys(
+          current.config,
+          current.board,
+          tool.selection,
+          key,
+          change,
+        )
+        const selection = focused(tool.selection, ['keys', key.name])
+        const targets = intended(
+          selectedKeys(current.board, selection),
+          key,
+          change,
+        )
+        patch({
+          selected: key.name,
+          scope: scopeFor(tool.focus),
+          pending: {
+            config: next,
+            name: current.name,
+            targets,
+            next: makeTool({ selection, focus: tool.focus }),
+          },
+          error: '',
+        })
+      } catch (error) {
+        fail(error)
+      }
+    })
   }
   const setTool = (value: Tool) => {
     const changed = !samePath(value.path, tool.path)
@@ -331,8 +343,7 @@ export function editorHandlers(
       : value.selection
     patch({ tool: value.set('selection', selection), error: '' })
   }
-  const choose: ToolProps['choose'] = (next) => {
-    if (!accept()) return
+  function choose(next: Path) {
     if (next[0] !== tool.path[0]) resetView()
     const selection = next.length ? focused(tool.selection, next) : keysSelection()
     patch({
@@ -360,8 +371,7 @@ export function editorHandlers(
     if (depth(focus) === 3) return 'zone'
     return depth(focus) === 5 ? 'column' : 'key'
   }
-  function selectMany(selection: List<Path>, focus = tool.focus) {
-    if (!accept()) return
+  function selectMany(selection: List<Path>, focus: Path) {
     const last = selection.last()
     const key = !tool.path.length
     const parent = tool.path.slice(0, tool.path[0] === 'points' ? 1 : 2)
@@ -398,7 +408,7 @@ export function editorHandlers(
           selection,
           tool.drag as PointDrag | undefined,
         )
-    patch({
+    update((prev) => prev.merge({
       pending: {
         name: current.name,
         config,
@@ -408,11 +418,10 @@ export function editorHandlers(
         targets,
       },
       error: '',
-      tool: tool.merge({ error: '', drag: undefined }),
-    })
+      tool: prev.tool.merge({ error: '', drag: undefined }),
+    }))
   }
-  const commit: ToolProps['commit'] = (config, next) => {
-    if (tool.edits && config !== tool.edits && !accept()) return
+  function commit(config: Config, next: Path) {
     try {
       const updated = config === tool.edits
         ? applyFields(current.config, config, next, tool.selection)
@@ -423,7 +432,6 @@ export function editorHandlers(
     }
   }
   function move(delta: Vector) {
-    if (!tool.selection.size || !accept()) return
     const previous = state.pending?.movement
     const movement = {
       x: (previous?.x ?? 0) + delta.x,
@@ -439,35 +447,44 @@ export function editorHandlers(
     path: tool.path,
     tool,
     setTool,
-    choose,
-    commit,
+    choose: (next) => accept(() => choose(next)),
+    commit(config, next) {
+      if (config === tool.edits) commit(config, next)
+      else accept(() => commit(config, next))
+    },
   }
   return {
     tools,
     selectLayers(selection: List<Path>) {
-      if (!accept()) return
-      const path = selection.last() ?? tool.path.slice(0, 1)
-      if (path[0] !== tool.path[0]) resetView()
-      const focus = pointsFocus(path, selection)
-      const key = path[0] === 'points' && selection.size
-        ? pointSelectionKeys(current.board, path, selection).last()
-        : undefined
-      patch({
-        tool: makeTool({ path, selection, focus, pcbLayer: tool.pcbLayer }),
-        selected: key?.name ?? '',
-        scope: key ? scopeFor(focus) : 'config',
-        draft: null,
-        error: '',
+      accept(() => {
+        const path = selection.last() ?? tool.path.slice(0, 1)
+        if (path[0] !== tool.path[0]) resetView()
+        const focus = pointsFocus(path, selection)
+        const key = path[0] === 'points' && selection.size
+          ? pointSelectionKeys(current.board, path, selection).last()
+          : undefined
+        patch({
+          tool: makeTool({ path, selection, focus, pcbLayer: tool.pcbLayer }),
+          selected: key?.name ?? '',
+          scope: key ? scopeFor(focus) : 'config',
+          draft: null,
+          error: '',
+        })
       })
     },
     change,
-    selectMany,
-    move,
+    selectMany(selection: List<Path>, focus = tool.focus) {
+      accept(() => selectMany(selection, focus))
+    },
+    move(delta: Vector) {
+      if (tool.selection.size) accept(() => move(delta))
+    },
     fail,
     accept,
+    open,
     transform,
     setScope(scope: Scope) {
-      if (accept()) patch({ scope, draft: null, error: '' })
+      accept(() => patch({ scope, draft: null, error: '' }))
     },
     setDraft: (draft: string) => patch({ draft, error: '' }),
     apply() {
@@ -492,22 +509,29 @@ export function editorHandlers(
       download(current.name, current.config)
     },
     add() {
-      if (!accept()) return
-      const zone = addZone(current.config, current.board.keys)
-      patch({ selected: zone.name, scope: 'zone', draft: null })
-      submit(() => zone.config)
-      resetView()
+      accept(() => {
+        try {
+          const zone = addZone(current.config, current.board.keys)
+          patch({
+            selected: zone.name, scope: 'zone', draft: null, error: '',
+            pending: { config: zone.config, name: current.name },
+          })
+          resetView()
+        } catch (error) {
+          fail(error)
+        }
+      })
     },
     remove() {
-      if (!accept() || !state.selected) return
-      const modified = selectedKeys(current.board, tool.selection).reduce(
-        (config, key) => replace(config, [...keyPath(key), 'skip'], true),
-        current.config,
-      )
-      change(modified, [], List<Path>())
+      if (!state.selected) return
+      accept(() => {
+        const modified = selectedKeys(current.board, tool.selection).reduce(
+          (config, key) => replace(config, [...keyPath(key), 'skip'], true),
+          current.config,
+        )
+        change(modified, [], List<Path>())
+      })
     },
-    onNew: () => patch({ gallery: true }),
-    onClose: () => patch({ gallery: false }),
     onChoose(event: MouseEvent<HTMLButtonElement>) {
       const name = event.currentTarget.dataset.name!
       open(name, templates.get(name)!)
@@ -523,10 +547,10 @@ export function editorHandlers(
       }
     },
     undo() {
-      if (accept()) update((prev) => travel(prev, 'past'))
+      if (state.past.size) accept(() => update((prev) => travel(prev, 'past')))
     },
     redo() {
-      if (accept()) update((prev) => travel(prev, 'future'))
+      if (state.future.size) accept(() => update((prev) => travel(prev, 'future')))
     },
   }
 }

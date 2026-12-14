@@ -1,0 +1,128 @@
+.discard-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding-inline: clamp(10px, 3vw, 22px);
+  border-bottom: 1px solid #ead4c4;
+  background: #fff3e9;
+  color: #252723;
+}
+
+.discard-copy,
+.discard-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.discard-copy {
+  min-width: 0;
+}
+
+.discard-icon {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #f0d1bf;
+  border-radius: 7px;
+  background: #ffeadb;
+  color: #9c3615;
+}
+
+.discard-icon svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+
+.discard-message h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.discard-message p {
+  margin: 3px 0 0;
+  color: #655349;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.discard-actions {
+  flex: none;
+}
+
+.discard-actions button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #e2cbbc;
+  border-radius: 6px;
+  background: #fffdf9;
+  color: #3c2f28;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.discard-actions button:hover {
+  background: #fbefe4;
+}
+
+.discard-actions button:focus-visible {
+  outline: 2px solid #a33d1b;
+  outline-offset: 2px;
+}
+
+.discard-actions .discard-confirm {
+  border-color: #b43b18;
+  background: #b43b18;
+  color: #fff;
+}
+
+.discard-actions .discard-confirm:hover {
+  border-color: #9b3113;
+  background: #9b3113;
+}
+
+@media (max-width: 520px) {
+  .discard-strip,
+  .discard-actions {
+    gap: 6px;
+  }
+
+  .discard-icon {
+    display: none;
+  }
+
+  .discard-message h2 {
+    font-size: 13px;
+  }
+
+  .discard-message p {
+    font-size: 11px;
+  }
+
+  .discard-actions button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 355px) {
+  .discard-message p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
