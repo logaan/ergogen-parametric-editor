@@ -149,7 +149,7 @@ export function additional(
   board: Board,
 ) {
   const raw = additions(config, path)[key]
-  const ref = board.keys.first()!.name
+  const ref = board.keys.first()?.name ?? ''
   if (key === 'ref') return ref
   if (key === 'aggregate') return { parts: [{ ref }] }
   return raw

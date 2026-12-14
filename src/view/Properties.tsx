@@ -323,7 +323,31 @@ function ObjectActions({ config, path, handlers }: Props) {
 
 function Contents(props: Props) {
   const { path, handlers, config } = props
-  const value = config.getIn(path)
+  if (path[0] === 'keyboard')
+    return (
+      <>
+        <section
+          className="property-group"
+          id="keyboard-meta"
+          aria-labelledby="keyboard-meta-heading"
+          tabIndex={-1}
+          title="Keyboard metadata (M)"
+        >
+          <h2 id="keyboard-meta-heading">Meta</h2>
+          <Fields {...props} field={['meta']} />
+        </section>
+        <section
+          className="property-group"
+          id="keyboard-units"
+          aria-labelledby="keyboard-units-heading"
+          tabIndex={-1}
+          title="Keyboard units (U)"
+        >
+          <h2 id="keyboard-units-heading">Units</h2>
+          <Fields {...props} field={['units']} />
+        </section>
+      </>
+    )
   if (
     path.length === 1 &&
     ['pcbs', 'outlines', 'cases'].includes(String(path[0]))
@@ -350,6 +374,7 @@ function Contents(props: Props) {
 export function Properties(props: Props & { error: string; busy: boolean }) {
   const { board, path, config, tool, error, handlers, busy } = props
   const source = editable(tool.edits ?? config, path)
+  const keyboard = path[0] === 'keyboard'
   return (
     <aside className="properties" aria-label="Properties" inert={busy}>
       <div className="properties-head">
@@ -357,10 +382,10 @@ export function Properties(props: Props & { error: string; busy: boolean }) {
           <Settings2 />
           Properties
         </strong>
-        <Navigation {...props} />
+        {!keyboard && <Navigation {...props} />}
       </div>
       <div className="property-scroll" key={encode(path)}>
-        <ObjectActions {...props} />
+        {!keyboard && <ObjectActions {...props} />}
         <Contents {...props} config={source} />
         <datalist id="references">
           {board.keys.map((key) => (

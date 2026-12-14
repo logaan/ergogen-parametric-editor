@@ -106,7 +106,7 @@ export function propertiesHandlers(props: ToolProps) {
         convert(
           event.currentTarget.value,
           source.getIn(field),
-          board.keys.first()!.name,
+          board.keys.first()?.name ?? '',
         ),
       )
     },
@@ -126,7 +126,10 @@ export function propertiesHandlers(props: ToolProps) {
       if (!name || name.includes('.') || source.hasIn([...field, name]))
         return fail('Choose a new field name without dots')
       const kind = String(values.get('kind'))
-      edit([...field, name], convert(kind, undefined, board.keys.first()!.name))
+      edit(
+        [...field, name],
+        convert(kind, undefined, board.keys.first()?.name ?? ''),
+      )
       event.currentTarget.reset()
     },
     rename(event: FormEvent<HTMLFormElement>) {
