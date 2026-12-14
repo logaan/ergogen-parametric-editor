@@ -1,0 +1,48 @@
+.row-target {
+  outline: none;
+  cursor: pointer;
+}
+
+.row-target-box {
+  fill: #fffdfa;
+  stroke: #78746a;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+}
+
+.row-target-leader {
+  fill: none;
+  stroke: #9a968c;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.row-target-label {
+  fill: #565249;
+  font:
+    500 2.65px 'IBM Plex Mono',
+    'SFMono-Regular',
+    Consolas,
+    monospace;
+  pointer-events: none;
+}
+
+.board-drawing[data-flipped] .row-target-label {
+  transform: scaleX(-1);
+}
+
+.row-target:is(:hover, :focus-visible, [aria-pressed='true']) .row-target-box {
+  fill: #fff1eb;
+  stroke: #c64117;
+  stroke-width: 1.5px;
+}
+
+.row-target:is(:focus-visible, [aria-pressed='true']) .row-target-label {
+  fill: #a73313;
+}
+
+.board-canvas[data-mode='pan'] .row-target {
+  cursor: grab;
+}
