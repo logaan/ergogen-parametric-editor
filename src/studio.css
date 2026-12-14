@@ -223,3 +223,11 @@ footer span:last-child {
     gap: 10px;
   }
 }
+
+.file-status {
+  font-size: 12px;
+  color: #61625f;
+  margin-right: 5px;
+  min-width: 55px;
+  text-align: right;
+}

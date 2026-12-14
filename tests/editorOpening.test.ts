@@ -238,3 +238,52 @@ cases.shell:
     expect(app.state.pending).toBeNull()
   })
 })
+
+describe('direct file editing', () => {
+  const disk = { handle: { name: 'linked.yml' } as FileSystemFileHandle, text: replacement }
+  it('links only after successful rendering and unlinks when replaced by a copy', async () => {
+    const app = editor(initialEditor)
+    const result = await generate(read(replacement).toJS())
+    app.handlers.open('linked', replacement, disk)
+    expect(app.state.disk).toBeUndefined()
+    render(app, result)
+    expect(app.state.disk).toBe(disk)
+    expect(app.state.savedConfig).toBe(app.state.current.config)
+    app.handlers.open('invalid', replacement)
+    render(app, { error: 'Invalid' })
+    expect(app.state.disk).toBe(disk)
+    app.handlers.open('copy', replacement)
+    render(app, result)
+    expect(app.state.disk).toBeUndefined()
+    expect(app.state.savedConfig).toBeUndefined()
+  })
+
+  it('keeps the last saved version independent of undo and redo', async () => {
+    const write = vi.fn()
+    const file = {
+      ...disk,
+      handle: {
+        name: 'linked.yml',
+        getFile: async () => ({ text: async () => replacement }),
+        createWritable: async () => ({ write, close: async () => {} }),
+      } as unknown as FileSystemFileHandle,
+    }
+    const app = editor(initialEditor)
+    app.handlers.open('linked', replacement, file)
+    render(app, await generate(read(replacement).toJS()))
+    await app.handlers.onDownload()
+    expect(write).not.toHaveBeenCalled()
+    app.handlers.change(original.config, [], List())
+    render(app, await generate(original.config.toJS()))
+    const saving = app.handlers.onDownload()
+    expect(app.state.saving).toBe(true)
+    app.handlers.undo()
+    await saving
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(app.state.saving).toBe(false)
+    expect(app.state.savedConfig).not.toBe(app.state.current.config)
+    app.handlers.redo()
+    expect(app.state.savedConfig).toBe(app.state.current.config)
+    expect(app.state.disk?.handle).toBe(file.handle)
+  })
+})

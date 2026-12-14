@@ -8,12 +8,51 @@ type Props = Readonly<{
   diskName?: string
   saving: boolean
   saved: boolean
+  saveError: string
+  downloadCopy: () => void
+  dismissSaveError: () => void
   disabled: boolean
   onHome: MouseEventHandler<HTMLAnchorElement>
   onDownload: () => void
 }>
 
-export function Header({
+function SaveFailure({
+  saveError,
+  downloadCopy,
+  dismissSaveError,
+  disabled,
+}: Props) {
+  return (
+    <section className="discard-strip save-failure" role="alert">
+      <div className="discard-message">
+        <h2>Save failed</h2>
+        <p>{saveError}</p>
+      </div>
+      <div className="discard-actions">
+        <button
+          title="Download a YAML copy of the applied changes"
+          disabled={disabled}
+          onClick={downloadCopy}
+        >
+          Download copy
+        </button>
+        <button
+          title="Dismiss save error and keep editing"
+          onClick={dismissSaveError}
+        >
+          Dismiss
+        </button>
+      </div>
+    </section>
+  )
+}
+
+export function Header(props: Props) {
+  if (props.saveError) return <SaveFailure {...props} />
+  return <FileHeader {...props} />
+}
+
+function FileHeader({
   help,
   search,
   name,
@@ -45,6 +84,11 @@ export function Header({
         {filename}
       </span>
       <nav>
+        {diskName && (
+          <span className="file-status" role="status">
+            {saving ? 'Saving…' : saved ? 'Saved' : 'Unsaved'}
+          </span>
+        )}
         <button
           title="Find an action (/)"
           aria-label="Find an action"
@@ -68,9 +112,6 @@ export function Header({
           <FileIcon aria-hidden="true" />
           {action}
         </button>
-        {diskName && (
-          <span role="status">{saving ? 'Saving…' : saved && 'Saved'}</span>
-        )}
       </nav>
     </header>
   )

@@ -126,3 +126,24 @@
     white-space: nowrap;
   }
 }
+
+.save-failure {
+  overflow: auto;
+}
+
+.save-failure .discard-message p {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 660px) {
+  .save-failure {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding-block: 6px;
+  }
+}

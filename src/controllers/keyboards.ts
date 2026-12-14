@@ -1,6 +1,6 @@
 import { List, Map, Record } from 'immutable'
 import type { Dispatch, MouseEvent, PointerEvent, SetStateAction } from 'react'
-import { editorHandlers, inspection, type Editor } from './editor'
+import { editorHandlers, inspection, savedToDisk, type Editor } from './editor'
 import { initialTree, openTree, startTree, treeHandlers } from './layerTree'
 import { openEditors, type navigation, type Session } from './navigation'
 import { keyboardPath } from '../models/layerTree'
@@ -64,6 +64,11 @@ function hasDraft(editor: Editor) {
   )
 }
 
+function unsaved(editor: Editor) {
+  const changed = editor.disk ? !savedToDisk(editor) : !!editor.past.size
+  return changed || hasDraft(editor)
+}
+
 function otherEditor(editor: Editor, id: string, pages: Pages) {
   const activate = () => pages.activate(id)
   return editorHandlers(
@@ -120,7 +125,7 @@ export function keyboardWorkspace(
     const board = boards.find((item) => item.id === id)
     if (!board || boards.size < 2) return
     const close = () => pages.closeBoard(board.id)
-    if (!board.editor.past.size && !hasDraft(board.editor)) return close()
+    if (!unsaved(board.editor)) return close()
     update((prev) => prev.set('closing', board.name))
     pages.requestDiscard(close)
   }

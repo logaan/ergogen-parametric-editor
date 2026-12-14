@@ -34,7 +34,7 @@ import { samePath } from '../models/shapes'
 import { templates } from '../models/templates'
 import { makeTool, type Tool, type ToolProps } from './tools'
 import { workspacePath, type Workspace } from '../models/objects'
-import { download } from './files'
+import { download, openFile, saveFile, type DiskFile } from './files'
 import type { Result } from './engine'
 import type { Scope } from './inspector'
 
@@ -43,6 +43,7 @@ type Document = Readonly<{
   name: string
   next?: Tool
   opened?: boolean
+  disk?: DiskFile
   selected?: string
   movement?: Vector
   targets?: List<Key>
@@ -59,6 +60,10 @@ const empty: Board = {
   pcb: [],
 }
 export const initialEditor = Record({
+  disk: undefined as DiskFile | undefined,
+  savedConfig: undefined as Config | undefined,
+  saving: false,
+  saveError: '',
   gridOrigin: { x: 0, y: 0 } as Vector,
   current: { config: OrderedMap(), name: '', board: empty } as Snapshot,
   pending: null as Document | null,
@@ -177,6 +182,10 @@ function completed(
   }
   if (doc.opened) {
     return state.merge({
+      disk: doc.disk,
+      savedConfig: doc.disk ? current.config : undefined,
+      saving: false,
+      saveError: '',
       current,
       tool: makeTool(),
       pending: null,
@@ -296,12 +305,34 @@ function travel(state: Editor, direction: 'past' | 'future') {
     })
 }
 
+export function savedToDisk(state: Editor) {
+  return !!state.disk && state.savedConfig === state.current.config
+}
+
+async function writeBoard(state: Editor, update: Update) {
+  const { disk, current, saving, pending } = state
+  if (!disk || saving || pending || savedToDisk(state)) return
+  update((prev) => prev.merge({ saving: true, saveError: '' }))
+  try {
+    const written = await saveFile(disk, current.config)
+    update((prev) => prev.disk === disk
+      ? prev.merge({ disk: written, savedConfig: current.config, saving: false })
+      : prev)
+  } catch (error) {
+    const saveError = error instanceof Error ? error.message : String(error)
+    update((prev) => prev.disk === disk
+      ? prev.merge({ saving: false, saveError })
+      : prev)
+  }
+}
+
 export function editorHandlers(
   state: Editor,
   update: Update,
   resetView: () => void,
   requestDiscard?: (proceed: () => void) => void,
   adding = false,
+  updateFile: Update = update,
 ) {
   const { current } = state
   const { draft, path, source, targets } = inspection(state)
@@ -322,10 +353,10 @@ export function editorHandlers(
       proceed()
     })
   }
-  function open(name: string, text: string) {
+  function open(name: string, text: string, disk?: DiskFile) {
     try {
       const config = read(text)
-      const load = () => patch({ pending: { config, name, opened: true }, error: '' })
+      const load = () => patch({ pending: { config, name, opened: true, disk }, error: '' })
       if (adding) load()
       else accept(load, true)
     } catch (error) {
@@ -536,9 +567,20 @@ export function editorHandlers(
         fail(error)
       }
     },
+    async onOpenFile() {
+      try {
+        const disk = await openFile()
+        if (disk) open(disk.handle.name.replace(/\.(ya?ml|json)$/i, ''), disk.text, disk)
+      } catch (error) {
+        fail(error)
+      }
+    },
     onDownload() {
+      if (state.disk) return writeBoard(state, updateFile)
       download(current.name, current.config)
     },
+    downloadCopy: () => download(current.name, current.config),
+    dismissSaveError: () => patch({ saveError: '' }),
     add() {
       accept(() => {
         try {

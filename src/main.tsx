@@ -17,11 +17,13 @@ import {
   editorHandlers,
   inspection,
   renderBoard,
+  savedToDisk,
   type Editor,
 } from './controllers/editor'
 import { canvasHandlers, initialViewport } from './controllers/canvas'
 import { inspectorHandlers, inspectionTarget } from './controllers/inspector'
 import { Header } from './view/Header'
+import { fileSupportError } from './controllers/files'
 import { Gallery } from './view/Gallery'
 import { Details } from './view/Details'
 import { PanelResize } from './view/PanelResize'
@@ -89,6 +91,8 @@ function editorDisplay(state: Editor, confirming: boolean) {
     busy,
     dirty,
     disableDownload: dirty || busy || state.current.board.keys.isEmpty(),
+    saved: savedToDisk(state) && !dirty,
+    diskName: state.disk?.handle.name,
   }
 }
 
@@ -256,6 +260,7 @@ function App() {
     resetViewport,
     pages.requestDiscard,
     session.adding,
+    (action) => pages.updateBoard(id, action),
   )
   const {
     selected,
@@ -264,6 +269,8 @@ function App() {
     busy,
     dirty,
     disableDownload,
+    diskName,
+    saved,
     canvasSelection,
     showCrumbs,
     yamlDirty,
@@ -402,6 +409,7 @@ function App() {
     return (
       <Gallery
         {...handlers}
+        fileSupportError={fileSupportError()}
         confirmation={confirmation}
         adding={session.adding}
         hasBoard={!!id}
@@ -426,6 +434,10 @@ function App() {
           help={shortcuts.help}
           search={shortcuts.search}
           name={name}
+          diskName={diskName}
+          saving={state.saving}
+          saveError={state.saveError}
+          saved={saved}
           {...handlers}
           disabled={disableDownload}
         />
