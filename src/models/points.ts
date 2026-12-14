@@ -1,4 +1,4 @@
-import { List, OrderedMap } from 'immutable'
+import { List, OrderedMap, OrderedSet } from 'immutable'
 import { editableKeys, keyPath, type Board, type Config, type Key } from './design'
 import { transformKey } from './edit'
 import { keysFrame, type Vector } from './transform'
@@ -119,6 +119,29 @@ export function createPointZone(config: Config, board: Board, position: Vector, 
   return { config: write(config, path, value), path }
 }
 
+export function columnRows(config: Config, path: Path) {
+  const zone = path.slice(0, 3)
+  const rows = [
+    ...entries(config.getIn([...zone, 'rows'])),
+    ...entries(config.getIn([...path, 'rows'])),
+  ]
+  const defaults = [['points'], zone, path].map(parent => [...parent, 'key', 'skip'])
+  return OrderedSet(rows.map(([row]) => row)).map(row => {
+    const target = [...path, 'rows', row]
+    const sources = [...defaults, [...zone, 'rows', row, 'skip'], [...target, 'skip']]
+    const skipped = sources.reduce<unknown>((value, source) => config.getIn(source) ?? value, false)
+    return { path: target, label: String(row), skipped: !!skipped }
+  }).toList()
+}
+
+export function onlyColumnRow(config: Config, path: Path, row: string) {
+  const skipped = write(config, [...path, 'key', 'skip'], true)
+  return columnRows(skipped, path).reduce((next, member) => {
+    if (member.label === row) return write(next, [...member.path, 'skip'], false)
+    return member.skipped ? next : write(next, [...member.path, 'skip'], true)
+  }, skipped)
+}
+
 export function creationZone(config: Config, path: Path) {
   if (path[0] !== 'points' || isKeyDefaults(path)) return
   if (path.length === 1 && !entries(config.getIn(['points', 'zones'])).length) return 'matrix'
@@ -147,19 +170,23 @@ export function createRow(config: Config, path: Path): PointChange | undefined {
   return { config: write(config, nextPath, {}), path: nextPath }
 }
 
+function keyInRow(config: Config, columns: Path, row: string): PointChange {
+  const base = entries(config.getIn(columns)).length ? config : write(config, [...columns, 'column1'], {})
+  const column = [...columns, unique(base.getIn(columns), 'column')]
+  return { config: onlyColumnRow(base, column, row), path: [...column, 'rows', row] }
+}
+
 export function createKey(config: Config, path: Path): PointChange | undefined {
   const zone = creationZone(config, path)
   if (!zone) return
   const group = pointGroup(path)
   const columns = [...zonePath(zone), 'columns']
-  if (group.scope === 'row') {
-    const next = [...columns, unique(config.getIn(columns), 'column'), 'rows']
-    const rows = entries(config.getIn([...zonePath(zone), 'rows']))
-    const values = rows.map(([row]) => [row, row === group.row ? { skip: false } : { skip: true }])
-    return { config: write(config, next, Object.fromEntries(values)), path: [...next, group.row!] }
-  }
+  if (group.scope === 'row') return keyInRow(config, columns, group.row!)
   const column = group.column ?? entries(config.getIn(columns)).at(-1)?.[0]
-  return createRow(config, [...columns, column ?? 'column1'])
+  const added = createRow(config, [...columns, column ?? 'column1'])!
+  const row = columnRows(added.config, added.path.slice(0, 5)).find(item => item.label === added.path[6])
+  if (!row?.skipped) return added
+  return { ...added, config: write(added.config, [...added.path, 'skip'], false) }
 }
 
 function addExpression(raw: unknown, amount: number) {

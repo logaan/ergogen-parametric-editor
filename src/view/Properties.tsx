@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, isSvgPathText, missing, options } from '../models/fields'
+import { columnRows } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
 import { DefinitionForm, Preprocessing, PreprocessReferences, StockUnits } from './Preprocessing'
@@ -23,7 +24,10 @@ type FieldProps = Props & { field: Path }
 const encode = JSON.stringify
 
 function Extras({ field, handlers, config, board }: FieldProps) {
-  const fields = missing(config, field, board.resolved).filter(([name]) => name !== 'where' || !canPlace(field))
+  const fields = missing(config, field, board.resolved).filter(([name]) => {
+    if (name === 'key' && field[3] === 'columns') return false
+    return name !== 'where' || !canPlace(field)
+  })
   const measure = ['units', 'variables'].includes(String(field[0]))
   const customLabel = field[0] === 'variables' ? 'Add variable' : measure ? 'Add unit' : 'Custom field'
   return (
@@ -379,9 +383,57 @@ function KeyboardConfiguration(props: Props) {
   )
 }
 
+function ColumnProperties(props: Props) {
+  const { config, path, handlers } = props
+  const defaults = [...path, 'key']
+  const rows = columnRows(config, path)
+  return (
+    <>
+      <section className="property-group">
+        <h2>Column defaults</h2>
+        {['stagger', 'spread', 'splay'].map(name => {
+          const field = [...defaults, name]
+          return (
+            <label className="field" key={name}>
+              <span>{name}</span>
+              <input
+                title={`Set column ${name} in ${name === 'splay' ? 'degrees' : 'mm'} or enter an expression`}
+                data-path={encode(field)}
+                value={String(config.getIn(field) ?? '')}
+                placeholder="Inherited"
+                onChange={handlers.columnValue}
+              />
+            </label>
+          )
+        })}
+        <button type="button" data-path={encode(defaults)} onClick={handlers.selectObject}
+          title="Edit all key defaults for this column">All key defaults</button>
+      </section>
+      {!rows.isEmpty() && (
+        <section className="property-group">
+          <h2>Keys in this column</h2>
+          {rows.map(row => (
+            <div className="column-row" key={row.label}>
+              <label>
+                <input type="checkbox" title={`Include the ${row.label} key in this column`}
+                  checked={!row.skipped} data-path={encode([...row.path, 'skip'])} onChange={handlers.toggleRow} />
+                {row.label}
+              </label>
+              <button type="button" title={`Keep only ${row.label} and skip other rows in this column`}
+                data-row={row.label} onClick={handlers.onlyRow}>Only</button>
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}
+
 function Contents(props: Props) {
   const { path, handlers, config } = props
   if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
+  if (path[0] === 'points' && path[3] === 'columns' && path.length === 5)
+    return <><ColumnProperties {...props} /><Fields {...props} field={path} /></>
   if (path.length === 1 && ['pcbs', 'outlines', 'cases'].includes(String(path[0])))
     return (
       <>

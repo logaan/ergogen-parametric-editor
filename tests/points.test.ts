@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/pointsEngine'
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
-  anchorPose, changeColumnField, createColumn, createKey, createPointZone, createRow, groupTransform,
+  anchorPose, changeColumnField, columnRows, onlyColumnRow, createColumn, createKey, createPointZone, createRow, groupTransform,
   mirrorAt, placeAnchor, pointMetadata, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys,
 } from '../src/models/points'
@@ -87,6 +87,31 @@ describe('stock points edits', () => {
     expect((await build(key.config)).keys.map(k => k.name).toArray()).toEqual([
       'base_a_top', 'base_a_bottom', 'base_column1_top',
     ])
+  })
+
+  it('keeps the other rows when adding a key to a row before naming any columns', async () => {
+    const config = read('points.zones.base.rows: {top: {}, bottom: {}}')
+    const key = createKey(config, [...zonePath, 'rows', 'top'])!
+    expect((await build(key.config)).keys.map(k => k.name).toArray()).toEqual([
+      'base_column1_top', 'base_column1_bottom', 'base_column2_top',
+    ])
+  })
+
+  it('keeps one thumb key and lets an explicit new key override the column skip', async () => {
+    const config = read(`
+points.zones.base:
+  columns:
+    next:
+      key.stagger: 10
+      rows.top: {skip: false, width: 20}
+  rows: {bottom: {}, home: {}, top: {}, num: {}}
+`)
+    const only = onlyColumnRow(config, columnPath, 'home')
+    expect(only.getIn([...columnPath, 'rows', 'top', 'width'])).toBe(20)
+    expect(columnRows(only, columnPath).map(row => row.skipped).toArray()).toEqual([true, false, true, true])
+    expect((await build(only)).keys.map(key => key.name).toArray()).toEqual(['base_next_home'])
+    const added = createKey(only, columnPath)!
+    expect((await build(added.config)).keys.map(key => key.name).toArray()).toEqual(['base_next_home', 'base_next_row1'])
   })
 
   it('preserves parametric column spread when applying a drag', async () => {

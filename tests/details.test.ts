@@ -105,3 +105,13 @@ points:
     expect(renderDetails('geometry', { path, config })).toContain('Edit key defaults in Properties or YAML.')
   }
 })
+
+it('exposes precise column defaults and individual row controls on the column', () => {
+  const config = read('points.zones.grid: {columns: {thumb: {key: {stagger: 10}}}, rows: {bottom: {}, home: {}}}')
+  const path = ['points', 'zones', 'grid', 'columns', 'thumb']
+  const markup = renderDetails('properties', { config, path })
+  expect(markup).toContain('Set column stagger in mm')
+  expect(markup).toContain('value="10"')
+  expect(markup).toContain('Include the bottom key in this column')
+  expect(markup).toContain('Keep only home and skip other rows in this column')
+})

@@ -1,8 +1,9 @@
 import { groups, items, workspaces, type Item, type Workspace } from './objects'
-import { List, Map, OrderedSet, Set } from 'immutable'
+import { List, Map, Set } from 'immutable'
 import { editableKeys, keyPath, type Board, type Config } from './design'
 import { depth, groupSelection } from './hierarchy'
-import { entries, write, type Path } from './tree'
+import { columnRows } from './points'
+import { write, type Path } from './tree'
 import { samePath } from './shapes'
 import { reviseSelection, type SelectionMode } from './marquee'
 import { isHidden } from './visibility'
@@ -135,25 +136,9 @@ function pointZone(config: Config, path: Path): Layer[] {
 }
 
 function pointColumn(config: Config, path: Path): Layer[] {
-  const zone = path.slice(0, 3)
-  const rows = [
-    ...entries(config.getIn([...zone, 'rows'])),
-    ...entries(config.getIn([...path, 'rows'])),
-  ]
-  const members = OrderedSet(rows.map(([row]) => row))
-    .map((row) => {
-      const target = [...path, 'rows', row]
-      const skipped = config.getIn(
-        [...target, 'skip'],
-        config.getIn([...zone, 'rows', row, 'skip']),
-      )
-      return {
-        path: target,
-        label: String(row),
-        detail: skipped ? 'Skipped' : '',
-      }
-    })
-    .toArray()
+  const members = columnRows(config, path).map(({ path, label, skipped }) => ({
+    path, label, detail: skipped ? 'Skipped' : '',
+  }))
   return [...keyDefaults(config, path), ...members]
 }
 
