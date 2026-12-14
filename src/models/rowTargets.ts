@@ -1,75 +1,66 @@
 import { List, OrderedMap, type Set } from 'immutable'
-import { editableKeys, type Board, type Config, type Key } from './design'
+import { toWorkspace, type Placement } from './arrangement'
+import type { Board, Config, Key } from './design'
 import { rotation } from './points'
-import type { Frame } from './transform'
+import { keyFrame, type Frame, type Vector } from './transform'
 import type { Path } from './tree'
 import { keyHidden } from './visibility'
 
 export const rowTargetWidth = 14
 export const rowTargetHeight = 5
+const spacing = rowTargetHeight + 1.5
 
 type RowTarget = Readonly<{
   path: Path
   label: string
   x: number
   y: number
-  r: number
-  leader: number
+  end: Vector
 }>
 
-function placedTarget(
-  key: Key,
-  path: Path,
-  label: string,
-  shift: number,
-): RowTarget {
-  const edge = rowTargetWidth / 2 + shift
-  const offset = rotation({ x: -(key.width / 2 + edge + 2), y: 0 }, key.r)
+function keyTarget(key: Key, placement?: Placement) {
+  const center = toWorkspace(key, placement)
+  const r = key.r + (placement?.angle ?? 0)
+  const frame = keyFrame({ ...key, ...center, r })
+  const direction = rotation({ x: 1, y: 0 }, -r)
+  const distance = Math.min(
+    key.width / (2 * Math.abs(direction.x)),
+    key.height / (2 * Math.abs(direction.y)),
+  )
   return {
-    path,
-    label,
-    x: key.x + offset.x,
-    y: key.y + offset.y,
-    r: key.r,
-    leader: edge,
+    left: center.x - frame.width / 2,
+    end: { x: center.x - distance, y: center.y },
   }
 }
 
-function bounds(target: RowTarget) {
-  const direction = rotation({ x: 1, y: 0 }, target.r)
-  const cosine = Math.abs(direction.x)
-  const sine = Math.abs(direction.y)
-  return {
-    x: target.x,
-    y: target.y,
-    width: rowTargetWidth * cosine + rowTargetHeight * sine,
-    height: rowTargetWidth * sine + rowTargetHeight * cosine,
-  }
+type Cluster = Readonly<{ offset: number; count: number }>
+
+function placeCluster(
+  clusters: List<Cluster>,
+  cluster: Cluster,
+): List<Cluster> {
+  const prior = clusters.last()
+  if (!prior || prior.offset <= cluster.offset) return clusters.push(cluster)
+  const count = prior.count + cluster.count
+  const offset =
+    (prior.offset * prior.count + cluster.offset * cluster.count) / count
+  return placeCluster(clusters.pop(), { count, offset })
 }
 
-function overlaps(a: Frame, b: Frame) {
-  return (
-    Math.abs(a.x - b.x) < (a.width + b.width) / 2 + 1 &&
-    Math.abs(a.y - b.y) < (a.height + b.height) / 2 + 1
+function spaceTargets(targets: List<RowTarget>) {
+  const sorted = targets.sortBy(({ y }) => y)
+  const clusters = sorted.reduce(
+    (packed, { y }, index) =>
+      placeCluster(packed, { count: 1, offset: y - index * spacing }),
+    List<Cluster>(),
   )
-}
-
-function targetFor(
-  key: Key,
-  path: Path,
-  label: string,
-  previous: List<RowTarget>,
-) {
-  const alternatives = [0, rowTargetWidth + 1, 2 * (rowTargetWidth + 1)].map(
-    (offset) => placedTarget(key, path, label, offset),
+  const offsets = clusters.flatMap(({ count, offset }) =>
+    List(Array<number>(count).fill(offset)),
   )
-  const occupied = previous.map(bounds)
-  return (
-    alternatives.find((target) => {
-      const frame = bounds(target)
-      return !occupied.some((other) => overlaps(frame, other))
-    }) ?? alternatives[0]
-  )
+  return sorted.map((target, index) => ({
+    ...target,
+    y: offsets.get(index)! + index * spacing,
+  }))
 }
 
 export function rowTargets(
@@ -77,6 +68,8 @@ export function rowTargets(
   config: Config,
   hidden: Set<string>,
   focus: Path,
+  workspace: Frame,
+  placement?: Placement,
 ) {
   const [area, scope, zone] = focus
   if (
@@ -88,16 +81,27 @@ export function rowTargets(
     return List<RowTarget>()
   const rows = config.getIn([...focus, 'rows'])
   if (!OrderedMap.isOrderedMap(rows)) return List<RowTarget>()
-  const angle =
-    (board.rotations.get('') ?? 0) + (board.rotations.get(zone) ?? 0)
-  const byRow = editableKeys(board.keys)
-    .filter((key) => key.zone === zone && !keyHidden(hidden, key, board))
+  const x = workspace.x - workspace.width / 2 - 10
+  const byRow = board.keys
+    .filter(
+      (key) =>
+        !key.mirrored && key.zone === zone && !keyHidden(hidden, key, board),
+    )
     .groupBy((key) => key.row)
-  return rows.keySeq().reduce((targets, row) => {
+  const targets = rows.keySeq().reduce((targets, row) => {
     if (typeof row !== 'string') return targets
-    const key = byRow.get(row)?.minBy((key) => rotation(key, -angle).x)
-    return key
-      ? targets.push(targetFor(key, [...focus, 'rows', row], row, targets))
-      : targets
+    const hit = byRow
+      .get(row)
+      ?.map((key) => keyTarget(key, placement))
+      .minBy(({ left }) => left)
+    if (!hit) return targets
+    return targets.push({
+      path: [...focus, 'rows', row],
+      label: row,
+      x,
+      y: hit.end.y,
+      end: hit.end,
+    })
   }, List<RowTarget>())
+  return spaceTargets(targets)
 }

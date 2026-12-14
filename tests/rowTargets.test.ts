@@ -1,4 +1,4 @@
-import { List, OrderedMap, Set } from 'immutable'
+import { List, Set } from 'immutable'
 import { describe, expect, it } from 'vitest'
 import { initialEditor } from '../src/controllers/editor'
 import { read, type Key } from '../src/models/design'
@@ -10,6 +10,7 @@ points.zones.matrix:
   rows:
     top: {}
     home: {}
+    bottom: {}
     skipped.skip: true
   columns:
     first.rows.local: {}
@@ -22,53 +23,74 @@ const point = (column: string, row: string, x: number, y: number): Key => ({
   row,
   x,
   y,
-  r: 90,
+  r: 0,
   width: 18,
-  height: 18,
+  height: 14,
   mirrored: false,
 })
 const board = {
   ...initialEditor.current.board,
-  rotations: OrderedMap({ matrix: 90 }),
   keys: List([
     point('first', 'top', -12, 0),
     point('second', 'top', -22, 18),
     point('first', 'home', 6, 0),
     point('first', 'local', 24, 0),
+    { ...point('first', 'bottom', -45, 0), mirrored: true },
   ]),
 }
+const workspace = { x: 20, y: 30, width: 100, height: 90 }
 
 describe('Canvas row targets', () => {
-  it('places declared rows at the left in the rotated zone and follows the key angle', () => {
-    const targets = rowTargets(board, config, Set(), zone)
+  it('places declared rows outside the workspace and anchors them at visible originals', () => {
+    const targets = rowTargets(board, config, Set(), zone, workspace)
     expect(targets.map(({ path }) => path).toArray()).toEqual([
-      [...zone, 'rows', 'top'],
       [...zone, 'rows', 'home'],
+      [...zone, 'rows', 'top'],
     ])
-    const top = targets.first()!
-    expect(top.x).toBeCloseTo(-12)
-    expect(top.y).toBeCloseTo(-18)
-    expect(top.r).toBe(90)
+    const top = targets.last()!
+    expect(top.x).toBe(-40)
+    expect(top.y).toBe(18)
+    expect(top.end).toEqual({ x: -31, y: 18 })
   })
 
-  it('only shows targets at zone focus and uses a visible column if the first is hidden', () => {
-    const first = [...zone, 'columns', 'first']
-    const hidden = Set([JSON.stringify(first)])
-    expect(rowTargets(board, config, hidden, ['points']).isEmpty()).toBe(true)
-    expect(rowTargets(board, config, hidden, first).isEmpty()).toBe(true)
-    const targets = rowTargets(board, config, hidden, zone)
-    expect(targets.map((target) => target.label).toArray()).toEqual(['top'])
-    expect(targets.first()!.x).toBeCloseTo(-22)
-    expect(targets.first()!.y).toBeCloseTo(0)
+  it('uses workspace geometry for the left edge of a rotated board', () => {
+    const frame = { x: 0, y: 0, width: 40, height: 70 }
+    const center = { x: 10, y: 50 }
+    const placement = { frame, center, home: center, angle: 90 }
+    const targets = rowTargets(board, config, Set(), zone, workspace, placement)
+    const top = targets.find(({ label }) => label === 'top')!
+    expect(top.x).toBe(-40)
+    expect(top.y).toBeCloseTo(28)
+    expect(top.end.x).toBeCloseTo(-15)
+    expect(top.end.y).toBeCloseTo(28)
   })
 
-  it('moves a later handle farther along the local axis when handles overlap', () => {
-    const coincident = {
+  it('only shows targets at zone focus and omits keys from hidden columns', () => {
+    const second = [...zone, 'columns', 'second']
+    const hidden = Set([JSON.stringify(second)])
+    expect(
+      rowTargets(board, config, hidden, ['points'], workspace).isEmpty(),
+    ).toBe(true)
+    expect(rowTargets(board, config, hidden, second, workspace).isEmpty()).toBe(
+      true,
+    )
+    const top = rowTargets(board, config, hidden, zone, workspace).find(
+      ({ label }) => label === 'top',
+    )!
+    expect(top.end).toEqual({ x: -21, y: 0 })
+  })
+
+  it('centers crowded labels around their rows and keeps their starts distinct', () => {
+    const crowded = {
       ...board,
-      keys: List([point('first', 'top', 0, 0), point('first', 'home', 0, 0)]),
+      keys: List([
+        point('first', 'top', 0, 0),
+        point('first', 'home', 0, 0),
+        point('first', 'bottom', 0, 3),
+      ]),
     }
-    const [top, home] = rowTargets(coincident, config, Set(), zone).toArray()
-    expect(home.y).toBeLessThan(top.y)
-    expect(home.leader).toBeGreaterThan(top.leader)
+    const targets = rowTargets(crowded, config, Set(), zone, workspace)
+    expect(targets.map(({ y }) => y).toArray()).toEqual([-5.5, 1, 7.5])
+    expect(targets.map(({ end }) => end.y).toArray()).toEqual([0, 0, 3])
   })
 })
