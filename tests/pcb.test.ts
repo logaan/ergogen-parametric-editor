@@ -1,4 +1,6 @@
-import { List, OrderedMap } from 'immutable'
+import { List, OrderedMap, Set } from 'immutable'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import engine from 'ergogen'
 import { canPlaceFootprint, pcbHandlers } from '../src/controllers/pcb'
@@ -7,6 +9,7 @@ import { pcbGeometry } from '../src/controllers/pcbEngine'
 import { read, type Board, type Config } from '../src/models/design'
 import { editFootprint, footprintDefaults, groupPath, localFootprintChange, pcbGroupChanges, placeFootprint, previewFootprint } from '../src/models/pcb'
 import { templates } from '../src/models/templates'
+import { Pcb } from '../src/view/Pcb'
 
 const parts = import.meta.glob('../vendor/ceoloide/*.js', { eager: true, import: 'default' })
 for (const [path, part] of Object.entries(parts)) {
@@ -60,6 +63,50 @@ describe('PCB geometry', () => {
     expect(pcb.footprints.map(footprint => footprint.r)).toEqual([30, -30])
     expect(pcb.footprints[0].pads[0]).toMatchObject({ plated: false, drill: { width: 2.2, height: 2.2 } })
     expect(structuredClone(pcb)).toEqual(pcb)
+  })
+
+  it('renders the facing silkscreen for reversible footprints and applies KiCad text mirroring', async () => {
+    const config = read(`
+points.zones.matrix: {}
+pcbs.example:
+  template: kicad8
+  footprints:
+    reset:
+      what: ceoloide/reset_switch_tht_top
+      params: {reversible: true}
+    label:
+      what: ceoloide/utility_text
+      params: {reversible: true, text: Keyboard}
+    backOnly:
+      what: ceoloide/utility_text
+      params: {side: B, mirrored: true, text: Back only}
+`)
+    const board: Board = {
+      pcb: await preview(config), keys: List(), anchors: OrderedMap(), mirrors: OrderedMap(),
+      rotations: OrderedMap(), units: OrderedMap(), outlines: OrderedMap(), shapes: { outlines: [], cases: [] },
+    }
+    const render = (flipped: boolean, pcbLayer = 'all') => {
+      const path = ['pcbs', 'example']
+      const tool = makeTool({ path, pcbLayer })
+      const props = {
+        config, board, tool, path, setTool() {}, choose() {}, commit() {},
+      }
+      const handlers = pcbHandlers(props)
+      return renderToStaticMarkup(createElement(Pcb, {
+        ...props, handlers, flipped, hidden: Set<string>(), editing: true,
+      }))
+    }
+    const front = render(false)
+    expect(front).not.toContain('data-layer="B.SilkS"')
+    expect(front).not.toContain('data-footprint-group="backOnly"')
+    expect(front).toMatch(/class="pcb-print"[^>]+data-layer="F\.SilkS"/)
+    expect(front).toMatch(/data-layer="F\.SilkS" transform="[^"]+scale\(1 1\)"[^>]*>Keyboard<\/text>/)
+    const back = render(true)
+    expect(back).not.toContain('data-layer="F.SilkS"')
+    expect(back).toContain('data-footprint-group="backOnly"')
+    expect(back).toMatch(/class="pcb-print"[^>]+data-layer="B\.SilkS"/)
+    expect(back).toMatch(/data-layer="B\.SilkS" transform="[^"]+scale\(-1 1\)"[^>]*>Keyboard<\/text>/)
+    expect(render(false, 'B')).toContain('data-layer="B.SilkS"')
   })
 
   it('preserves existing filter and offset expressions during a graphical move and rotation', async () => {

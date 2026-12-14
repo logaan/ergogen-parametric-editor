@@ -23,6 +23,7 @@ export type PcbText = Readonly<{
   size: number
   value: string
   layer: string
+  mirrored: boolean
 }>
 export type PcbFootprint = Readonly<PcbPose & {
   group: string
@@ -120,6 +121,7 @@ export function placeFootprint(config: Config, path: Path, point: Vector): Confi
   return write(config, [...path, 'where'], OrderedMap({ shift: List([round(point.x), round(point.y)]) }))
 }
 
-export function visiblePcbLayer(layer: string, selected: string) {
-  return selected === 'all' || !/^[FB]\./.test(layer) || layer.startsWith(`${selected}.`)
+export function visiblePcbLayer(layer: string, selected: string, flipped: boolean) {
+  if (selected !== 'all') return !/^[FB]\./.test(layer) || layer.startsWith(`${selected}.`)
+  return layer !== (flipped ? 'F.SilkS' : 'B.SilkS')
 }

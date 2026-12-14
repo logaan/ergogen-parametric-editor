@@ -139,7 +139,11 @@ function label(form: Form, rotation: number, relative: boolean): PcbText | undef
   if (form.includes('hide') || meta.includes('hide') || atom(part(form, 'hide'), 1) === 'yes') return
   const height = number(part(part(meta, 'font'), 'size'), 1, 1)
   const value = atom(form, relative ? 2 : 1)
-  return { ...point(form, 'at'), r: rotation - number(position, 3, rotation), size: height, value, layer: atom(part(form, 'layer'), 1) }
+  const mirrored = part(meta, 'justify').includes('mirror')
+  return {
+    ...point(form, 'at'), r: rotation - number(position, 3, rotation), size: height,
+    value, layer: atom(part(form, 'layer'), 1), mirrored,
+  }
 }
 
 function addComponentArt(form: Form, art: Art, rotation: number) {
