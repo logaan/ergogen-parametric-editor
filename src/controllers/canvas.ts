@@ -468,11 +468,6 @@ export function canvasHandlers(
     }
   }
 
-  function onMode(event: MouseEvent<HTMLButtonElement>) {
-    const mode = event.currentTarget.dataset.mode === 'pan' ? 'pan' : 'select'
-    setViewport((state) => state.merge({ mode, drag: undefined }))
-  }
-
   function onZoom(event: MouseEvent<HTMLButtonElement>) {
     const factor = Number(event.currentTarget.dataset.factor)
     setViewport((state) => zoomViewport(state, board, factor))
@@ -502,7 +497,7 @@ export function canvasHandlers(
   return {
     settings,
     mode: (mode: 'select' | 'pan') =>
-      setViewport((state) => state.set('mode', mode)),
+      setViewport((state) => state.merge({ mode, drag: undefined })),
     zoom: (factor: number) =>
       setViewport((state) => zoomViewport(state, board, factor)),
     fit,
@@ -515,11 +510,12 @@ export function canvasHandlers(
     onPointerCancel,
     onLostPointerCapture,
     onKeyDown,
-    onMode,
     onZoom,
     onFit,
     onGrid,
   }
 }
 
-export type CanvasHandlers = ReturnType<typeof canvasHandlers>
+export type CanvasHandlers = ReturnType<typeof canvasHandlers> & {
+  onMode: (event: MouseEvent<HTMLButtonElement>) => void
+}

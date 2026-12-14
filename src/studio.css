@@ -142,6 +142,7 @@ header .primary:enabled:hover {
   background: #c94118;
 }
 main {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   grid-template-rows: 46px minmax(0, 1fr);
   min-height: 0;

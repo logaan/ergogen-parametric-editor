@@ -1,6 +1,7 @@
 import { ChevronRight, CornerLeftUp } from 'lucide-react'
 import type { Tool } from '../controllers/tools'
 import type { hierarchyHandlers } from '../controllers/hierarchy'
+import './breadcrumbs.css'
 
 export function Breadcrumbs({
   tool,
@@ -11,7 +12,7 @@ export function Breadcrumbs({
 }) {
   const { focus } = tool
   return (
-    <div className="crumbs" aria-label="Editing level">
+    <div role="group" className="crumbs" aria-label="Editing level">
       <button
         title="Show zones"
         data-level="[]"
@@ -41,10 +42,11 @@ export function Breadcrumbs({
       )}
       {focus.length >= 3 && (
         <button
+          aria-label="Exit group"
           onClick={handlers.up}
           title="Exit group (Esc when nothing is selected)"
         >
-          <CornerLeftUp />
+          <CornerLeftUp aria-hidden="true" />
         </button>
       )}
     </div>

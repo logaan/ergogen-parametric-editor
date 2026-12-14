@@ -1,0 +1,58 @@
+.crumbs {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #50514b;
+  font-size: 13px;
+  font-weight: 550;
+  text-shadow:
+    0 0 3px #f7f7f4,
+    0 0 5px #f7f7f4;
+  pointer-events: none;
+}
+
+.crumbs button,
+.crumbs strong {
+  padding: 7px 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumbs button {
+  pointer-events: auto;
+  text-shadow: inherit;
+}
+
+.crumbs button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crumbs button:focus-visible {
+  outline: 2px solid #e95222;
+  border-radius: 5px;
+}
+
+.crumbs button:first-child,
+.crumbs button[aria-label] {
+  flex: none;
+}
+
+.crumbs svg {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.crumbs button[aria-pressed='true'],
+.crumbs strong {
+  color: #a23814;
+  font-weight: 650;
+}

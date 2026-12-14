@@ -155,3 +155,11 @@ main:has(> .points-tool-details) {
   stroke: transparent;
   stroke-width: 12;
 }
+
+.points-tools {
+  gap: 2px;
+}
+
+.points-tools button {
+  padding-inline: 5px;
+}

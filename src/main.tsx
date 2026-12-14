@@ -38,7 +38,11 @@ import { pointsHandlers } from './controllers/points'
 import { shapeHandlers } from './controllers/shapes'
 import { pcbHandlers } from './controllers/pcb'
 import { propertiesHandlers } from './controllers/properties'
-import { WorkspaceTools, PointOverlay } from './view/Workspace'
+import {
+  WorkspaceTools,
+  WorkspaceToolDetails,
+  PointOverlay,
+} from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
@@ -224,11 +228,6 @@ function App() {
         <Toolbar
           toggleLayers={layers.togglePanel}
           layersVisible={tree.visible}
-          crumbs={
-            showCrumbs ? (
-              <Breadcrumbs tool={state.tool} handlers={hierarchy} />
-            ) : null
-          }
           detailsVisible={details.visible}
           toggleDetails={panels.toggle}
           tools={<WorkspaceTools {...workspace} />}
@@ -237,7 +236,14 @@ function App() {
           redo={!!state.future.size}
           pending={pending}
         />
+        <WorkspaceToolDetails {...workspace} />
         <Canvas
+          crumbs={
+            showCrumbs ? (
+              <Breadcrumbs tool={state.tool} handlers={hierarchy} />
+            ) : null
+          }
+          toolActive={!!tool.action}
           hidden={tree.hidden}
           scene={<Scene {...scene} />}
           capture={hierarchy.capture}
@@ -251,7 +257,7 @@ function App() {
           board={board}
           selected={canvasSelection}
           viewport={viewport}
-          handlers={canvas}
+          handlers={{ ...canvas, onMode: shortcuts.onMode }}
         >
           <PointOverlay {...scene} />
           <SceneActions {...scene} />

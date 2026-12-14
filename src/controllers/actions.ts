@@ -1,6 +1,6 @@
 import { visibleHits } from '../models/visibility'
 import { List, Set } from 'immutable'
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, MouseEvent, SetStateAction } from 'react'
 import { type Action } from './commands'
 import { copyMany, cutMany, pasteMany, type Clip } from '../models/clipboard'
 import {
@@ -452,7 +452,9 @@ export function actionsFor(input: Inputs) {
   return {
     actions,
     execute,
-
+    onMode(event: MouseEvent<HTMLButtonElement>) {
+      execute(event.currentTarget.dataset.mode === 'pan' ? 'pan' : 'select')
+    },
     help: () => execute('help'),
     search: () => execute('search'),
     open: bind('File')(
