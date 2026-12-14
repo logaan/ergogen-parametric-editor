@@ -1,4 +1,4 @@
-import { List, Map, OrderedMap, type Set } from 'immutable'
+import { List, OrderedMap, type Set } from 'immutable'
 import type { Board, Config } from './design'
 import type { Pose } from './points'
 import { write, type Path } from './tree'
@@ -44,32 +44,11 @@ export function visibleReferences(board: Board, hidden: Set<string>, path: Path)
   })
 }
 
-type Badge = Readonly<{ x: number; y: number; width: number }>
-
-function overlaps(a: Badge, b: Badge) {
-  return Math.abs(a.x - b.x) < (a.width + b.width) / 2 + 0.6 && Math.abs(a.y - b.y) < 4.3
-}
-
-function placeBadge(item: ReferenceStep, width: number, taken: List<Badge>) {
-  const x = (item.start.x + item.end.x) / 2
-  const y = (item.start.y + item.end.y) / 2
-  const options = [2, 8, 15].flatMap(offset =>
-    [0, 5.5, -5.5, 10, -10, 14.5, -14.5].flatMap(dy =>
-      [1, -1].map(sign => ({ x: x + sign * (width / 2 + offset), y: y + dy, width }))))
-  return options.find(candidate => !taken.some(box => overlaps(candidate, box))) ?? options[0]
-}
-
 export function badgeText(item: ReferenceStep) {
-  return item.operation === 'aggregate' ? item.value : item.operation
+  return item.operation === 'aggregate' || item.operation === 'ref' ? item.value : item.operation
 }
 
-export function referenceBadges(board: Board, steps: List<ReferenceStep>) {
-  const keys = board.keys.map(key => ({ x: key.x, y: key.y, width: key.width * 0.8 }))
-  const groups = steps.groupBy(item => JSON.stringify([item.field, item.operation]))
-  return groups.reduce((badges, group) => {
-    const item = group.first()!
-    const width = 2 + badgeText(item).length * 1.24
-    const position = placeBadge(item, width, keys.concat(badges.valueSeq()))
-    return badges.set(item, position)
-  }, Map<ReferenceStep, Badge>())
+export function labelledSteps(steps: List<ReferenceStep>) {
+  return steps.groupBy(item => JSON.stringify([item.field, item.operation]))
+    .valueSeq().map(group => group.first()!).toList()
 }

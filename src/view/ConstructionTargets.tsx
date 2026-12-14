@@ -1,3 +1,4 @@
+import { ReferenceLines, type ReferenceControls } from './ReferenceLines'
 import { List, type Set } from 'immutable'
 import type { Board, Config } from '../models/design'
 import {
@@ -11,6 +12,8 @@ import type { Path } from '../models/tree'
 import './constructionTargets.css'
 
 type Props = Readonly<{
+  references?: ReferenceControls
+  showGroups?: boolean
   workspace: Frame
   placement?: Placement
   board: Board
@@ -29,6 +32,8 @@ function pointLabel(path: Path, label: string) {
 
 export function ConstructionTargets({
   workspace,
+  references,
+  showGroups,
   placement,
   board,
   config,
@@ -40,16 +45,11 @@ export function ConstructionTargets({
   onTargetDoubleClick,
 }: Props) {
   const selected = selection.map((path) => JSON.stringify(path)).toSet()
+  const targets = constructionTargets(board, config, hidden, focus, workspace, placement, references?.steps, showGroups)
   return (
     <>
-      {constructionTargets(
-        board,
-        config,
-        hidden,
-        focus,
-        workspace,
-        placement,
-      ).map(({ kind, path, label, lines, height, x, y, end, side }) => {
+      {references && <ReferenceLines {...references} targets={targets} />}
+      {targets.filter(target => !target.reference).map(({ kind, path, label, lines, height, x, y, end, side }) => {
         const id = JSON.stringify(path)
         const canEnter = kind === 'zone' || kind === 'column'
         const qualified = kind === 'point' ? pointLabel(path, label) : label

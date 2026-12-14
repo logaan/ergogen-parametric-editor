@@ -1,3 +1,4 @@
+import { badgeText, labelledSteps, type ReferenceStep } from './references'
 import { List, type Set } from 'immutable'
 import { toWorkspace, type Placement } from './arrangement'
 import { keyPath, type Board, type Config, type Key } from './design'
@@ -32,8 +33,9 @@ const sideGeometry = {
 } as const
 const allSides = sideOptions.zone
 type Axis = 'x' | 'y'
-type ConstructionTarget = Readonly<{
-  kind: Kind
+export type ConstructionTarget = Readonly<{
+  kind: Kind | 'reference'
+  reference?: ReferenceStep
   side: Side
   path: Path
   label: string
@@ -149,26 +151,32 @@ function groups(
     .entrySeq()
     .map(([label, members]): ConstructionTarget => {
       const path = pathFor(members.first()!)
-      const lines = wrapLabel(label, lineWidth)
-      const height = targetHeight + Math.max(0, lines.size - 1) * lineHeight
       const { side, end } = bestPlacement(members, sideOptions[kind], workspace, placement)
-      const { axis, sign } = sideGeometry[side]
-      const clearance = kind === 'column' ? rotationClearance : gap
-      const size = axis === 'x' ? targetWidth : height
-      return {
-        kind,
-        side,
-        path,
-        label,
-        lines,
-        height,
-        end,
-        x: end.x,
-        y: end.y,
-        [axis]: frameEdge(workspace, side) + sign * (clearance + size / 2),
-      }
+      return labelTarget(kind, path, label, side, end, workspace)
     })
     .toList()
+}
+
+function labelTarget(
+  kind: ConstructionTarget['kind'], path: Path, label: string, side: Side, end: Vector, workspace: Frame,
+): ConstructionTarget {
+  const lines = wrapLabel(label, lineWidth)
+  const height = targetHeight + Math.max(0, lines.size - 1) * lineHeight
+  const { axis, sign } = sideGeometry[side]
+  const clearance = kind === 'column' ? rotationClearance : gap
+  const size = axis === 'x' ? targetWidth : height
+  return {
+    kind, side, path, label, lines, height, end, x: end.x, y: end.y,
+    [axis]: frameEdge(workspace, side) + sign * (clearance + size / 2),
+  }
+}
+
+function referenceTarget(reference: ReferenceStep, workspace: Frame, placement?: Placement) {
+  const { start, end, field } = reference
+  const center = toWorkspace({ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, placement)
+  const side = List(allSides).minBy(side =>
+    Math.abs(frameEdge(workspace, side) - center[sideGeometry[side].axis]))!
+  return { ...labelTarget('reference', field, badgeText(reference), side, center, workspace), reference }
 }
 
 function clearCorners(target: ConstructionTarget, sideLabels: List<ConstructionTarget>) {
@@ -268,7 +276,12 @@ export function constructionTargets(
   focus: Path,
   workspace: Frame,
   placement?: Placement,
+  steps = List<ReferenceStep>(),
+  showGroups = true,
 ) {
-  const labels = constructionGroups(board, config, hidden, focus, workspace, placement)
-  return packSides(labels, workspace)
+  const labels = showGroups
+    ? constructionGroups(board, config, hidden, focus, workspace, placement)
+    : List<ConstructionTarget>()
+  const references = labelledSteps(steps).map(item => referenceTarget(item, workspace, placement))
+  return packSides(labels.concat(references), workspace)
 }

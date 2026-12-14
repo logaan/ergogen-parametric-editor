@@ -539,7 +539,7 @@ function EmptyBoardMark({ x, y }: Vector) {
   )
 }
 
-function boardTransform(pose?: BoardPose) {
+export function boardTransform(pose?: BoardPose) {
   if (!pose) return
   const { x, y, r } = pose
   const translate = `translate(${x},${-y})`

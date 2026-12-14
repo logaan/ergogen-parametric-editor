@@ -355,3 +355,27 @@ it.each([
     : { r3: 'right', r2: 'right', r1: 'top' }
   expect(Object.fromEntries(pointLabels.map(({ label, side }) => [label, side]))).toEqual(expectedPoints)
 })
+
+it('packs named references and transforms outside the Choc keyboard with the other labels', async () => {
+  const config = read(templates.get('Choc V1')!)
+  const generated = await generate(config.toJS())
+  const keys = List(generated.keys)
+  const frame = keysFrame(keys)!
+  const example = { ...initialEditor.current.board, keys }
+  const steps = List(generated.construction)
+  for (const focus of [[], ['points', 'zones', 'fingers']]) {
+    const labels = constructionTargets(example, config, Set(), focus, frame, undefined, steps)
+    const references = labels.filter(target => !!target.reference)
+    expect(references.map(target => target.lines.join('')).toSet()).toEqual(Set(['fingers_index_home', 'shift']))
+    references.forEach(target => {
+      const outsideX = Math.abs(target.x - frame.x) >= (frame.width + targetWidth) / 2
+      const outsideY = Math.abs(target.y - frame.y) >= (frame.height + target.height) / 2
+      expect(outsideX || outsideY).toBe(true)
+      labels.filter(other => other !== target).forEach(other => {
+        const dx = Math.abs(target.x - other.x)
+        const dy = Math.abs(target.y - other.y)
+        expect(dx >= targetWidth || dy >= (target.height + other.height) / 2).toBe(true)
+      })
+    })
+  }
+})

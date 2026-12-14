@@ -1,16 +1,16 @@
-import type { Set } from 'immutable'
+import { Map, type List } from 'immutable'
 import type { referenceEditing } from '../controllers/referenceEditing'
-import type { ToolProps } from '../controllers/tools'
-import { badgeText, referenceBadges, visibleReferences, type ReferenceStep } from '../models/references'
+import { lineHeight, targetWidth, type ConstructionTarget } from '../models/constructionTargets'
+import type { ReferenceStep, ReferenceTarget } from '../models/references'
 import { samePath } from '../models/shapes'
 import { rotation } from '../models/points'
 import './references.css'
 
-type Props = ToolProps & {
-  hidden: Set<string>
-  editing: boolean
-  comparing: boolean
+export type ReferenceControls = {
+  steps: List<ReferenceStep>
+  active?: ReferenceTarget
   handlers: ReturnType<typeof referenceEditing>
+  transform?: string
 }
 
 function angleArc({ start, end }: ReferenceStep) {
@@ -30,9 +30,9 @@ function Direction({ start, end }: ReferenceStep) {
     d="M-3 -0.9L-1 0L-3 0.9Z" />
 }
 
-function Line({ item, handlers, badge, active }: Pick<Props, 'handlers'> & {
+function Line({ item, handlers, badge, active, transform }: Pick<ReferenceControls, 'handlers' | 'transform'> & {
   item: ReferenceStep
-  badge?: { x: number; y: number; width: number }
+  badge?: ConstructionTarget
   active: boolean
 }) {
   const { start, end, operation, value, toward, field, owner } = item
@@ -44,19 +44,25 @@ function Line({ item, handlers, badge, active }: Pick<Props, 'handlers'> & {
       data-operation={operation} data-active={active} tabIndex={0} role="button" aria-label={'Edit ' + label}
       onPointerDown={handlers.down} onDoubleClick={handlers.open} onKeyDown={handlers.key}>
       <title>{label + ' · Double-click to edit (Enter or Space)'}</title>
-      <path className="reference-hit" d={path + aim} />
-      <path className="reference-line" d={path + aim} />
-      <Direction {...item} />
-      <path className="reference-angle" d={angleArc(item)} />
-      <circle className="reference-point" cx={start.x} cy={-start.y} r={0.62} />
-      <circle className="reference-point" cx={end.x} cy={-end.y} r={0.62} />
+      <g transform={transform}>
+        <path className="reference-hit" d={path + aim} />
+        <path className="reference-line" d={path + aim} />
+        <Direction {...item} />
+        <path className="reference-angle" d={angleArc(item)} />
+        <circle className="reference-point" cx={start.x} cy={-start.y} r={0.62} />
+        <circle className="reference-point" cx={end.x} cy={-end.y} r={0.62} />
+      </g>
       {badge && (
         <g>
-          <line className="reference-leader" x1={(start.x + end.x) / 2} y1={-(start.y + end.y) / 2}
+          <line className="reference-leader" x1={badge.end.x} y1={-badge.end.y}
             x2={badge.x} y2={-badge.y} />
           <g transform={`translate(${badge.x} ${-badge.y})`}>
-            <rect className="reference-label" x={-badge.width / 2} y={-1.8} width={badge.width} height={3.6} rx={0.8} />
-            <text textAnchor="middle" dominantBaseline="central">{badgeText(item)}</text>
+            <rect className="reference-label" x={-targetWidth / 2} y={-badge.height / 2} width={targetWidth} height={badge.height} rx={0.8} />
+            <text textAnchor="middle" dominantBaseline="central">
+              {badge.lines.map((line, index) => (
+                <tspan key={index} x={0} y={(index - (badge.lines.size - 1) / 2) * lineHeight}>{line}</tspan>
+              ))}
+            </text>
           </g>
         </g>
       )}
@@ -64,15 +70,16 @@ function Line({ item, handlers, badge, active }: Pick<Props, 'handlers'> & {
   )
 }
 
-export function ReferenceLines({ board, hidden, path, tool, editing, comparing, handlers }: Props) {
-  if (!editing || comparing || tool.action || tool.anchorPick) return null
-  const steps = visibleReferences(board, hidden, path)
-  const badges = referenceBadges(board, steps)
+export function ReferenceLines({ steps, active, handlers, targets, transform }: ReferenceControls & {
+  targets: List<ConstructionTarget>
+}) {
+  const badges = targets.reduce((map, target) =>
+    target.reference ? map.set(target.reference, target) : map, Map<ReferenceStep, ConstructionTarget>())
   return (
     <g className="reference-lines">
       {steps.map((item, index) => (
-        <Line key={index} item={item} handlers={handlers} badge={badges.get(item)}
-          active={tool.reference?.operation === item.operation && samePath(tool.reference.field, item.field)} />
+        <Line key={index} item={item} handlers={handlers} badge={badges.get(item)} transform={transform}
+          active={active?.operation === item.operation && samePath(active.field, item.field)} />
       ))}
     </g>
   )

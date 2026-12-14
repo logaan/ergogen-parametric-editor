@@ -4,7 +4,7 @@ import { generate } from '../src/controllers/engine'
 import { editorHandlers, initialEditor } from '../src/controllers/editor'
 import { propertiesHandlers } from '../src/controllers/properties'
 import { read } from '../src/models/design'
-import { referenceBadges, visibleReferences } from '../src/models/references'
+import { labelledSteps, visibleReferences } from '../src/models/references'
 import { templates } from '../src/models/templates'
 
 const source = read(`
@@ -62,7 +62,7 @@ points:
     expect(end[axis]).toBeCloseTo(keys.at(-1)![axis])
   const board = { ...initialEditor.current.board, keys: List(keys), references: List(steps) }
   const shown = visibleReferences(board, Set(), ['points'])
-  expect(referenceBadges(board, shown).size).toBe(steps.length - 1)
+  expect(labelledSteps(shown).size).toBe(steps.length - 1)
   expect(visibleReferences(board, Set(['["points","zones","third"]']), ['points']).size).toBe(0)
 })
 

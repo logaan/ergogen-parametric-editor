@@ -1,6 +1,7 @@
 import { completionHandlers, trackCompletion, type Completion } from './controllers/completion'
 import { Completions, Suggestions } from './view/ExpressionInput'
-import { ReferenceLines } from './view/ReferenceLines'
+import { visibleReferences } from './models/references'
+import type { Path } from './models/tree'
 import { referenceEditing } from './controllers/referenceEditing'
 import {
   navigation,
@@ -46,7 +47,7 @@ import {
   initialDetails,
   selectionIdentity,
 } from './controllers/details'
-import { Canvas } from './view/Canvas'
+import { Canvas, boardTransform } from './view/Canvas'
 import { Status } from './view/Status'
 import { hierarchyHandlers } from './controllers/hierarchy'
 import { Breadcrumbs } from './view/Breadcrumbs'
@@ -195,16 +196,24 @@ function constructionLabels(
   hierarchy: ReturnType<typeof hierarchyHandlers>,
   editing: boolean,
   layout: Layout,
+  references: ReturnType<typeof referenceEditing>,
+  path: Path,
   placement?: Placement,
 ) {
   const area = state.tool.path[0]
-  if (area && area !== 'points') return null
   if (work.comparing || state.tool.action || !editing) return null
   const workspace = workspaceFrame(layout)
   if (!workspace) return null
   return (
     <ConstructionTargets
       workspace={workspace}
+      showGroups={!area || area === 'points'}
+      references={{
+        steps: state.tool.anchorPick ? List() : visibleReferences(state.current.board, work.tree.hidden, path),
+        active: state.tool.reference,
+        handlers: references,
+        transform: placement && boardTransform(boardPose(placement)),
+      }}
       placement={placement}
       board={state.current.board}
       config={state.current.config}
@@ -561,7 +570,10 @@ function App() {
           activeBoardId={id}
           pose={display.pose}
           companions={companions}
-          constructionOverlay={constructionLabels(work, state, hierarchy, scene.editing, arrangement.layout, placement)}
+          constructionOverlay={constructionLabels(
+            work, state, hierarchy, scene.editing, arrangement.layout,
+            referenceEditing(handlers, panels.showProperties), active.path, placement,
+          )}
           keyboardOverlay={display.overlay}
           capture={boardCapture(
             work,
@@ -581,7 +593,6 @@ function App() {
           viewport={viewport}
           handlers={{ ...canvas, onMode: shortcuts.onMode }}
         >
-          <ReferenceLines {...scene} comparing={display.comparing} handlers={referenceEditing(handlers, panels.showProperties)} />
           <PointOverlay {...scene} />
           <SceneActions {...scene} />
           <PlacementOverlay
