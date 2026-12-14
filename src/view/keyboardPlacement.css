@@ -1,0 +1,102 @@
+.keyboard-placement-box {
+  fill: transparent;
+  stroke: #cb4c22;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5px 4px;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+}
+
+.keyboard-placement-stem,
+.keyboard-placement-grip {
+  stroke: #cb4c22;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.keyboard-placement-grip {
+  fill: #fffdfa;
+}
+
+.keyboard-placement-turn-target {
+  fill: transparent;
+  cursor: grab;
+}
+
+.keyboard-placement-geometry {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  color: #57534c;
+  font-size: 12px;
+}
+
+.keyboard-placement-geometry p {
+  margin: 0;
+}
+
+.keyboard-placement-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.keyboard-placement-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #5e5b53;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.keyboard-placement-field > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid #dedbd4;
+  border-radius: 5px;
+  background: #fffefa;
+  color: #69665d;
+}
+
+.keyboard-placement-field input {
+  appearance: textfield;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #38362f;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.keyboard-placement-field input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.keyboard-placement-field > span:focus-within,
+.keyboard-placement-geometry button:focus-visible {
+  outline: 1px solid #d7542a;
+}
+
+.keyboard-placement-geometry button {
+  justify-self: start;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #dedbd4;
+  border-radius: 5px;
+  background: #fffefa;
+  color: #545149;
+  font: inherit;
+  cursor: pointer;
+}
+
+.keyboard-placement-geometry button:hover {
+  background: #fff0e8;
+}
