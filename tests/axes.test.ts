@@ -184,7 +184,7 @@ describe('keyboard movement', () => {
       clips,
       setClips,
       dirty: false,
-      pages: { search: noop, help: noop, onNew: noop },
+      pages: { search: noop, help: noop, onHome: noop, onOpen: noop },
       toggleLayers: noop,
     })
     return { execute, move, freezeFrame, selectMany, change, setClips }
@@ -269,7 +269,7 @@ describe('keyboard movement', () => {
     const drilled = controller([], 0, right.map<Path>(key => ['keys', key.name]), zone)
     drilled.execute('copy')
     const clips = drilled.setClips.mock.calls[0][0] as List<Clip>
-    const receive = controller([], 0, List(), zone, clips)
+    const receive = controller([], 0, selected(['keys', top.name]), zone, clips)
     receive.execute('paste')
     const [config, path, selection] = receive.change.mock.calls[0]
     expect(path).toEqual([])

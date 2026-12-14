@@ -11,6 +11,7 @@ import { canvasHandlers, initialViewport } from '../src/controllers/canvas'
 import { editorHandlers, initialEditor } from '../src/controllers/editor'
 import { pointsHandlers } from '../src/controllers/points'
 import { pcbHandlers } from '../src/controllers/pcb'
+import type { Clip } from '../src/models/clipboard'
 import { shapeHandlers } from '../src/controllers/shapes'
 
 const actions: Action[] = [
@@ -121,11 +122,14 @@ describe('command search', () => {
   })
 })
 
-function editorActions() {
-  const handlers = editorHandlers(initialEditor, vi.fn(), vi.fn(), vi.fn())
+function editorActions(
+  options: Partial<Parameters<typeof actionsFor>[0]> = {},
+) {
+  const state = options.state ?? initialEditor
+  const handlers = editorHandlers(state, vi.fn(), vi.fn(), vi.fn())
   const { tools } = handlers
   return actionsFor({
-    state: initialEditor,
+    state,
     handlers,
     canvas: canvasHandlers(
       tools.board,
@@ -140,8 +144,9 @@ function editorActions() {
     clips: List(),
     setClips: vi.fn(),
     toggleLayers: vi.fn(),
-    pages: { search: vi.fn(), help: vi.fn(), onNew: vi.fn() },
+    pages: { search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen: vi.fn() },
     dirty: false,
+    ...options,
   }).actions
 }
 
@@ -167,8 +172,10 @@ describe('editor keyboard bindings', () => {
     expect(actionFor('r', { shiftKey: true })).toBe('row')
     expect(actionFor('p', { shiftKey: true })).toBe('place')
     expect(actionFor('k', { shiftKey: true })).toBeUndefined()
-    expect(actionFor('O', { metaKey: true })).toBe('open')
-    expect(actionFor('o', { ctrlKey: true })).toBe('open')
+    expect(actionFor('Home')).toBe('home')
+    expect(actionFor('n')).toBeUndefined()
+    expect(actionFor('O', { metaKey: true })).toBeUndefined()
+    expect(actionFor('o', { ctrlKey: true })).toBeUndefined()
     expect(actionFor('z', { metaKey: true, shiftKey: true })).toBe('redo')
   })
 
@@ -181,5 +188,74 @@ describe('editor keyboard bindings', () => {
     )
     expect(actionFor('h')).toBe('pan')
     expect(actionFor('v')).toBe('select')
+  })
+
+  it('leaves native clipboard shortcuts available without an object selection', () => {
+    const clips = List<Clip>([{} as Clip])
+    const clipboard = editorActions({ clips })
+    for (const key of ['c', 'x', 'v']) {
+      expect(
+        keyboardAction({ key, metaKey: true } as KeyboardEvent, clipboard),
+      ).toBeUndefined()
+    }
+    expect(clipboard.find(({ id }) => id === 'paste')?.disabled).toBe(true)
+  })
+
+  it('lets people copy selected text even while objects are selected', () => {
+    const clips = List<Clip>([{} as Clip])
+    const state = initialEditor.set(
+      'tool',
+      initialEditor.tool.merge({
+        path: ['points', 'zones', 'matrix'],
+        selection: List([['points', 'zones', 'matrix']]),
+      }),
+    )
+    const clipboard = editorActions({ clips, state })
+    const shortcut = (key: string) =>
+      keyboardAction({ key, metaKey: true } as KeyboardEvent, clipboard)?.id
+    expect(['c', 'x', 'v'].map(shortcut)).toEqual(['copy', 'cut', 'paste'])
+    vi.stubGlobal('document', { getSelection: () => ({ isCollapsed: false }) })
+    try {
+      expect(['c', 'x', 'v'].map(shortcut)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ])
+      expect(clipboard.find(({ id }) => id === 'copy')?.disabled).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('labels the panel actions according to their visibility', () => {
+    const visible = editorActions({
+      layersVisible: true,
+      toggleDetails: vi.fn(),
+      detailsVisible: false,
+    })
+    expect(keyboardAction({ key: 'l' } as KeyboardEvent, visible)?.label).toBe(
+      'Hide layers',
+    )
+    expect(
+      keyboardAction({ key: 'L', shiftKey: true } as KeyboardEvent, visible)
+        ?.label,
+    ).toBe('Show details')
+  })
+
+  it('keeps native text field bindings while allowing Mod+Enter', () => {
+    class TextField {
+      closest() {
+        return this
+      }
+    }
+    vi.stubGlobal('Element', TextField)
+    try {
+      const target = new TextField() as unknown as EventTarget
+      expect(actionFor('a', { target, ctrlKey: true })).toBeUndefined()
+      expect(actionFor('Home', { target })).toBeUndefined()
+      expect(actionFor('Enter', { target, ctrlKey: true })).toBe('apply')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

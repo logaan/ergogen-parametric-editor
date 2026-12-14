@@ -26,7 +26,9 @@ import type { canvasHandlers } from './canvas'
 import type { Path } from '../models/tree'
 
 type Bound = Action & { run: () => void }
-export const workspaceShortcuts: Readonly<Record<Exclude<Workspace, 'keys'> | 'keyboard', string>> = {
+export const workspaceShortcuts: Readonly<
+  Record<Exclude<Workspace, 'keys'> | 'keyboard', string>
+> = {
   keyboard: 'K',
   points: 'P',
   outlines: 'O',
@@ -48,9 +50,13 @@ type Inputs = {
   setClips: Dispatch<SetStateAction<List<Clip>>>
   pages: Pick<
     ReturnType<typeof import('./navigation').navigation>,
-    'search' | 'help' | 'onNew'
+    'search' | 'help' | 'onHome' | 'onOpen'
   >
   toggleLayers: () => void
+  layersVisible?: boolean
+  toggleDetails?: () => void
+  detailsVisible?: boolean
+  onShowProperties?: () => void
   gridControls?: { toggleSnap: () => void; toggleControls: () => void }
   dirty: boolean
 }
@@ -65,12 +71,20 @@ function bind(group: string) {
   ): Bound => ({ id, label, shortcut, run, disabled, group })
 }
 
-function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<string>() }: Inputs) {
+function clipboardActions({
+  handlers,
+  clips,
+  setClips,
+  dirty,
+  hidden = Set<string>(),
+}: Inputs) {
   const { tool, config, board, path } = handlers.tools
   const { selection } = tool
   const action = bind('Selection')
   const unavailable =
-    !selection.size || dirty || ['keyboard', 'units', 'meta'].includes(String(path[0]))
+    !selection.size ||
+    dirty ||
+    ['keyboard', 'units', 'meta'].includes(String(path[0]))
   function all() {
     const paths = visibleHits(board, allItems(config, board, path), hidden)
     const points = path[0] === 'points' || !path.length
@@ -112,7 +126,16 @@ function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<strin
   }
   function paste() {
     const result = pasteMany(config, clips, board)
-    const keepKeys = !path.length && result.selection.every((p) => p[0] === 'keys' || (p[0] === 'points' && p[1] === 'zones' && p.length >= 3 && p[3] !== 'rows'))
+    const keepKeys =
+      !path.length &&
+      result.selection.every(
+        (p) =>
+          p[0] === 'keys' ||
+          (p[0] === 'points' &&
+            p[1] === 'zones' &&
+            p.length >= 3 &&
+            p[3] !== 'rows'),
+      )
     handlers.change(
       result.config,
       keepKeys ? [] : result.path,
@@ -130,7 +153,13 @@ function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<strin
       unavailable,
     ),
     action('cut', 'Cut selection', 'Mod+X', () => remove(true), unavailable),
-    action('paste', 'Paste in place', 'Mod+V', paste, clips.isEmpty() || dirty),
+    action(
+      'paste',
+      'Paste in place',
+      'Mod+V',
+      paste,
+      clips.isEmpty() || unavailable,
+    ),
     action(
       'delete',
       'Delete selection',
@@ -143,7 +172,11 @@ function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<strin
 
 function movementLabel(key: string, big: boolean, snap: boolean) {
   const direction = 'Move ' + key.slice(5).toLowerCase()
-  if (snap) return direction + (big ? ' to next major grid line' : ' to next minor grid line')
+  if (snap)
+    return (
+      direction +
+      (big ? ' to next major grid line' : ' to next minor grid line')
+    )
   return direction + (big ? ' 1 mm' : ' 0.1 mm')
 }
 
@@ -184,33 +217,47 @@ function gridActions({ gridControls }: Inputs) {
   const action = bind('Canvas')
   return [
     action('snap-grid', 'Toggle snap to grid', 'S', gridControls.toggleSnap),
-    action('grid-controls', 'Toggle grid controls', undefined, gridControls.toggleControls),
+    action(
+      'grid-controls',
+      'Toggle grid controls',
+      undefined,
+      gridControls.toggleControls,
+    ),
   ]
 }
 
-function configurationActions(handlers: Inputs['handlers']) {
+function configurationActions({ handlers, onShowProperties }: Inputs) {
   const mode = bind('Layers and configuration')
   const names = { ...workspaces, keyboard: 'Keyboard' }
   function activate(name: keyof typeof workspaceShortcuts) {
-    if (name !== 'units' && name !== 'meta') return handlers.tools.choose([name])
-    const focus = () => requestAnimationFrame(() => {
-      const section = document.getElementById('keyboard-' + name)
-      section?.focus({ preventScroll: true })
-      section?.scrollIntoView({ block: 'nearest' })
-    })
+    if (name !== 'units' && name !== 'meta')
+      return handlers.tools.choose([name])
+    const focus = () => {
+      onShowProperties?.()
+      requestAnimationFrame(() => {
+        const section = document.getElementById('keyboard-' + name)
+        section?.focus({ preventScroll: true })
+        section?.scrollIntoView({ block: 'nearest' })
+      })
+    }
     if (handlers.tools.path[0] === 'keyboard') focus()
     else handlers.selectLayers(List([keyboardPath]), keyboardPath, focus)
   }
-  return (Object.keys(workspaceShortcuts) as (keyof typeof workspaceShortcuts)[]).map(name =>
-    mode(name, 'Edit ' + names[name], workspaceShortcuts[name], () => activate(name)),
+  return (
+    Object.keys(workspaceShortcuts) as (keyof typeof workspaceShortcuts)[]
+  ).map((name) =>
+    mode(name, 'Edit ' + names[name], workspaceShortcuts[name], () =>
+      activate(name),
+    ),
   )
 }
 
-function workspaceActions({ handlers, points, shapes, pcb, activePath }: Inputs) {
+function workspaceActions(input: Inputs) {
+  const { handlers, points, shapes, pcb, activePath } = input
   const { config, board, tool, setTool, commit } = handlers.tools
   const path = activePath ?? handlers.tools.path
   const point = bind('Points')
-  const areas = configurationActions(handlers)
+  const areas = configurationActions(input)
   const hasZone = path[0] === 'points' && path.length >= 3
   const pointModes = pointActions.map((name) =>
     point(
@@ -295,6 +342,9 @@ function workspaceActions({ handlers, points, shapes, pcb, activePath }: Inputs)
 
 function generalActions({
   toggleLayers,
+  layersVisible,
+  toggleDetails,
+  detailsVisible,
   activePath,
   handlers,
   state,
@@ -325,10 +375,7 @@ function generalActions({
   return [
     help('search', 'Find an action', '/', pages.search),
     help('help', 'Keyboard shortcuts', '?', pages.help),
-    app('new', 'New board', 'N', pages.onNew),
-    app('open', 'Open configuration', 'Mod+O', () =>
-      document.querySelector<HTMLInputElement>('.open input')?.click(),
-    ),
+    app('home', 'Home', 'Home', pages.onHome),
     app(
       'save',
       'Download configuration',
@@ -358,7 +405,22 @@ function generalActions({
       const el = document.querySelector('.board-canvas')
       if (el) canvas.fit(el)
     }),
-    view('layers', 'Toggle layers', 'L', toggleLayers),
+    view(
+      'layers',
+      layersVisible ? 'Hide layers' : 'Show layers',
+      'L',
+      toggleLayers,
+    ),
+    ...(toggleDetails
+      ? [
+          view(
+            'details',
+            detailsVisible ? 'Hide details' : 'Show details',
+            'Shift+L',
+            toggleDetails,
+          ),
+        ]
+      : []),
     view('grid', 'Toggle grid', 'G', canvas.onGrid),
     view('zoom-in', 'Zoom in', '+', () => canvas.zoom(1.2)),
     view('zoom-out', 'Zoom out', '-', () => canvas.zoom(1 / 1.2)),
@@ -393,6 +455,12 @@ export function actionsFor(input: Inputs) {
 
     help: () => execute('help'),
     search: () => execute('search'),
+    open: bind('File')(
+      'open',
+      'Open configuration',
+      'Mod+O',
+      input.pages.onOpen,
+    ),
   }
 }
 
@@ -417,7 +485,15 @@ export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
     name !== 'Mod+Enter'
   )
     return
-  return actions.find((a) => a.shortcut === (aliases[name] ?? name))
+  const action = actions.find((a) => a.shortcut === (aliases[name] ?? name))
+  if (
+    action &&
+    ['copy', 'cut', 'paste'].includes(action.id) &&
+    (action.disabled ||
+      globalThis.document?.getSelection()?.isCollapsed === false)
+  )
+    return
+  return action
 }
 
 export function listen(
@@ -431,9 +507,15 @@ export function listen(
       event.preventDefault()
       return back()
     }
-    if (screen !== 'new') return
-    const action = keyboardAction(event, controller.actions)
-    if (action && ['open', 'search', 'help'].includes(action.id)) {
+    if (screen !== 'home') return
+    const action = keyboardAction(event, [
+      controller.open,
+      ...controller.actions,
+    ])
+    if (action?.id === 'open') {
+      event.preventDefault()
+      controller.open.run()
+    } else if (action && ['search', 'help'].includes(action.id)) {
       event.preventDefault()
       controller.execute(action.id)
     }
