@@ -141,9 +141,9 @@ function BoardPoint({
 function HelperPoint() {
   return (
     <>
-      <circle className="helper-target" r={4.25} />
-      <circle className="helper-mark" r={2} />
-      <path className="helper-mark" d="M-3.5 0h2.5m2 0h2.5M0 -3.5v2.5m0 2v2.5" />
+      <circle className="helper-target" r={2.75} />
+      <circle className="helper-mark" r={1.45} />
+      <path className="helper-mark" d="M-2.75 0h2m1.5 0h2M0 -2.75v2m0 1.5v2" />
     </>
   )
 }

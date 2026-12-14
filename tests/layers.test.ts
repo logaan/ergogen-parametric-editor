@@ -15,6 +15,7 @@ import {
   keyboardPath,
   layerNavigation,
   layerSelection,
+  pointPaintOrder,
   treeChoice,
   treeRows,
 } from '../src/models/layerTree'
@@ -75,6 +76,68 @@ async function layout(): Promise<Board> {
 }
 
 describe('Layers', () => {
+  it('paints the first zone, column and row last even when engine order differs', async () => {
+    const config = read(`
+points.zones:
+  first:
+    columns:
+      a.rows.lower: {}
+      b: {}
+    rows:
+      upper: {}
+      lower: {}
+  other: {}
+`)
+    const result = await generate(config.toJS())
+    const keys = List(result.keys).reverse()
+    const board = { ...initialEditor.current.board, keys }
+    const ordered = pointPaintOrder(config, board)
+    expect(ordered.map((key) => key.name).toArray()).toEqual([
+      'other',
+      'first_b_lower',
+      'first_b_upper',
+      'first_a_lower',
+      'first_a_upper',
+    ])
+    expect(board.keys).toBe(keys)
+  })
+
+  it('lists helper points as helpers and keeps mirrors with their source layers', async () => {
+    const board = await layout()
+    const keys = board.keys.map((key) => ({
+      ...key,
+      helper: key.zone === 'marker',
+    }))
+    const ordered = pointPaintOrder(source, { ...board, keys })
+    expect(ordered.map((key) => key.zone).toArray()).toEqual([
+      'marker',
+      'marker',
+      'matrix',
+      'matrix',
+      'matrix',
+      'matrix',
+    ])
+    const path = [
+      'points',
+      'zones',
+      'marker',
+      'columns',
+      'default',
+      'rows',
+      'default',
+    ]
+    const rows = treeRows(
+      source,
+      { ...board, keys },
+      List(),
+      ancestorIds(List([path])),
+    )
+    expect(
+      rows.find((row) => row.path.length === 7 && row.path[2] === 'marker')
+        ?.detail,
+    ).toBe('Helper')
+  })
+
   it('lists inherited and skipped keys in row order with a single layer for mirror counterparts', async () => {
     const board = await layout()
     const selection = List<Path>([top])

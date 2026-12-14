@@ -50,7 +50,10 @@ export function detailHandlers(
 function pointLabel(path: Path, selected?: Key) {
   if (path.at(-1) === 'mirror')
     return path.length > 2 ? 'Mirror · ' + path[2] : 'Mirror'
-  if (path.length === 7) return 'Key · ' + (selected?.name ?? path[6])
+  if (path.length === 7)
+    return (
+      (selected?.helper ? 'Helper · ' : 'Key · ') + (selected?.name ?? path[6])
+    )
   if (path.length === 5)
     return (path[3] === 'columns' ? 'Column · ' : 'Row · ') + path[4]
   return 'Zone · ' + path[2]

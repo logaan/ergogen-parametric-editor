@@ -1,5 +1,5 @@
 import { groups, items, workspaces, type Item, type Workspace } from './objects'
-import { List, OrderedSet, Set } from 'immutable'
+import { List, Map, OrderedSet, Set } from 'immutable'
 import { editableKeys, keyPath, type Board, type Config } from './design'
 import { depth, groupSelection } from './hierarchy'
 import { entries, write, type Path } from './tree'
@@ -175,6 +175,19 @@ function layers(config: Config, path: Path): Layer[] {
   })
 }
 
+export function pointPaintOrder(config: Config, board: Board) {
+  const effective = withInherited(config, board)
+  function descendants(parent: Path): string[] {
+    if (parent.length === 7) return [JSON.stringify(parent)]
+    return layers(effective, parent).flatMap(({ path }) => descendants(path))
+  }
+  const ids = descendants(['points'])
+  const order = Map(ids.map((id, index) => [id, index] as const))
+  return board.keys
+    .sortBy((key) => order.get(JSON.stringify(keyPath(key)), ids.length))
+    .reverse()
+}
+
 export function underscoreLayerIds(config: Config, board: Board) {
   const effective = withInherited(config, board)
   function visit(parent: Path): string[] {
@@ -196,6 +209,10 @@ export function treeRows(
   hidden = Set<string>(),
 ) {
   const marked = Set(selection.map((p) => JSON.stringify(p)))
+  const helpers = board.keys
+    .filter((key) => key.helper)
+    .map((key) => JSON.stringify(keyPath(key)))
+    .toSet()
   const active = selection.last()
   const effective = withInherited(config, board)
   function visit(children: Layer[], depth: number): TreeRow[] {
@@ -206,7 +223,7 @@ export function treeRows(
       const row = {
         path,
         label,
-        detail,
+        detail: helpers.has(id) ? 'Helper' : detail,
         depth,
         branch,
         expanded: branch && expanded.has(id),

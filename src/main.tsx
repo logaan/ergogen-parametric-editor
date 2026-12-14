@@ -10,7 +10,7 @@ import type { Clip } from './models/clipboard'
 import { initialCommands, commandHandlers } from './controllers/commands'
 import { actionsFor, listen } from './controllers/actions'
 import { Commands } from './view/Commands'
-import { useState, useEffect, useLayoutEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import './studio.css'
 import {
@@ -53,6 +53,7 @@ import {
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree, openTree } from './controllers/layerTree'
+import { pointPaintOrder } from './models/layerTree'
 import { initialGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
@@ -132,7 +133,11 @@ function App() {
     showCrumbs,
     yamlDirty,
   } = editorDisplay(state, !!session.proceed)
-  const { board, name } = state.current
+  const { board, name, config } = state.current
+  const orderedKeys = useMemo(
+    () => pointPaintOrder(config, board),
+    [config, board],
+  )
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
   const { tool } = handlers.tools
@@ -266,6 +271,7 @@ function App() {
               <Breadcrumbs tool={state.tool} handlers={hierarchy} />
             ) : null
           }
+          orderedKeys={orderedKeys}
           toolActive={!!tool.action}
           hidden={tree.hidden}
           scene={<Scene {...scene} />}
