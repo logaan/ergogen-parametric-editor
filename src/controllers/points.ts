@@ -5,6 +5,7 @@ import {
   pointSelectionTransform, referenceKeys, rotation, type PointAction, type PointChange,
   type PointDrag, type PointHandle,
 } from '../models/points'
+import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
 import type { Vector } from '../models/transform'
 import type { ToolProps } from './tools'
 
@@ -20,6 +21,14 @@ function pointer(event: PointerEvent<SVGElement>) {
 }
 
 const difference = (start: Vector, end: Vector) => ({ x: end.x - start.x, y: end.y - start.y })
+
+export function pointDragEnd(drag: PointDrag, position: Vector, settings?: SnapGrid): Vector {
+  if (drag.kind !== 'move') return position
+  const delta = difference(drag.start, position)
+  if (Math.hypot(delta.x, delta.y) * drag.scale < 2) return drag.start
+  const shift = snapDelta(drag.pivot, delta, settings)
+  return { x: drag.start.x + shift.x, y: drag.start.y + shift.y }
+}
 
 function fieldDelta(drag: PointDrag, angle: number) {
   if (drag.kind === 'splay') return dragSpin(drag)
@@ -39,7 +48,7 @@ function dragCommit({ config, board, path, tool }: ToolProps, drag: PointDrag): 
 }
 
 export function pointsHandlers(props: ToolProps) {
-  const { config, board, path, tool, setTool, commit } = props
+  const { config, board, path, tool, setTool, commit, settings } = props
   const action = pointAction(tool.action)
   const drag = tool.drag as PointDrag | undefined
   const group = pointGroup(path)
@@ -67,10 +76,10 @@ export function pointsHandlers(props: ToolProps) {
 
   function place(position: Vector, name: string | undefined) {
     if (action === 'zone' || action === 'point')
-      return createPointZone(config, board, position, action === 'point')
+      return createPointZone(config, board, snapPoint(position, settings), action === 'point')
     if (action === 'anchor' && group.zone) {
       const key = name && referenceKeys(config, board, group.zone).find(key => key.name === name)
-      return placeAnchor(config, board, group.zone, position, key || undefined)
+      return placeAnchor(config, board, group.zone, snapPoint(position, settings), key || undefined)
     }
   }
 
@@ -92,15 +101,20 @@ export function pointsHandlers(props: ToolProps) {
     const position = pointer(event)?.position
     if (!position) return
     event.stopPropagation()
-    setTool(tool.set('drag', { ...drag, end: position }))
+    setTool(tool.set('drag', { ...drag, end: pointDragEnd(drag, position, settings) }))
   }
 
   function onPointerUp(event: PointerEvent<SVGElement>) {
     if (drag?.pointerId !== event.pointerId) return
     event.stopPropagation()
-    const end = pointer(event)?.position ?? drag.end
-    const distance = difference(drag.start, end)
+    const position = pointer(event)?.position
+    const end = position ? pointDragEnd(drag, position, settings) : drag.end
+    const distance = difference(drag.start, position ?? end)
     if (Math.hypot(distance.x, distance.y) * drag.scale < 2 && action !== 'mirror') {
+      setTool(tool.set('drag', undefined))
+      return
+    }
+    if (drag.kind === 'move' && Math.hypot(end.x - drag.start.x, end.y - drag.start.y) < 1e-8) {
       setTool(tool.set('drag', undefined))
       return
     }

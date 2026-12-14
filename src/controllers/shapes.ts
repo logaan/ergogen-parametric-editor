@@ -1,12 +1,18 @@
 import { List } from 'immutable'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import {
+  add,
   appendPolygon,
+  multiply,
+  place,
   samePath,
   shapeDrag,
+  subtract,
   type Handle,
   type ShapeDrag,
 } from '../models/shapes'
+import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
+import { caseGuides } from '../models/shapesCase'
 import { editSelectedShapes } from '../models/shapesBulk'
 import { unique } from '../models/tree'
 import type { Vector } from '../models/transform'
@@ -65,6 +71,35 @@ function clickedShape(
   return geometry && { ...drag, kind: 'outline', part, geometry }
 }
 
+function shapeAnchor(drag: ShapeDrag) {
+  if (drag.kind === 'case') return caseGuides(drag.part).center
+  const { geometry, part } = drag
+  const vertex =
+    drag.handle === 'vertex' ? geometry.vertices[drag.vertex] : undefined
+  return vertex
+    ? place(vertex, geometry.pose, part.scale)
+    : multiply(geometry.pose, part.scale)
+}
+
+export function shapeDragEnd(
+  drag: ShapeDrag,
+  position: Vector,
+  settings?: SnapGrid,
+): Vector {
+  if (drag.handle !== 'move' && drag.handle !== 'vertex') return position
+  return add(
+    drag.start,
+    snapDelta(shapeAnchor(drag), subtract(position, drag.start), settings),
+  )
+}
+
+function movedPointer(event: PointerEvent<SVGGElement>, drag: ShapeDrag) {
+  return (
+    Math.hypot(event.clientX - drag.screen.x, event.clientY - drag.screen.y) >=
+    2
+  )
+}
+
 function cleared(tool: Tool) {
   return tool.merge({
     action: '',
@@ -75,7 +110,7 @@ function cleared(tool: Tool) {
 }
 
 export function shapeHandlers(props: ToolProps) {
-  const { config, path, tool, setTool, choose, commit } = props
+  const { config, path, tool, setTool, choose, commit, settings } = props
 
   function onDraw() {
     const name =
@@ -114,9 +149,10 @@ export function shapeHandlers(props: ToolProps) {
     const target = event.target as SVGElement
     if (target.dataset.closePolygon && tool.vertices.size >= 3)
       return onFinish()
-    const point = event.shiftKey
-      ? { x: Math.round(position.x), y: Math.round(position.y) }
-      : position
+    const point =
+      event.shiftKey && !settings?.grid.snap
+        ? { x: Math.round(position.x), y: Math.round(position.y) }
+        : snapPoint(position, settings)
     const last = tool.vertices.last()
     if (last && Math.hypot(last.x - point.x, last.y - point.y) < 0.005) return
     setTool(tool.merge({ vertices: tool.vertices.push(point), error: '' }))
@@ -157,21 +193,26 @@ export function shapeHandlers(props: ToolProps) {
     if (!drag || drag.pointer !== event.pointerId) return
     event.stopPropagation()
     const end = location(event)
-    if (end) setTool(tool.set('drag', { ...drag, end }))
+    if (end)
+      setTool(
+        tool.set('drag', {
+          ...drag,
+          end: movedPointer(event, drag)
+            ? shapeDragEnd(drag, end, settings)
+            : drag.start,
+        }),
+      )
   }
 
   function onPointerUp(event: PointerEvent<SVGGElement>) {
     const drag = shapeDrag(tool.drag)
     if (!drag || drag.pointer !== event.pointerId) return
     event.stopPropagation()
-    const moved =
-      Math.hypot(
-        event.clientX - drag.screen.x,
-        event.clientY - drag.screen.y,
-      ) >= 2
-    const end = location(event)
+    const position = location(event)
     setTool(tool.set('drag', undefined))
-    if (!moved || !end) return
+    if (!position || !movedPointer(event, drag)) return
+    const end = shapeDragEnd(drag, position, settings)
+    if (Math.hypot(end.x - drag.start.x, end.y - drag.start.y) < 1e-8) return
     try {
       commit(
         editSelectedShapes(

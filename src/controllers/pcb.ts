@@ -4,12 +4,13 @@ import {
   editFootprint, groupPath, isFootprintPath, pcbGroupChanges,
   placeFootprint, placeFootprintAction, type PcbFootprint, type PcbPose,
 } from '../models/pcb'
+import { snapDelta, snapPoint, type SnapGrid } from '../models/grid'
 import { focused } from '../models/selection'
 import { type Vector } from '../models/transform'
 import type { Path, ToolProps } from './tools'
 
 type PcbPointerEvent = PointerEvent<SVGGElement>
-type PcbDrag = Readonly<{
+export type PcbDrag = Readonly<{
   mode: 'move' | 'rotate'
   footprint: PcbFootprint
   path: Path
@@ -39,11 +40,11 @@ function angularChange(center: Vector, start: Vector, end: Vector) {
   return ((to - from) * 180 / Math.PI + 540) % 360 - 180
 }
 
-function dragChange(drag: PcbDrag, point: Vector): OrderedMap<string, PcbPose> | undefined {
+export function pcbDragChange(drag: PcbDrag, point: Vector, settings?: SnapGrid): OrderedMap<string, PcbPose> | undefined {
   const x = point.x - drag.start.x
   const y = point.y - drag.start.y
   if (Math.hypot(x, y) * drag.scale < 3) return
-  const delta = drag.mode === 'move' ? { x, y, r: 0 } : { x: 0, y: 0, r: angularChange(drag.footprint, drag.start, point) }
+  const delta = drag.mode === 'move' ? { ...snapDelta(drag.footprint, { x, y }, settings), r: 0 } : { x: 0, y: 0, r: angularChange(drag.footprint, drag.start, point) }
   return pcbGroupChanges(drag.group, drag.footprint, delta)
 }
 
@@ -66,7 +67,7 @@ export function canPlaceFootprint(config: ToolProps['config'], path: Path) {
   return typeof where.get('ref') === 'string' && (asym === undefined || asym === 'source')
 }
 
-export function pcbHandlers({ config, board, path, tool, setTool, commit, choose }: ToolProps) {
+export function pcbHandlers({ config, board, path, tool, setTool, commit, choose, settings }: ToolProps) {
   const name = String(path[1])
   const pcb = board.pcb.find(candidate => candidate.name === name)
   const selectedGroup = isFootprintPath(path) ? path.slice(0, 4) : undefined
@@ -97,7 +98,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     const target = tool.path
     if (!canPlaceFootprint(config, target)) return
     setTool(tool.merge({ action: '', error: '' }))
-    commit(placeFootprint(config, target, point), target)
+    commit(placeFootprint(config, target, snapPoint(point, settings)), target)
   }
 
   function footprintsFor(primary: PcbFootprint, primaryPath: Path) {
@@ -148,7 +149,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     event.stopPropagation()
     const origin = pointer(event)
     if (!origin) return
-    setTool(tool.set('drag', { ...drag, preview: dragChange(drag, origin.point) }))
+    setTool(tool.set('drag', { ...drag, preview: pcbDragChange(drag, origin.point, settings) }))
   }
 
   function onPointerUp(event: PcbPointerEvent) {
@@ -157,7 +158,7 @@ export function pcbHandlers({ config, board, path, tool, setTool, commit, choose
     event.stopPropagation()
     setTool(tool.merge({ action: '', drag: undefined }))
     const target = pointer(event)
-    const delta = target && dragChange(drag, target.point)
+    const delta = target && pcbDragChange(drag, target.point, settings)
     if (delta) updateGroups(delta, drag.path)
   }
 
