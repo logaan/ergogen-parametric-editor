@@ -18,7 +18,7 @@ import {
   type Change,
   type Workspace,
 } from '../models/objects'
-import { layoutOrigin, onlyColumnRow } from '../models/points'
+import { bindingSides, layoutOrigin, onlyColumnRow } from '../models/points'
 import { isKeyDefaults, type Path } from '../models/tree'
 import { preprocessingHandlers } from './preprocessProperties'
 import type { ToolProps } from './tools'
@@ -98,6 +98,13 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     },
     mirrorReference(event: ChangeEvent<HTMLSelectElement>) {
       edit([...path, 'mirror'], { ref: event.currentTarget.value, distance: 20 })
+    },
+    bindingSide(event: ChangeEvent<HTMLInputElement>) {
+      const field = target(event)
+      const index = Number(event.currentTarget.dataset.side)
+      const sides = bindingSides(source.getIn(field) ?? 0)
+      const raw = event.currentTarget.value
+      edit(field, sides.set(index, raw === '' ? -1 : scalar(raw, sides.get(index), field)))
     },
     originValue(event: ChangeEvent<HTMLInputElement>) {
       const field = target(event)

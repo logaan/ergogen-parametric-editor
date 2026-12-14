@@ -170,6 +170,19 @@ export function columnRows(config: Config, path: Path) {
   }).toList()
 }
 
+export function layoutRows(config: Config, path: Path) {
+  const columns = entries(config.getIn([...path, 'columns']))
+  const groups = path.length === 5 ? [path] : columns.map(([name]) => [...path, 'columns', name])
+  return List(groups).flatMap(group => columnRows(config, group))
+}
+
+export function bindingSides(raw: unknown) {
+  if (!List.isList(raw)) return List([raw, raw, raw, raw])
+  if (raw.size !== 2) return raw
+  const [x, y] = raw
+  return List([y, x, y, x])
+}
+
 export function onlyColumnRow(config: Config, path: Path, row: string) {
   const skipped = write(config, [...path, 'key', 'skip'], true)
   return columnRows(skipped, path).reduce((next, member) => {

@@ -316,12 +316,20 @@ function BoardTree({
 }
 
 export function LayerTree({ boards, onAdd, onClose }: Props) {
+  const construction = boards.find(board => board.active)?.handlers.construction
+  const action = construction?.show ? 'Show' : 'Hide'
   const close = boards.size > 1 ? onClose : undefined
   return (
     <aside className="layer-tree" aria-label="Layers">
       <div className="layer-tree-heading">
         <Layers3 aria-hidden="true" />
         <h2 id="layer-tree-title">Layers</h2>
+        {construction && (
+          <button className="construction-toggle" type="button" onClick={construction.toggle}
+            title={`${action} all outlines starting with _ on the active keyboard (Enter or Space)`}>
+            {action} construction
+          </button>
+        )}
       </div>
       <div className="layer-tree-scroll">
         {boards.map((board) => (

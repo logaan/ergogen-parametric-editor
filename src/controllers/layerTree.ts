@@ -19,7 +19,7 @@ import {
 } from '../models/layerTree'
 import type { Board, Config } from '../models/design'
 import { ascend } from '../models/hierarchy'
-import type { Path } from '../models/tree'
+import { entries, type Path } from '../models/tree'
 import {
   isHidden,
   oppositeVisibility,
@@ -317,6 +317,10 @@ export function treeHandlers(
   const targets = selection.isEmpty()
     ? current.lastHidden.intersect(current.hidden)
     : Set(selection.map((path) => JSON.stringify(path)))
+  const construction = Set(entries(config.get('outlines'))
+    .filter(([name]) => String(name).startsWith('_'))
+    .map(([name]) => JSON.stringify(['outlines', name])))
+  const showConstruction = construction.isSubset(current.hidden)
   const status = targetVisibility(targets)
   const visibility = targets.isEmpty()
     ? undefined
@@ -343,6 +347,10 @@ export function treeHandlers(
     keyDown,
     onFocus,
     visibilityKey,
+    construction: construction.isEmpty() ? undefined : {
+      show: showConstruction,
+      toggle: () => applyVisibility(construction, showConstruction ? 'visible' : 'hidden', false),
+    },
     faded: current.faded,
     outlined: current.outlined,
     drawer: current.drawer,

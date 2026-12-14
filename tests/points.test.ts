@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/pointsEngine'
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
-  anchorPose, changeColumnField, columnRows, onlyColumnRow, createColumn, createKey, createPointZone, createRow, groupTransform,
+  anchorPose, bindingSides, changeColumnField, columnRows, onlyColumnRow, createColumn, createKey, createPointZone, createRow, groupTransform,
   mirrorAt, placeAnchor, pointMetadata, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys, mirrorKeys,
 } from '../src/models/points'
@@ -57,6 +57,12 @@ describe('stock points edits', () => {
     const point = edited.keys.find(key => key.name === 'point1')!
     expect(point.x).toBeCloseTo(70, 3)
     expect(point.y).toBeCloseTo(30, 3)
+  })
+
+  it('expands binding margins in Ergogen top, right, bottom, left order', () => {
+    expect(bindingSides(3).toArray()).toEqual([3, 3, 3, 3])
+    expect(bindingSides(List(['1cx', '2cy'])).toArray()).toEqual(['2cy', '1cx', '2cy', '1cx'])
+    expect(bindingSides(List([1, 2, 3, 4])).toArray()).toEqual([1, 2, 3, 4])
   })
 
   it('creates a named matrix at the origin with parametric row padding', async () => {

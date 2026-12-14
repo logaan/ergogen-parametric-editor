@@ -379,6 +379,21 @@ points:
 })
 
 describe('Layer visibility', () => {
+  it('toggles construction outlines without touching normal outlines or helper points', () => {
+    const config = read('points.zones._guide: {}\noutlines: {_circle: [], _base: [], plate: []}')
+    const state = initialEditor.set('current', { ...initialEditor.current, config })
+    const editor = editorHandlers(state, () => {}, () => {})
+    let tree = initialTree
+    const handlers = () => treeHandlers(editor, tree, next => {
+      tree = typeof next === 'function' ? next(tree) : next
+    })
+    handlers().construction!.toggle()
+    expect(tree.hidden).toEqual(Set(['_circle', '_base'].map(name => JSON.stringify(['outlines', name]))))
+    expect(handlers().construction!.show).toBe(true)
+    handlers().construction!.toggle()
+    expect(tree.hidden.isEmpty()).toBe(true)
+  })
+
   it('hides underscore-prefixed outlines in A. Dux without hiding outlines that reference them', () => {
     const config = read(templates.get('A. Dux')!)
     const { board } = initialEditor.current

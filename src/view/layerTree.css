@@ -317,3 +317,15 @@
   background: #edddcf;
   color: #8e3012;
 }
+
+.construction-toggle {
+  margin-left: auto;
+  color: #833515;
+  padding: 4px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+
+.construction-toggle:hover {
+  background: #ffebe0;
+}

@@ -464,3 +464,37 @@
 .properties .convert.shape-mode {
   width: 100px;
 }
+
+.binding-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)) 22px;
+  align-items: center;
+  gap: 3px;
+  margin-block: 4px;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.properties .binding-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px;
+  font-size: 11px;
+}
+
+.layout-table > summary {
+  color: #833515;
+}
+
+.layout-table > summary::before {
+  content: '›';
+  font-size: 17px;
+}
+
+.layout-table[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.layout-table + .property-group {
+  margin-top: 10px;
+}

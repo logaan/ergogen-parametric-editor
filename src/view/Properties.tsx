@@ -3,7 +3,7 @@ import { Copy, ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { footprintFlags, controllerPins, conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
-import { columnRows, layoutOrigin, mirrorKeys } from '../models/points'
+import { bindingSides, layoutRows, columnRows, layoutOrigin, mirrorKeys } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
 import { DefinitionForm, Preprocessing, PreprocessReferences, StockUnits } from './Preprocessing'
@@ -508,8 +508,7 @@ function LayoutDefaults(props: Props & { geometry?: boolean }) {
 function Wiring({ path, config, handlers }: Props) {
   const columns = entries(config.getIn([...path, 'columns']))
   const rows = entries(config.getIn([...path, 'rows']))
-  const groups = path.length === 5 ? [path] : columns.map(([name]) => [...path, 'columns', name])
-  const keys = groups.flatMap(group => columnRows(config, group).toArray())
+  const keys = layoutRows(config, path)
   function input(parent: Path, name: string, mirror = false) {
     const field = [...parent, ...(mirror ? ['mirror'] : []), name]
     const label = [...parent.slice(2), ...(mirror ? ['mirror'] : []), name].join(' ')
@@ -523,7 +522,7 @@ function Wiring({ path, config, handlers }: Props) {
     </div>
   }
   return (
-    <details className="branch">
+    <details className="branch layout-table">
       <summary title="Assign nets for this layout and its mirrored keys"><b>Wiring</b> · row, column and key nets</summary>
       <div className="wiring-row"><span>Defaults</span><span>Net</span><span>Mirror</span></div>
       {net([...path, 'key'], 'Column', 'column_net')}
@@ -538,10 +537,40 @@ function Wiring({ path, config, handlers }: Props) {
       })}
       {path.length === 3 && !!rows.length && <div className="wiring-row"><span>Row</span><span>Net</span><span>Mirror</span></div>}
       {path.length === 3 && rows.map(([row]) => net([...path, 'rows', row], String(row), 'row_net'))}
-      {!!keys.length && <div className="wiring-row"><span>Key</span><span>Column net</span><span>Key net</span></div>}
+      {!keys.isEmpty() && <div className="wiring-row"><span>Key</span><span>Column net</span><span>Key net</span></div>}
       {keys.map(row => <div key={encode(row.path)} className="wiring-row">
         <span>{row.path[4]} / {row.label}</span>{input(row.path, 'column_net')}{input(row.path, 'key_net')}
       </div>)}
+    </details>
+  )
+}
+
+function Bindings({ config, path, handlers }: Props) {
+  const keys = layoutRows(config, path).filter(row => !row.skipped)
+  if (keys.isEmpty()) return null
+  const names = ['Top', 'Right', 'Bottom', 'Left']
+  return (
+    <details className="branch layout-table">
+      <summary title="Set per-key bind margins in millimeters or unit expressions"><b>Binding margins</b> · per key</summary>
+      <p>Editing a key starts its other margins at zero. Clear a side for auto binding.</p>
+      <div className="binding-row"><span>Key</span>{names.map(name => <span key={name}>{name}</span>)}</div>
+      {keys.map(row => {
+        const field = [...row.path, 'bind']
+        const key = row.path[4] + ' / ' + row.label
+        const sides = bindingSides(config.getIn(field))
+        return <div key={encode(field)} className="binding-row">
+          <span>{key}</span>
+          {names.map((side, index) => {
+            const value = sides.get(index)
+            const label = key + ' ' + side.toLowerCase() + ' margin'
+            return <input key={side} aria-label={label} title={label + ' in mm or units. Clear for auto binding.'}
+              placeholder={value === -1 ? 'Auto' : '–'} value={value === -1 ? '' : String(value ?? '')}
+              data-side={index} data-path={encode(field)} onChange={handlers.bindingSide} />
+          })}
+          <button type="button" className="remove-field" disabled={!config.hasIn(field)}
+            title={'Remove binding overrides for ' + key} data-path={encode(field)} onClick={handlers.remove}><X /></button>
+        </div>
+      })}
     </details>
   )
 }
@@ -605,8 +634,9 @@ function PointContents(props: Props) {
   const layout = hasLayoutDefaults(path)
   return (
     <>
-      {layout && <LayoutDefaults {...props} />}
       {layout && <Wiring {...props} />}
+      {layout && <Bindings {...props} />}
+      {layout && <LayoutDefaults {...props} />}
       {layout && path.length === 5 && <ColumnRows {...props} />}
       {(path.length === 1 || (layout && path.length === 3)) && <MirrorReference {...props} />}
       <Fields {...props} field={path} />
