@@ -55,24 +55,13 @@ main {
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  background: #fdfcf9;
-  border-left: 1px solid #deded9;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
   font-size: 12px;
 }
-.properties-head,
 .property-scroll,
 .apply-properties {
   padding: 14px 16px;
-}
-.properties-head {
-  border-bottom: 1px solid #e4e2dc;
-}
-.properties-head strong {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
 }
 .property-scroll {
   min-height: 0;
@@ -231,12 +220,6 @@ main {
 }
 .board-canvas[data-mode='pan'] :is(.overlay, .canvas-scene) * {
   pointer-events: none !important;
-}
-@media (max-height: 660px) and (min-width: 701px) {
-  .inspector {
-    overflow: auto;
-    grid-template-rows: auto minmax(340px, 1fr);
-  }
 }
 .crumbs {
   display: flex;

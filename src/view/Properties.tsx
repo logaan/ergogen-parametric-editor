@@ -1,13 +1,5 @@
 import { List, OrderedMap } from 'immutable'
-import {
-  ArrowDown,
-  ArrowUp,
-  Plus,
-  Trash2,
-  X,
-  Check,
-  Settings2,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, missing, options } from '../models/fields'
@@ -322,44 +314,97 @@ function Contents(props: Props) {
   return <Fields {...props} field={path} />
 }
 
-export function Properties(props: Props & { error: string; busy: boolean }) {
-  const { board, path, config, tool, error, handlers, busy } = props
+const geometryFields = new Set([
+  'adjust',
+  'anchor',
+  'asym',
+  'bevel',
+  'bound',
+  'corner',
+  'extrude',
+  'expand',
+  'fillet',
+  'joints',
+  'origin',
+  'points',
+  'radius',
+  'rotate',
+  'scale',
+  'shift',
+  'size',
+  'where',
+])
+
+function ObjectGeometry(props: Props) {
+  const { config, path } = props
+  const fields = entries(config.getIn(path)).filter(([key]) =>
+    geometryFields.has(String(key)),
+  )
+  if (!fields.length)
+    return (
+      <p className="details-empty">
+        Select a part or footprint to edit its geometry. Add geometry fields in
+        Properties.
+      </p>
+    )
+  return fields.map(([key]) => (
+    <Field {...props} key={key} field={[...path, key]} />
+  ))
+}
+
+export function Properties(
+  props: Props & { error: string; busy: boolean; geometry?: boolean },
+) {
+  const { board, path, config, tool, error, busy, geometry } = props
   const source = editable(tool.edits ?? config, path)
   const keyboard = path[0] === 'keyboard'
+  const values = { ...props, config: source }
   return (
-    <aside className="properties" aria-label="Properties" inert={busy}>
-      <div className="properties-head">
-        <strong>
-          <Settings2 />
-          Properties
-        </strong>
-      </div>
+    <div className="properties" inert={busy}>
       <div className="property-scroll" key={encode(path)}>
-        {!keyboard && <ObjectActions {...props} />}
-        <Contents {...props} config={source} />
+        {!keyboard && !geometry && <ObjectActions {...props} />}
+        {geometry ? <ObjectGeometry {...values} /> : <Contents {...values} />}
         <datalist id="references">
           {board.keys.map((key) => (
             <option key={key.name} value={key.name} />
           ))}
         </datalist>
       </div>
-      <div className="apply-properties">
-        {(tool.error || error) && <p role="alert">{tool.error || error}</p>}
-        <button
-          disabled={!tool.edits && !error && !tool.error}
-          title="Reset unapplied property changes"
-          onClick={handlers.reset}
-        >
-          Reset
-        </button>
-        <button
-          disabled={!tool.edits}
-          title="Apply changes (Mod+Enter)"
-          onClick={handlers.apply}
-        >
-          Apply changes
-        </button>
-      </div>
-    </aside>
+      <PropertyActions
+        error={tool.error || error}
+        dirty={!!tool.edits}
+        handlers={props.handlers}
+      />
+    </div>
+  )
+}
+
+function PropertyActions({
+  error,
+  dirty,
+  handlers,
+}: {
+  error: string
+  dirty: boolean
+  handlers: PropertyHandlers
+}) {
+  return (
+    <div className="apply-properties">
+      {error && <p role="alert">{error}</p>}
+      <button
+        disabled={!dirty && !error}
+        title="Reset unapplied property changes"
+        onClick={handlers.reset}
+      >
+        Reset
+      </button>
+      <button
+        disabled={!dirty}
+        title="Apply changes (Mod+Enter)"
+        onClick={handlers.apply}
+      >
+        Apply changes
+      </button>
+    </div>
   )
 }
