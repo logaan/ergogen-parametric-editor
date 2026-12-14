@@ -38,6 +38,7 @@ import { Modes, WorkspaceTools, Overlay } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
+import { selectionAxes } from './models/axes'
 import type { Path } from './models/tree'
 
 function editorDisplay(state: Editor, confirming: boolean) {
@@ -197,6 +198,9 @@ function App() {
           focus={tools.tool.focus}
           selection={tools.tool.selection}
           area={area}
+          gridAngle={
+            selectionAxes(board, tools.tool.selection, tools.tool.instance).r
+          }
           board={board}
           selected={selected}
           viewport={viewport}

@@ -9,7 +9,13 @@ import {
 } from 'lucide-react'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
 import { editableKeys, type Board, type Key } from '../models/design'
-import { corners, keysFrame, padFrame, viewFrame } from '../models/transform'
+import {
+  corners,
+  keysFrame,
+  padFrame,
+  viewFrame,
+  type Frame,
+} from '../models/transform'
 import { inside } from '../models/hierarchy'
 import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
@@ -22,6 +28,7 @@ type Props = Readonly<{
   focus?: Path
   selection: List<Path>
   area?: string | number
+  gridAngle: number
   children?: React.ReactNode
   board: Board
   selected: Key | undefined
@@ -134,7 +141,7 @@ function CanvasTools({
   board,
   viewport,
   handlers,
-}: Omit<Props, 'selected' | 'selection'>) {
+}: Pick<Props, 'board' | 'viewport' | 'handlers'>) {
   const outline = board.outlines.has(viewport.outline)
     ? viewport.outline
     : board.outlines.keySeq().first()
@@ -254,7 +261,10 @@ function BoardKeys({
   selected,
   viewport,
   area,
-}: Omit<Props, 'handlers'>) {
+}: Pick<
+  Props,
+  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport'
+>) {
   const drag = viewport.drag
   const preview = drag && drag.kind !== 'pan' ? drag.preview : undefined
   const pivot = keysFrame(selectedKeys(board, selection))
@@ -298,11 +308,45 @@ function BoardKeys({
   )
 }
 
+function BoardGrid({
+  frame,
+  angle,
+  zoom,
+}: Readonly<{ frame: Frame; angle: number; zoom: number }>) {
+  const interval = 5
+  const reach = Math.max(frame.width, frame.height) * 32
+  return (
+    <g className="board-grid" aria-hidden="true">
+      <defs>
+        <pattern
+          id="board-grid-dots"
+          patternUnits="userSpaceOnUse"
+          x={-interval / 2}
+          y={-interval / 2}
+          width={interval}
+          height={interval}
+          patternTransform={`rotate(${-angle})`}
+        >
+          <circle cx={interval / 2} cy={interval / 2} r={0.19 / zoom} />
+        </pattern>
+      </defs>
+      <rect
+        x={frame.x - reach}
+        y={-frame.y - reach}
+        width={reach * 2}
+        height={reach * 2}
+        fill="url(#board-grid-dots)"
+      />
+    </g>
+  )
+}
+
 export function Canvas({
   focus,
   capture,
   selection,
   area,
+  gridAngle,
   children,
   board,
   selected,
@@ -348,6 +392,9 @@ export function Canvas({
             <stop offset="1" stopColor="#f3f0ea" />
           </linearGradient>
         </defs>
+        {viewport.grid && (
+          <BoardGrid frame={frame} angle={gridAngle} zoom={viewport.zoom} />
+        )}
         <Outline board={board} viewport={viewport} />
         <BoardKeys
           focus={focus}

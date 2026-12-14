@@ -306,12 +306,19 @@ export function canvasHandlers(
     setViewport((state) => state.set('outline', outline))
   }
 
+  function freezeFrame() {
+    setViewport((state) =>
+      state.frame ? state : state.set('frame', padFrame(keysFrame(board.keys))),
+    )
+  }
+
   return {
     mode: (mode: 'select' | 'pan') =>
       setViewport((state) => state.set('mode', mode)),
     zoom: (factor: number) =>
       setViewport((state) => zoomViewport(state, board, factor)),
     fit,
+    freezeFrame,
     wheelRef,
     onPointerDown,
     onPointerMove,

@@ -9,10 +9,12 @@
   color: #494843;
 }
 
-.board-canvas[data-grid='true'] {
-  background-image: radial-gradient(circle, #d3d2cc 0.65px, transparent 0.9px);
-  background-position: center;
-  background-size: 16px 16px;
+.board-grid {
+  pointer-events: none;
+}
+
+.board-grid circle {
+  fill: #d3d2cc;
 }
 
 .board-drawing {
