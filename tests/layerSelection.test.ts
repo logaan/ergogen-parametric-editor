@@ -1,0 +1,159 @@
+import { List, OrderedMap } from 'immutable'
+import { describe, expect, it } from 'vitest'
+import { editorHandlers, initialEditor } from '../src/controllers/editor'
+import { generate } from '../src/controllers/engine'
+import { keyPath, read, type Board, type Config } from '../src/models/design'
+import { pointSelectionKeys } from '../src/models/points'
+import { write, type Path } from '../src/models/tree'
+
+const config = read(`
+points:
+  mirror: 60
+  zones:
+    matrix:
+      columns:
+        left:
+        right:
+      rows:
+        home:
+        top:
+    thumb.anchor.shift: [40, -20]
+`)
+
+async function render(source: Config): Promise<Board> {
+  const result = await generate(source.toJS())
+  return {
+    ...result,
+    keys: List(result.keys),
+    outlines: OrderedMap(result.outlines),
+    anchors: OrderedMap(result.anchors),
+    mirrors: OrderedMap(result.mirrors),
+    rotations: OrderedMap(result.rotations),
+    units: OrderedMap(result.units),
+  }
+}
+
+const board = await render(config)
+const home = keyPath(board.keys.find(key => key.name === 'matrix_left_home')!)
+const row = ['points', 'zones', 'matrix', 'rows', 'home']
+const thumb = keyPath(board.keys.find(key => key.name === 'thumb')!)
+
+function editor(source = config, layout = board) {
+  const original = { name: 'Layers fixture', config: source, board: layout }
+  let state = initialEditor.merge({ current: original, pending: null, selected: '' })
+  return {
+    get state() { return state },
+    get handlers() {
+      return editorHandlers(state, update => {
+        state = typeof update === 'function' ? update(state) : update
+      }, () => {})
+    },
+    select(...paths: Path[]) { this.handlers.selectLayers(List(paths)) },
+    replace(snapshot: { config: Config, board: Board }) {
+      state = state.merge({ current: { ...original, ...snapshot }, pending: null, past: List([original]) })
+    },
+  }
+}
+
+describe('Layers selection', () => {
+  it('opens a generated point directly and can write its first override', async () => {
+    const app = editor()
+    expect(config.hasIn(home)).toBe(false)
+    app.select(home)
+    expect(app.state.tool.path).toEqual(home)
+    expect(app.state.tool.focus).toEqual(home.slice(0, 5))
+    expect(app.state.selected).toBe('matrix_left_home')
+    app.handlers.tools.commit(write(config, [...home, 'width'], 16), home)
+    const modified = await render(app.state.pending!.config)
+    expect(modified.keys.find(key => key.name === 'matrix_left_home')?.width).toBe(16)
+  })
+
+  it('preserves selection when switching Layers-selected points back to Keys', () => {
+    const app = editor()
+    app.select(home, thumb)
+    expect(app.state.tool.focus).toEqual(['points'])
+    app.handlers.tools.choose([])
+    expect(app.state.tool.selection.toArray()).toEqual([['keys', 'matrix_left_home'], ['keys', 'thumb']])
+    expect(app.state.selected).toBe('thumb')
+  })
+
+  it('matches row membership and nudges overlapping selections only once', async () => {
+    const app = editor()
+    app.select(row, home)
+    expect(app.state.tool.focus).toEqual(['points', 'zones', 'matrix'])
+    expect(pointSelectionKeys(board, home, app.state.tool.selection).map(key => key.name).toArray())
+      .toEqual(['matrix_left_home', 'matrix_right_home'])
+    app.handlers.move({ x: 1, y: -1 })
+    const updated = await render(app.state.pending!.config)
+    for (const old of board.keys.filter(key => !key.mirrored)) {
+      const moved = updated.keys.find(key => key.name === old.name)!
+      const selected = old.zone === 'matrix' && old.row === 'home'
+      expect(moved.x - old.x).toBeCloseTo(selected ? 1 : 0, 4)
+      expect(moved.y - old.y).toBeCloseTo(selected ? -1 : 0, 4)
+    }
+  })
+
+  it('keeps generated selections after undo removes their first override', async () => {
+    const app = editor()
+    app.select(home)
+    app.handlers.move({ x: 1, y: 0 })
+    const moved = app.state.pending!.config
+    expect(moved.hasIn(home)).toBe(true)
+    app.replace({ config: moved, board: await render(moved) })
+    app.handlers.undo()
+    expect(app.state.current.config.hasIn(home)).toBe(false)
+    expect(app.state.tool.path).toEqual(home)
+    expect(app.state.tool.selection.toArray()).toEqual([home])
+  })
+
+  it('clears the point selection without turning arrow keys into edits', () => {
+    const app = editor()
+    app.select(home)
+    app.select()
+    expect(app.state.tool.path).toEqual(['points'])
+    expect(app.state.tool.selection.isEmpty()).toBe(true)
+    expect(app.state.selected).toBe('')
+    app.handlers.move({ x: 1, y: 0 })
+    expect(app.state.pending).toBeNull()
+    app.handlers.tools.choose([])
+    expect(app.state.tool.selection.isEmpty()).toBe(true)
+  })
+
+  it('keeps a selected point movable when the Points container is active', () => {
+    const app = editor()
+    app.select(home, ['points'])
+    app.handlers.move({ x: 1, y: 0 })
+    expect(app.state.pending?.targets?.map(key => key.name).toArray()).toEqual(['matrix_left_home'])
+  })
+
+  it('reports incompatible staged edits before changing any selected layers', () => {
+    const pcb = ['pcbs', 'main']
+    const base = write(config, pcb, { template: 'kicad8' })
+    const app = editor(base)
+    app.select(home, pcb)
+    const edits = write(base, [...pcb, 'params'], { references: false })
+    app.handlers.tools.setTool(app.state.tool.set('edits', edits))
+    app.handlers.tools.commit(edits, pcb)
+    expect(app.state.tool.error).toMatch(/matching properties/)
+    expect(app.state.tool.edits).toBe(edits)
+    expect(app.state.pending).toBeNull()
+    expect(app.state.current.config).toBe(base)
+  })
+
+  it('nudges mixed point and outline layers regardless of selection order', async () => {
+    const outline = ['outlines', 'plate', 0]
+    const base = write(config, outline, { what: 'rectangle', where: 'thumb', size: [18, 18] })
+    const layout = await render(base)
+    const outputs = [[home, outline], [outline, home]].map(paths => {
+      const app = editor(base, layout)
+      app.select(...paths)
+      app.handlers.move({ x: 1, y: -1 })
+      expect(app.state.pending?.targets?.map(key => key.name).toArray()).toEqual(['matrix_left_home'])
+      return app.state.pending!.config
+    })
+    expect(outputs[0]).toEqual(outputs[1])
+    const updated = await render(outputs[0])
+    expect(updated.keys.find(key => key.name === 'matrix_left_home')?.x).toBeCloseTo(1, 4)
+    expect(updated.outlines.get('plate')).not.toBe(layout.outlines.get('plate'))
+  })
+})

@@ -11,6 +11,7 @@ import type { CanvasHandlers, Viewport } from '../controllers/canvas'
 import type { Board, Key } from '../models/design'
 import { corners, keysFrame, padFrame, viewFrame } from '../models/transform'
 import { inside } from '../models/hierarchy'
+import { pointSelectionKeys } from '../models/points'
 import { relatedChange, selectedKeys } from '../models/selection'
 import type { List } from 'immutable'
 import type { Path } from '../models/tree'
@@ -258,10 +259,13 @@ function BoardKeys({
     ...selected,
     ...(preview ? relatedChange(selected, selected, preview, pivot) : {}),
   }
+  const names = area === 'points'
+    ? pointSelectionKeys(board, selection.last() ?? [], selection).map(key => key.name).toSet()
+    : selection.map(path => path[1]).toSet()
   return (
     <>
       {board.keys.map((key) => {
-        const chosen = !area && selection.some((p) => p[1] === key.name)
+        const chosen = (!area || area === 'points') && names.has(key.name)
         const value =
           chosen && selected && preview
             ? { ...key, ...relatedChange(key, selected, preview, pivot) }
@@ -270,7 +274,10 @@ function BoardKeys({
           <g
             key={key.name}
             opacity={
-              focus && (!area || area === 'points') && !inside(key, focus)
+              !chosen &&
+              focus &&
+              (!area || area === 'points') &&
+              !inside(key, focus)
                 ? 0.35
                 : 1
             }

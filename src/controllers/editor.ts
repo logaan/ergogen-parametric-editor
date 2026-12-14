@@ -10,13 +10,15 @@ import {
   type Key,
 } from '../models/design'
 import { addZone, section, type Geometry } from '../models/edit'
-import type { PointDrag } from '../models/points'
+import {
+  groupKeys, pointGroup, pointSelectionKeys, type PointDrag,
+} from '../models/points'
 import { ordered } from '../models/tree'
 import {
   applyFields,
   changeKeys,
   focused,
-  moveItems,
+  moveLayers,
   intended,
   movedKeys,
   selectedKeys,
@@ -70,13 +72,35 @@ export const initialEditor = Record({
 export type Editor = typeof initialEditor
 type Update = Dispatch<SetStateAction<Editor>>
 
+function layerPresent({ config, board }: Snapshot, path: Path) {
+  if (path[0] === 'keys') return board.keys.some((key) => key.name === path[1])
+  if (config.hasIn(path)) return true
+  return path[0] === 'points' &&
+    samePath(pointGroup(path).path, path) && !groupKeys(board, path).isEmpty()
+}
+
+function layerFocus(path: Path): Path {
+  const { scope, path: group } = pointGroup(path)
+  if (scope === 'key') return group.slice(0, 5)
+  if (scope === 'column' || scope === 'row') return group.slice(0, 3)
+  return ['points']
+}
+
+function pointsFocus(path: Path, selection: List<Path>): Path {
+  if (path[0] !== 'points') return []
+  const focus = layerFocus(path)
+  const points = selection.filter(item => item[0] === 'points')
+  const depth = [5, 3, 1].find(size => size <= focus.length &&
+    points.every(item => samePath(layerFocus(item).slice(0, size), focus.slice(0, size))))
+  return focus.slice(0, depth ?? 1)
+}
+
 function selectionName(
   doc: Document,
   selection: List<Path>,
-  tool: Tool,
   key?: Key,
 ) {
-  return doc.next && !selection.size && !tool.path.length
+  return doc.next && !selection.size
     ? ''
     : (key?.name ?? '')
 }
@@ -108,9 +132,7 @@ function completed(
     board.keys.find((key) => key.name === (doc.selected ?? state.selected)) ??
     board.keys.first()
   const tool = doc.next ?? makeTool()
-  const selection = tool.selection.filter(
-    (p) => p[0] !== 'keys' || board.keys.some((k) => k.name === p[1]),
-  )
+  const selection = tool.selection.filter((p) => layerPresent(current, p))
   const fallback =
     key && !tool.path.length
       ? groupSelection(board, key, tool.focus)
@@ -121,7 +143,7 @@ function completed(
     pending: null,
     draft: null,
     error: '',
-    selected: selectionName(doc, selection, tool, key),
+    selected: selectionName(doc, selection, key),
     past: loaded
       ? List<Snapshot>()
       : state.past.push(state.current).takeLast(50),
@@ -214,7 +236,8 @@ function travel(state: Editor, direction: 'past' | 'future') {
   const target = state[direction].last()
   if (!target) return state
   const { path } = state.tool
-  const next = target.config.hasIn(path)
+  const selection = state.tool.selection.filter((p) => layerPresent(target, p))
+  const next = layerPresent(target, path)
     ? path
     : workspacePath(target.config, (path[0] ?? 'keys') as Workspace)
   const other = direction === 'past' ? 'future' : 'past'
@@ -224,12 +247,8 @@ function travel(state: Editor, direction: 'past' | 'future') {
     .merge({
       tool: makeTool({
         path: next,
-        focus: state.tool.focus,
-        selection: state.tool.selection.filter((p) =>
-          p[0] === 'keys'
-            ? target.board.keys.some((k) => k.name === p[1])
-            : target.config.hasIn(p),
-        ),
+        focus: samePath(next, path) ? state.tool.focus : pointsFocus(next, selection),
+        selection,
       }),
       current: target,
       error: '',
@@ -315,26 +334,27 @@ export function editorHandlers(
   const choose: ToolProps['choose'] = (next) => {
     if (!accept()) return
     if (next[0] !== tool.path[0]) resetView()
-    const dest = next.length ? next : ['keys', state.selected]
-    const primary = current.board.keys.find((k) => k.name === state.selected)
-    const selection = next.length
-      ? focused(tool.selection, dest)
-      : primary
-        ? groupSelection(current.board, primary, [])
-        : List<Path>()
+    const selection = next.length ? focused(tool.selection, next) : keysSelection()
     patch({
       tool: makeTool({
         path: next,
-        focus:
-          next[0] === 'points'
-            ? next.slice(0, next.length === 7 ? 5 : next.length === 5 ? 3 : 1)
-            : [],
+        focus: pointsFocus(next, selection),
         selection,
         pcbLayer: tool.pcbLayer,
       }),
+      selected: next.length ? state.selected : String(selection.last()?.[1] ?? ''),
       error: '',
       draft: null,
     })
+  }
+  function keysSelection() {
+    if (!tool.path.length) return tool.selection
+    if (tool.path[0] === 'points') {
+      if (!tool.selection.size) return List<Path>()
+      return pointSelectionKeys(current.board, tool.path, tool.selection).map<Path>(key => ['keys', key.name])
+    }
+    const primary = current.board.keys.find(key => key.name === state.selected)
+    return primary ? groupSelection(current.board, primary, []) : List<Path>()
   }
   function scopeFor(focus: Path): Scope {
     if (depth(focus) === 3) return 'zone'
@@ -393,26 +413,23 @@ export function editorHandlers(
   }
   const commit: ToolProps['commit'] = (config, next) => {
     if (tool.edits && config !== tool.edits && !accept()) return
-    const updated =
-      config === tool.edits
+    try {
+      const updated = config === tool.edits
         ? applyFields(current.config, config, next, tool.selection)
         : config
-    change(updated, next, focused(tool.selection, next))
+      change(updated, next, focused(tool.selection, next))
+    } catch (error) {
+      setTool(tool.set('error', error instanceof Error ? error.message : String(error)))
+    }
   }
   function move(delta: Vector) {
-    if (!accept()) return
+    if (!tool.selection.size || !accept()) return
     const previous = state.pending?.movement
     const movement = {
       x: (previous?.x ?? 0) + delta.x,
       y: (previous?.y ?? 0) + delta.y,
     }
-    const updated = moveItems(
-      current.config,
-      current.board,
-      tool.selection,
-      tool.instance,
-      movement,
-    )
+    const updated = moveLayers(current.config, current.board, tool.selection, tool.instance, movement)
     if (updated !== current.config || previous)
       change(updated, tool.path, tool.selection, state.selected, movement)
   }
@@ -427,6 +444,22 @@ export function editorHandlers(
   }
   return {
     tools,
+    selectLayers(selection: List<Path>) {
+      if (!accept()) return
+      const path = selection.last() ?? tool.path.slice(0, 1)
+      if (path[0] !== tool.path[0]) resetView()
+      const focus = pointsFocus(path, selection)
+      const key = path[0] === 'points' && selection.size
+        ? pointSelectionKeys(current.board, path, selection).last()
+        : undefined
+      patch({
+        tool: makeTool({ path, selection, focus, pcbLayer: tool.pcbLayer }),
+        selected: key?.name ?? '',
+        scope: key ? scopeFor(focus) : 'config',
+        draft: null,
+        error: '',
+      })
+    },
     change,
     selectMany,
     move,

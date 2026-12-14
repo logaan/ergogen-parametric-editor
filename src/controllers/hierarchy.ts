@@ -65,7 +65,8 @@ export function hierarchyHandlers(
     return parts[Number(data.shapeIndex)]?.path
   }
   function groupClick(event: PointerEvent<SVGSVGElement>) {
-    if (points || path.length > 2) return false
+    if (points || path.length > 2 || event.shiftKey || event.altKey)
+      return false
     const part = partAt(event.target as Element)
     if (!part) return false
     event.stopPropagation()
@@ -79,7 +80,7 @@ export function hierarchyHandlers(
     const key = points && hit(event, board.keys)
     if (key && !inside(key, focus)) {
       event.stopPropagation()
-      up()
+      if (!event.shiftKey && !event.altKey) up()
       return
     }
     if (groupClick(event)) return

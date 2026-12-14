@@ -142,7 +142,7 @@ export function Points(props: Props) {
     onLostPointerCapture: handlers.onPointerCancel,
   }
   return <g className="points-overlay" onKeyDown={handlers.onKeyDown}>
-    <Group props={props} events={events} />
+    {!!tool.selection.size && <Group props={props} events={events} />}
     <Mirror props={props} events={events} />
     <Placement props={props} events={events} />
     {action && action in instructions && <title>{instructions[action as keyof typeof instructions]}</title>}

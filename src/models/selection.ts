@@ -9,6 +9,8 @@ import { nudge } from './nudge'
 import { keysFrame, type Vector } from './transform'
 import {
   rotation,
+  pointGroup,
+  pointSelectionTransform,
   pointSelectionKeys,
   dragSpin,
   type PointDrag,
@@ -79,9 +81,11 @@ export function movedKeys(
   selection: List<Path>,
   delta: Vector,
 ) {
-  const keys = path.length
-    ? pointSelectionKeys(board, path, selection)
-    : selectedKeys(board, selection)
+  const points = selection.filter((item) => item[0] === 'points')
+  const point = points.last()
+  const keys = point
+    ? pointSelectionKeys(board, point, points)
+    : path.length ? List<Key>() : selectedKeys(board, selection)
   return canonicalKeys(keys).map((key) => ({
     ...key,
     x: key.x + delta.x,
@@ -143,6 +147,17 @@ export function moveItems(
   }, config)
 }
 
+export function moveLayers(
+  config: Config, board: Board, selection: List<Path>, instance: number, delta: Vector,
+) {
+  const points = selection.filter((path) => path[0] === 'points')
+  const primary = points.last()
+  const moved = primary
+    ? pointSelectionTransform(config, board, primary, points, { x: 0, y: 0 }, delta, 0).config
+    : config
+  return moveItems(moved, board, selection.filterNot((path) => path[0] === 'points'), instance, delta)
+}
+
 function changes(
   config: Config,
   path: Path,
@@ -160,6 +175,18 @@ function changes(
   )
 }
 
+function fieldFamily(config: Config, path: Path) {
+  const [area, , category] = path
+  if (area === 'points') {
+    if (path.at(-1) === 'mirror') return 'points:mirror'
+    const { scope } = pointGroup(path)
+    return 'points:' + (scope === 'key' ? 'row' : scope)
+  }
+  const type = editable(config, path).getIn([...path, 'what'])
+  if (area === 'pcbs') return JSON.stringify([area, path.length, category, type])
+  return JSON.stringify([area, path.length, type])
+}
+
 export function applyFields(
   config: Config,
   edits: Config,
@@ -169,6 +196,10 @@ export function applyFields(
   if (selection.size < 2) return edits
   const before = editable(config, path).getIn(path)
   const after = edits.getIn(path)
+  if (is(before, after)) return edits
+  const family = fieldFamily(config, path)
+  if (selection.some((target) => fieldFamily(config, target) !== family))
+    throw Error('Select layers with matching properties to apply this edit to all of them.')
   return selection.reduce(
     (next, target) =>
       samePath(target, path)

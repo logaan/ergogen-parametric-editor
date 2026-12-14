@@ -79,7 +79,7 @@ export function groupPivot(board: Board, path: Path): Vector | undefined {
 
 function selectedGroups(path: Path, selection: List<Path>) {
   const groups = selection.filter(item => item[0] === 'points').map(pointGroup).filter(group => group.scope !== 'all')
-  if (groups.size < 2) return List([pointGroup(path)])
+  if (groups.isEmpty()) return List([pointGroup(path)])
   return groups.groupBy(group => List(group.path)).valueSeq().map(entries => entries.first()!).toList()
 }
 
@@ -91,8 +91,9 @@ export function pointSelectionKeys(board: Board, path: Path, selection: List<Pat
 }
 
 export function pointSelectionPivot(board: Board, path: Path, selection: List<Path>): Vector | undefined {
-  return selectedGroups(path, selection).size === 1
-    ? groupPivot(board, path)
+  const groups = selectedGroups(path, selection)
+  return groups.size === 1
+    ? groupPivot(board, groups.first()!.path)
     : keysFrame(pointSelectionKeys(board, path, selection))
 }
 
@@ -192,7 +193,11 @@ function transformPoints(config: Config, keys: List<Key>, pivot: Vector, delta: 
 export function pointSelectionTransform(
   config: Config, board: Board, path: Path, selection: List<Path>, pivot: Vector, delta: Vector, spin: number,
 ): PointChange {
-  if (selectedGroups(path, selection).size === 1) return groupTransform(config, board, path, pivot, delta, spin)
+  const groups = selectedGroups(path, selection)
+  if (groups.size === 1) {
+    const moved = groupTransform(config, board, groups.first()!.path, pivot, delta, spin)
+    return selection.size > 1 ? { ...moved, path } : moved
+  }
   const keys = pointSelectionKeys(board, path, selection)
   return { config: transformPoints(config, keys, pivot, delta, spin), path }
 }
@@ -288,7 +293,7 @@ export function pointSelectionMetadata(
   config: Config, path: Path, selection: List<Path>, field: 'tags' | 'bind', value: string,
 ): PointChange {
   const groups = selectedGroups(path, selection)
-  if (groups.size === 1) return pointMetadata(config, path, field, value)
+  if (groups.size === 1 && selection.size <= 1) return pointMetadata(config, groups.first()!.path, field, value)
   const changed = groups.reduce((next, group) => pointMetadata(next, group.path, field, value).config, config)
   return { config: changed, path }
 }
