@@ -1,3 +1,5 @@
+import { gridHandlers } from '../src/controllers/grid'
+import type { ChangeEvent, FocusEvent, KeyboardEvent } from 'react'
 import { describe, expect, it } from 'vitest'
 import {
   initialGrid,
@@ -51,4 +53,79 @@ describe('grid dimensions and snapping', () => {
       expect(again.y).toBeCloseTo(expected.y, 9)
     },
   )
+})
+
+function controls() {
+  let grid = initialGrid
+  const handlers = () =>
+    gridHandlers(grid, (action) => {
+      grid = typeof action === 'function' ? action(grid) : action
+    })
+  function select(value: string) {
+    return { currentTarget: { value } } as ChangeEvent<HTMLSelectElement>
+  }
+  const input = { dataset: { dimension: 'width' }, value: '' }
+  return {
+    current: () => grid,
+    preset: (value: string) => handlers().onPreset(select(value)),
+    fraction: (value: string) => handlers().onDivisions(select(value)),
+    snap: () => handlers().toggleSnap(),
+    type(value: string) {
+      input.value = value
+      handlers().onDimension({
+        currentTarget: input,
+      } as unknown as ChangeEvent<HTMLInputElement>)
+    },
+    blur: () =>
+      handlers().onDimensionBlur({
+        currentTarget: input,
+      } as unknown as FocusEvent<HTMLInputElement>),
+    press(key: string) {
+      handlers().onDimensionKey({
+        key,
+        currentTarget: input,
+        nativeEvent: {},
+        preventDefault() {},
+        stopPropagation() {},
+      } as unknown as KeyboardEvent<HTMLInputElement>)
+    },
+  }
+}
+
+describe('grid controls', () => {
+  it('locks preset dimensions and retains the visible pitch when choosing Custom', () => {
+    const ui = controls()
+    ui.preset('choc1')
+    ui.type('13')
+    ui.blur()
+    expect(ui.current().width).toBe(18)
+    ui.preset('custom')
+    expect(ui.current().width).toBe(18)
+    expect(ui.current().height).toBe(17)
+    ui.type('19.25')
+    ui.blur()
+    ui.fraction('8')
+    ui.snap()
+    expect(minorSpacing(ui.current())).toEqual({ x: 19.25 / 8, y: 17 / 8 })
+    expect(ui.current().snap).toBe(true)
+    ui.preset('mx')
+    ui.preset('custom')
+    expect(ui.current().width).toBe(19.05)
+    expect(ui.current().snap).toBe(true)
+    expect(ui.current().divisions).toBe(8)
+  })
+
+  it('keeps invalid partial edits out of the active lattice', () => {
+    const ui = controls()
+    ui.preset('custom')
+    ui.type('16.75')
+    ui.press('Enter')
+    for (const value of ['', '0', '-3', '1e999', 'not a number']) {
+      ui.type(value)
+      ui.blur()
+      expect(ui.current().width).toBe(16.75)
+      ui.press('Escape')
+      expect(ui.current().widthDraft).toBeNull()
+    }
+  })
 })

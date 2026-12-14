@@ -38,6 +38,8 @@ import { Modes, WorkspaceTools, Overlay } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
+import { initialGrid } from './models/grid'
+import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
 import type { Path } from './models/tree'
 
@@ -75,9 +77,13 @@ function App() {
     'mode',
     screen === 'help' || screen === 'search' ? screen : '',
   )
+  const [grid, setGrid] = useState(initialGrid)
+  const gridControls = gridHandlers(grid, setGrid)
   const [viewport, setViewport] = useState(initialViewport)
+  const resetViewport = () =>
+    setViewport((prev) => initialViewport.set('grid', prev.grid))
   useEffect(
-    () => syncPage(session, setSession, () => setViewport(initialViewport)),
+    () => syncPage(session, setSession, resetViewport),
     [screen, id, session.opened],
   )
   useEffect(() => setCommands(initialCommands), [screen])
@@ -85,7 +91,7 @@ function App() {
   const handlers = editorHandlers(
     state,
     update,
-    () => setViewport(initialViewport),
+    resetViewport,
     pages.requestDiscard,
   )
   const { selected, scope, draft, pending, busy, dirty, disableDownload } =
@@ -93,7 +99,12 @@ function App() {
   const { board, name } = state.current
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
-  const { tools } = handlers
+  const { tool } = handlers.tools
+  const settings = {
+    grid,
+    angle: selectionAxes(board, tool.selection, tool.instance).r,
+  }
+  const tools = { ...handlers.tools, settings }
   const area = tools.path[0]
   const showCrumbs = !area || area === 'points'
   const workspace = {
@@ -111,8 +122,10 @@ function App() {
     hierarchy.select,
     handlers.transform,
     workspacePickup(area, hierarchy.select),
+    settings,
   )
   const shortcuts = actionsFor({
+    gridControls,
     toggleLayers: layers.togglePanel,
     state,
     handlers,
@@ -198,9 +211,9 @@ function App() {
           focus={tools.tool.focus}
           selection={tools.tool.selection}
           area={area}
-          gridAngle={
-            selectionAxes(board, tools.tool.selection, tools.tool.instance).r
-          }
+          grid={grid}
+          gridControls={gridControls}
+          gridAngle={settings.angle}
           board={board}
           selected={selected}
           viewport={viewport}
