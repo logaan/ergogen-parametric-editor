@@ -7,7 +7,7 @@ import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
 import { footprintDefaults } from '../models/pcb'
-import { Points, PointsTools } from './Points'
+import { Points, PointsTools, PointToolDetails } from './Points'
 import { PcbTools } from './Pcb'
 import { ShapeTools } from './Shapes'
 
@@ -157,4 +157,9 @@ export function PointOverlay(
       showMirror={!isHidden(hidden, mirror)}
     />
   )
+}
+
+export function WorkspaceToolDetails({ path, tool, points }: Props) {
+  if (path[0] !== 'points') return null
+  return <PointToolDetails tool={tool} handlers={points} />
 }

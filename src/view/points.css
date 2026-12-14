@@ -1,54 +1,5 @@
-main:has(> .workspace-tools > .points-tool-panel) {
+main:has(> .points-tool-details) {
   grid-template-rows: 46px auto minmax(0, 1fr);
-}
-
-.workspace-tools:has(> .points-tool-panel) {
-  display: block;
-  height: auto;
-  min-width: 0;
-  padding: 0;
-  overflow: visible;
-}
-
-.points-tools {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 44px;
-  padding-inline: 14px;
-  overflow: auto;
-  scrollbar-width: thin;
-  color: #454743;
-  white-space: nowrap;
-}
-
-.points-tools > * {
-  flex: none;
-}
-
-.points-tools button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 550;
-}
-
-.points-tools button:enabled:hover {
-  background: #f0efeb;
-}
-
-.points-tools button[aria-pressed=true] {
-  color: #a13815;
-  background: #ffebe0;
-}
-
-.points-tools button svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.7;
 }
 
 .points-divider {
@@ -63,8 +14,10 @@ main:has(> .workspace-tools > .points-tool-panel) {
   flex-direction: column;
   gap: 7px;
   padding: 7px 14px;
-  border-top: 1px solid #e9e3da;
+  border-bottom: 1px solid #e9e3da;
   background: #fdfbf6;
+  color: #52534d;
+  font-size: 12px;
   white-space: normal;
 }
 

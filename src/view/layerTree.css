@@ -268,9 +268,3 @@
     grid-template-rows: 54px clamp(150px, 32dvh, 260px) minmax(0, 1fr) 32px;
   }
 }
-.toolbar .details-toggle {
-  margin-left: auto;
-}
-.toolbar .crumbs + .details-toggle {
-  margin-left: 5px;
-}

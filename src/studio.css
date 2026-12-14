@@ -24,8 +24,7 @@ header strong,
 nav,
 header button,
 .open,
-.toolbar button,
-.toolbar span {
+.toolbar > button {
   display: flex;
   align-items: center;
 }
@@ -103,8 +102,7 @@ button:disabled {
 }
 header button,
 .open,
-.toolbar button,
-.toolbar span {
+.toolbar > button {
   border-radius: 7px;
   gap: 7px;
   padding: 10px 13px;
@@ -114,14 +112,14 @@ header button,
 }
 header button svg,
 .open svg,
-.toolbar svg {
+.toolbar > button svg {
   width: 16px;
   height: 16px;
   stroke-width: 1.8;
 }
 header button:enabled:hover,
 .open:hover,
-.toolbar button:enabled:hover {
+.toolbar > button:enabled:hover {
   background: #f0f1ed;
 }
 .open {
@@ -156,20 +154,13 @@ main {
   border-bottom: 1px solid #dfdfda;
   color: #454743;
 }
-.toolbar button,
-.toolbar span {
+.toolbar > button {
+  flex: none;
   padding: 8px;
   font-size: 12px;
 }
-.toolbar i {
-  height: 18px;
-  width: 1px;
-  background: #deded9;
-  margin: 0 6px;
-}
-.toolbar span {
+.toolbar > .details-toggle {
   margin-left: auto;
-  color: #767873;
 }
 footer {
   border-top: 1px solid #dfdfda;
@@ -205,9 +196,6 @@ footer span:last-child {
   }
   .filename {
     padding-left: 10px;
-  }
-  .toolbar span {
-    display: none;
   }
 }
 @media (max-width: 700px) {

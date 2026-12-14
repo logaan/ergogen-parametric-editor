@@ -1,5 +1,5 @@
 import {
-  Cable, Columns3, Crosshair, FlipHorizontal2, Grid2X2, MousePointer2, Plus, Rows3, Tag, X,
+  Cable, Columns3, Crosshair, FlipHorizontal2, Grid2X2, Plus, Rows3, Tag, X,
 } from 'lucide-react'
 import type { SVGProps } from 'react'
 import type { pointsHandlers } from '../controllers/points'
@@ -27,9 +27,7 @@ const instructions = {
 export function PointsTools({ config, path, tool, handlers }: Props) {
   const group = pointGroup(path)
   const action = pointAction(tool.action)
-  return <div className="points-tool-panel" onKeyDown={handlers.onKeyDown}>
-    <div className="points-tools" role="toolbar" aria-label="Point tools">
-    <button type="button" title="Select points (V)" aria-label="Select points" aria-pressed={!action} onClick={handlers.onAction}><MousePointer2 /></button>
+  return <div className="points-tools" role="group" aria-label="Point tools" onKeyDown={handlers.onKeyDown}>
     <button type="button" data-action="zone" title="Place a zone (Z)" aria-pressed={action === 'zone'} onClick={handlers.onAction}><Grid2X2 />Zone</button>
     <button type="button" data-action="point" title="Place a standalone point" aria-pressed={action === 'point'} onClick={handlers.onAction}><Plus />Point</button>
     <button type="button" disabled={!group.zone} title="Add a column (Shift+C)" onClick={handlers.addColumn}><Columns3 />Column</button>
@@ -44,20 +42,16 @@ export function PointsTools({ config, path, tool, handlers }: Props) {
     <span className="points-divider" />
     <button type="button" data-action="tags" title="Tag selected points" aria-pressed={action === 'tags'} onClick={handlers.onAction}><Tag />Tag</button>
     <button type="button" data-action="bind" title="Set binding margins for selected points" aria-pressed={action === 'bind'} onClick={handlers.onAction}><Cable />Bind</button>
-    </div>
-    <PointToolDetails action={action} error={tool.error} handlers={handlers} />
   </div>
 }
 
-function PointToolDetails({ action, error, handlers }: {
-  action: ReturnType<typeof pointAction>,
-  error: string,
-  handlers: Props['handlers'],
-}) {
+export function PointToolDetails({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
+  const action = pointAction(tool.action)
+  const error = tool.error
   const hint = action && instructions[action as keyof typeof instructions]
   const metadata = action === 'tags' || action === 'bind'
   if (!hint && !metadata && !error) return null
-  return <div className="points-tool-details">
+  return <div className="points-tool-details" onKeyDown={handlers.onKeyDown}>
     {metadata && <form className="points-metadata" key={action} onSubmit={handlers.onMetadata}>
       <label htmlFor="points-metadata">{action === 'tags' ? 'Tag name' : 'Binding margins'}</label>
       <input id="points-metadata" name="metadata" title={action === 'tags' ? 'Enter a tag name (Enter to apply, Esc to cancel)' : 'Enter binding margins in mm (Enter to apply, Esc to cancel)'} required autoFocus placeholder={action === 'tags' ? 'switch' : '1 or 1,2,1,2 mm'} />

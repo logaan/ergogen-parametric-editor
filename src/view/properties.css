@@ -1,34 +1,28 @@
-main {
-  grid-template-rows: 46px 44px minmax(0, 1fr);
-}
-.toolbar,
-.workspace-tools {
+.workspace-tools,
+.points-tools {
   display: flex;
   align-items: center;
+  gap: 6px;
+}
+.workspace-tools {
+  min-width: 0;
+  padding: 2px 6px;
   overflow: auto;
   scrollbar-width: thin;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #52534d;
 }
-.toolbar > * {
+.workspace-tools > *,
+.points-tools > * {
   flex-shrink: 0;
 }
 .workspace-tools button[aria-pressed='true'] {
   background: #ffebe0;
   color: #a83b15;
 }
-.workspace-tools {
-  height: 44px;
-  border-bottom: 1px solid #deded8;
-  background: white;
-  padding: 0 14px;
-  gap: 6px;
-  white-space: nowrap;
-  font-size: 12px;
-  color: #52534d;
-}
-.workspace-tools > * {
-  flex-shrink: 0;
-}
 .workspace-tools button,
+.points-tool-details button,
 .properties button {
   display: inline-flex;
   align-items: center;
@@ -42,10 +36,12 @@ main {
   white-space: nowrap;
 }
 .properties button:not(:disabled):hover,
+.points-tool-details button:not(:disabled):hover,
 .workspace-tools button:not(:disabled):hover {
   background: #eeeae3;
 }
 .workspace-tools svg,
+.points-tool-details svg,
 .properties svg {
   width: 15px;
   height: 15px;
@@ -89,6 +85,7 @@ main {
   background: white;
 }
 .properties :focus-visible,
+.points-tool-details :focus-visible,
 .workspace-tools :focus-visible {
   outline: 2px solid #e95222;
   outline-offset: -1px;
@@ -221,44 +218,9 @@ main {
 .board-canvas[data-mode='pan'] :is(.overlay, .canvas-scene) * {
   pointer-events: none !important;
 }
-.crumbs {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  gap: 1px;
-  font-size: 12px;
-  max-width: 42%;
-  overflow: auto;
-}
-.crumbs > svg {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  color: #aaa;
-}
-.crumbs strong {
-  padding: 0 4px;
-  color: #b43f15;
-}
-.crumbs button {
-  padding: 7px 5px;
-  color: #646660;
-}
-.crumbs button[aria-pressed='true'] {
-  font-weight: 650;
-  color: #bb431b;
-}
-@media (max-width: 900px) {
-  .crumbs {
-    max-width: 48%;
-  }
-}
 @media (max-width: 700px) {
   .toolbar {
     padding-inline: 5px;
-  }
-  .toolbar .crumbs {
-    max-width: 42%;
   }
   footer {
     overflow: auto;
