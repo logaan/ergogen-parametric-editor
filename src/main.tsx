@@ -296,7 +296,6 @@ function App() {
     () => pointPaintOrder(config, board),
     [config, board],
   )
-  const zones = board.keys.map((k) => k.zone).toSet().size
   const work = keyboardWorkspace(
     session,
     pages,
@@ -572,8 +571,6 @@ function App() {
       <Status
         count={layers.selection.size}
         clipboard={clips.size}
-        points={board.keys.size}
-        zones={zones}
         error={state.error}
         pending={pending}
       />

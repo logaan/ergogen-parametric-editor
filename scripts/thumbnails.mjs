@@ -28,10 +28,11 @@ async function capture(page, home, name) {
   visit.searchParams.set('thumbnail', name)
   await page.goto(visit.href)
   await page.locator(`${cards}[data-name=${JSON.stringify(name)}]`).click()
-  const status = page.locator('footer [role="status"], .gallery-error')
-    .filter({ hasNotText: 'Rendering' })
-  const message = await status.textContent()
-  if (message?.trim() !== 'Ready') throw Error(`${name}: ${message}`)
+  const status = page.locator(
+    'footer[data-render-state="ready"], footer[data-render-state="error"], .gallery-error',
+  )
+  if ((await status.getAttribute('data-render-state')) !== 'ready')
+    throw Error(`${name}: ${await status.textContent()}`)
 
   const drawing = page.locator(board)
   await page.addStyleTag({ content: captureStyles })
