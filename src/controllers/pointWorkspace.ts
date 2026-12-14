@@ -17,11 +17,17 @@ function parent(path: Path): Path {
   return path.length === 5 ? path.slice(0, 3) : []
 }
 
+function selectionFocus(tool: Editor['tool']) {
+  if (tool.selection.isEmpty() && samePath(tool.focus, tool.path))
+    return tool.focus
+  return parent(tool.path)
+}
+
 export function pointWorkspace(state: Editor) {
   const { tool, current } = state
   const { path, selection } = tool
   if (!geometric(path) || !selection.every((item) => item.length > 1 && geometric(item))) return state
-  const focus = parent(path)
+  const focus = selectionFocus(tool)
   if (!selection.every((item) => samePath(parent(item), focus))) return state
   const keys = selection.size
     ? pointSelectionKeys(current.board, path, selection)

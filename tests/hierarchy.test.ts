@@ -9,6 +9,7 @@ import {
 } from '../src/controllers/editor'
 import { generate } from '../src/controllers/engine'
 import { hierarchyHandlers } from '../src/controllers/hierarchy'
+import { pointWorkspace } from '../src/controllers/pointWorkspace'
 import { read, keyPath, type Board } from '../src/models/design'
 import {
   ascend,
@@ -203,4 +204,40 @@ describe('selection levels', () => {
     expect(next.getIn([...right, 'key', 'width'])).toBe(17)
     expect(next.getIn([...right, 'key', 'stagger'])).toBe(2)
   })
+})
+
+it('selects shared rows inside a zone and individual rows inside a column', () => {
+  let state = initialEditor.set('current', { config, name: 'Layout', board })
+  const handlers = () => hierarchyHandlers(
+    editorHandlers(state, (next) => {
+      state = typeof next === 'function' ? next(state) : next
+    }, () => {}),
+    initialViewport,
+  )
+  function pick(row: string, shiftKey = false, altKey = false) {
+    handlers().onRowSelect({
+      currentTarget: { dataset: { path: JSON.stringify([...zone, 'rows', row]) } },
+      button: 0,
+      shiftKey,
+      altKey,
+      stopPropagation() {},
+    } as unknown as PointerEvent<SVGGElement>)
+  }
+  handlers().select(first, 'enter')
+  pick('home')
+  expect(state.tool.path).toEqual([...zone, 'rows', 'home'])
+  expect(state.tool.focus).toEqual(zone)
+  pick('top', true)
+  expect(state.tool.selection.size).toBe(2)
+  pick('home', false, true)
+  expect(state.tool.selection.toArray()).toEqual([[...zone, 'rows', 'top']])
+  pick('top', false, true)
+  expect(pointWorkspace(state).tool.focus).toEqual(zone)
+  expect(state.tool.selection.isEmpty()).toBe(true)
+  pick('home')
+  handlers().select(first, 'enter')
+  expect(pointWorkspace(state).tool.focus).toEqual(column)
+  expect(state.tool.focus).toEqual(column)
+  handlers().select(first)
+  expect(state.tool.path).toEqual(keyPath(first))
 })

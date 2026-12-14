@@ -41,6 +41,7 @@ import { Status } from './view/Status'
 import { hierarchyHandlers } from './controllers/hierarchy'
 import { Breadcrumbs } from './view/Breadcrumbs'
 import { Marquee } from './view/Marquee'
+import { RowTargets } from './view/RowTargets'
 import { pointsHandlers } from './controllers/points'
 import { shapeHandlers } from './controllers/shapes'
 import { pcbHandlers } from './controllers/pcb'
@@ -174,6 +175,26 @@ function dragging(
   arrangement: typeof initialArrangement,
 ) {
   return Boolean(tool.drag || tool.marquee || arrangement.drag)
+}
+
+function rowTargets(
+  work: Work,
+  state: Editor,
+  hierarchy: ReturnType<typeof hierarchyHandlers>,
+  editing: boolean,
+) {
+  if (work.comparing || state.tool.action || !editing) return null
+  return (
+    <RowTargets
+      board={state.current.board}
+      config={state.current.config}
+      hidden={work.tree.hidden}
+      focus={state.tool.focus}
+      selection={work.layers.selection}
+      onSelect={hierarchy.onRowSelect}
+      onRowKeyDown={hierarchy.onRowKeyDown}
+    />
+  )
 }
 
 function App() {
@@ -467,6 +488,7 @@ function App() {
         >
           <PointOverlay {...scene} />
           <SceneActions {...scene} />
+          {rowTargets(work, state, hierarchy, scene.editing)}
           <Marquee tool={tools.tool} />
         </Canvas>
       </main>

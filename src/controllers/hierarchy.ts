@@ -1,5 +1,5 @@
 import { List, Set } from 'immutable'
-import type { MouseEvent, PointerEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { editableKeys, keyPath, type Key } from '../models/design'
 import {
   ascend,
@@ -65,11 +65,24 @@ export function hierarchyHandlers(
     return data ? (JSON.parse(data) as Path) : undefined
   }
 
-  function selectLayer(event: PointerEvent<SVGSVGElement>, next: Path) {
+  function selectLayer(event: PointerEvent<SVGElement> | KeyboardEvent<SVGGElement>, next: Path) {
     event.stopPropagation()
     const mode = event.altKey ? 'remove' : event.shiftKey ? 'add' : 'replace'
     const layers = layerSelection(board, selection, focus)
-    editor.selectLayers(treeChoice(layers, next, mode))
+    const chosen = treeChoice(layers, next, mode)
+    if (chosen.isEmpty() && focus.length) return selectMany(chosen, focus)
+    editor.selectLayers(chosen)
+  }
+
+  function onRowSelect(event: PointerEvent<SVGGElement>) {
+    if (event.button !== 0) return
+    selectLayer(event, JSON.parse(event.currentTarget.dataset.path!))
+  }
+
+  function onRowKeyDown(event: KeyboardEvent<SVGGElement>) {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    selectLayer(event, JSON.parse(event.currentTarget.dataset.path!))
   }
 
   function groupClick(event: PointerEvent<SVGSVGElement>, part: Path) {
@@ -98,7 +111,7 @@ export function hierarchyHandlers(
     if (outside(event, target)) return capture.onPointerDownCapture(event, true)
     if (
       target.closest(
-        '[data-points-handle],[data-handle-key],[data-shape-handle],[data-rotate-footprint]',
+        '[data-row-target],[data-points-handle],[data-handle-key],[data-shape-handle],[data-rotate-footprint]',
       )
     )
       return
@@ -145,6 +158,8 @@ export function hierarchyHandlers(
   }
   return {
     up,
+    onRowSelect,
+    onRowKeyDown,
     select,
     level,
     capture: { ...capture, onDoubleClick, onPointerDownCapture },

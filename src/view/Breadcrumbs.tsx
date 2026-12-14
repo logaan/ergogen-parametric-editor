@@ -46,7 +46,7 @@ export function Breadcrumbs({
         <>
           <ChevronRight />
           <button
-            title={`Show columns in ${focus[2]}`}
+            title={`Show rows and columns in ${focus[2]}`}
             data-level={JSON.stringify(focus.slice(0, 3))}
             onClick={handlers.level}
             aria-pressed={focus.length === 3}
