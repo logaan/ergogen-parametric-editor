@@ -43,7 +43,7 @@ function Footprint({ footprint, path, layer, selected, handles, delta }: Readonl
     <g transform={`translate(${x} ${-y}) rotate(${-r})`} className="pcb-turn"
       data-footprint-group={footprint.group} data-layer-path={JSON.stringify(path)}
       data-footprint-index={footprint.index} data-rotate-footprint="true" aria-hidden="true">
-      <title>Rotate footprint</title>
+      <title>Rotate footprint ([ or ])</title>
       <path d={`M 0 -2.4 V ${rotateOffset}`} />
       <circle className="pcb-turn-target" cy={rotateOffset} r={3} />
       <circle className="pcb-turn-grip" cy={rotateOffset} r={1.2} />
@@ -55,7 +55,7 @@ function Footprint({ footprint, path, layer, selected, handles, delta }: Readonl
     transform={`translate(${x} ${-y}) rotate(${-r})`}
     role="button" tabIndex={0} aria-pressed={selected}
     aria-label={`${footprint.group} placement ${footprint.index + 1}`}>
-    <title>{footprint.group} placement {footprint.index + 1}</title>
+    <title>{footprint.group} placement {footprint.index + 1} · Select (Enter or Space)</title>
     {shapes.map((shape, index) => <path key={index} className="pcb-print"
       d={shape.d} strokeWidth={Math.max(.12, shape.width)}
       data-filled={shape.filled} data-layer={shape.layer} />)}
@@ -91,7 +91,7 @@ function BoardLayers({ pcb, config, path, tool, hidden, handles }: SceneProps & 
           data-layer-path={JSON.stringify(target)}
           data-selected={selectedOutlines.has(outline.name)}
           d={outline.d} role="button" tabIndex={0} aria-label={`${outline.name}, ${outline.layer}`}>
-          <title>{outline.name}, {outline.layer}</title>
+          <title>{outline.name}, {outline.layer} · Select (Enter or Space)</title>
         </path>
       })}
       {pcb.footprints.slice().reverse().map(footprint => {

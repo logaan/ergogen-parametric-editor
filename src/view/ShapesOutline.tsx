@@ -201,7 +201,7 @@ function Instances({
             data-selected={selected || marked}
             data-operation={part.operation}
           >
-            <title>{String(part.path[2])}</title>
+            <title>{part.path[1]} · {part.kind} {part.path[2]} · Move with arrow keys</title>
           </path>
         )}
       </g>

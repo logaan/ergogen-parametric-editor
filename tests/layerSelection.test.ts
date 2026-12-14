@@ -1,6 +1,8 @@
 import { List, OrderedMap } from 'immutable'
 import { describe, expect, it } from 'vitest'
 import { editorHandlers, initialEditor } from '../src/controllers/editor'
+import { pointTools, pointWorkspace } from '../src/controllers/pointWorkspace'
+import { layerSelection } from '../src/models/layerTree'
 import { generate } from '../src/controllers/engine'
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import { pointSelectionKeys } from '../src/models/points'
@@ -165,5 +167,33 @@ describe('Layers selection', () => {
     const updated = await render(outputs[0])
     expect(updated.keys.find(key => key.name === 'matrix_left_home')?.x).toBeCloseTo(1, 4)
     expect(updated.outlines.get('plate')).not.toBe(layout.outlines.get('plate'))
+  })
+})
+
+describe('Unified point tools', () => {
+  it.each([
+    { layer: home.slice(0, 3), scope: 'zone', size: 4 },
+    { layer: home.slice(0, 5), scope: 'column', size: 2 },
+    { layer: home, scope: 'key', size: 1 },
+  ])('shares a $scope between geometry and point tools', ({ layer, scope, size }) => {
+    const app = editor()
+    app.select(layer)
+    const state = pointWorkspace(app.state)
+    expect(state.scope).toBe(scope)
+    expect(state.tool.selection.size).toBe(size)
+    expect(state.tool.selection.every(path => path[0] === 'keys')).toBe(true)
+    const layers = layerSelection(board, state.tool.selection, state.tool.focus)
+    const handlers = editorHandlers(state, () => {}, () => {})
+    const tools = pointTools(handlers.tools, layers)
+    expect(tools.path).toEqual(layer)
+    expect(tools.tool.selection.toArray()).toEqual([layer])
+  })
+
+  it('retains row, mirror, and mixed selections as distinct layers', () => {
+    const app = editor()
+    for (const paths of [[row], [['points', 'mirror']], [row, home], [thumb, home]]) {
+      app.select(...paths)
+      expect(pointWorkspace(app.state)).toBe(app.state)
+    }
   })
 })

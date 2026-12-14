@@ -311,7 +311,7 @@ function ObjectActions({ config, path, handlers }: Props) {
         <ArrowDown />
       </button>
       <button
-        title="Delete object"
+        title="Delete object (Delete)"
         data-path={encode(path)}
         onClick={handlers.removeObject}
       >

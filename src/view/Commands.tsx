@@ -84,7 +84,7 @@ function SearchActions({ state, handlers }: Pick<Props, 'state' | 'handlers'>) {
   return (
     <>
       <p className="command-intro">
-        Find tools, switch workspaces, and run editor commands.
+        Find tools, select layers, and run editor commands.
       </p>
       <label className="command-search">
         <Search aria-hidden="true" />

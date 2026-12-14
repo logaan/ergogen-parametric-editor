@@ -130,7 +130,7 @@ function Keycap({
       aria-pressed={displayOnly ? undefined : selected}
       tabIndex={displayOnly ? undefined : 0}
     >
-      <title>{name}</title>
+      <title>{displayOnly ? name : name + ' · Select (Enter or Space) · Move (arrows, Shift for larger steps)'}</title>
       <rect
         className="key-shadow"
         x={left}
@@ -213,7 +213,7 @@ function CanvasTools({
           <button
             type="button"
             aria-label="Show grid"
-            title="Show grid (G)"
+            title="Toggle grid (G)"
             aria-keyshortcuts="G"
             aria-pressed={viewport.grid}
             onClick={handlers.onGrid}
