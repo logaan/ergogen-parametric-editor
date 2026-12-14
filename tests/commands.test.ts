@@ -194,6 +194,76 @@ describe('editor keyboard bindings', () => {
     expect(actionFor('v')).toBe('select')
   })
 
+  it.each([{ metaKey: true }, { ctrlKey: true }])(
+    'maps modified zoom shortcuts and all their punctuation aliases with %j',
+    (modifier) => {
+      expect(
+        ['0', '1', '2', '3', '9', '+', '=', '-', '_'].map((key) =>
+          actionFor(key, { ...modifier, shiftKey: key === '+' || key === '_' }),
+        ),
+      ).toEqual([
+        'fit',
+        'zoom-100',
+        'zoom-200',
+        'zoom-300',
+        'fill',
+        'zoom-in',
+        'zoom-in',
+        'zoom-out',
+        'zoom-out',
+      ])
+      expect(['0', '1', '2', '3', '9'].map((key) => actionFor(key))).toEqual(
+        Array(5).fill(undefined),
+      )
+      expect(actionFor('f')).toBe('fit')
+      expect(actionFor('-')).toBe('zoom-out')
+    },
+  )
+
+  it('passes absolute zoom percentages and signed steps to the canvas', () => {
+    const zoom = vi.fn()
+    const setZoom = vi.fn()
+    const canvas = canvasHandlers(
+      initialEditor.current.board,
+      initialViewport,
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+    )
+    const controller = editorController({
+      canvas: { ...canvas, zoom, setZoom },
+    })
+    for (const id of [
+      'zoom-100',
+      'zoom-200',
+      'zoom-300',
+      'zoom-in',
+      'zoom-out',
+    ])
+      controller.execute(id)
+    expect(setZoom.mock.calls).toEqual([[1], [2], [3]])
+    expect(zoom.mock.calls).toEqual([[0.2], [-0.2]])
+  })
+
+  it('passes the current canvas to fit and fill commands', () => {
+    const fit = vi.fn()
+    const fill = vi.fn()
+    const element = {}
+    const querySelector = vi.fn(() => element)
+    const canvas = canvasHandlers(initialEditor.current.board, initialViewport, vi.fn(), vi.fn(), vi.fn())
+    vi.stubGlobal('document', { querySelector })
+    try {
+      const controller = editorController({ canvas: { ...canvas, fit, fill } })
+      controller.execute('fit')
+      controller.execute('fill')
+      expect(querySelector.mock.calls).toEqual([['.board-canvas'], ['.board-canvas']])
+      expect(fit).toHaveBeenCalledWith(element)
+      expect(fill).toHaveBeenCalledWith(element)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('nudges the whole keyboard in screen directions and offers unique rotation shortcuts', () => {
     const keyboard = { move: vi.fn(), rotate: vi.fn(), reset: vi.fn() }
     const canvas = canvasHandlers(initialEditor.current.board, initialViewport.set('flipped', true), vi.fn(), vi.fn(), vi.fn())
@@ -217,15 +287,24 @@ describe('editor keyboard bindings', () => {
     expect(keyboard.reset).toHaveBeenCalledOnce()
   })
 
-  it('cycles layer visibility from the canvas shortcut and the action finder', () => {
-    const cycleVisibility = vi.fn()
-    const controller = editorController({ cycleVisibility })
+  it('opens and closes selection visibility options from canvas shortcuts', () => {
+    const toggleVisibilityDrawer = vi.fn()
+    const closeVisibilityDrawer = vi.fn()
+    const controller = editorController({
+      toggleVisibilityDrawer,
+      closeVisibilityDrawer,
+    })
     const shortcut = { key: 'T', shiftKey: true } as KeyboardEvent
     expect(keyboardAction(shortcut, controller.actions)?.id).toBe('visibility')
     const action = searchActions(controller.actions, 'visibility')[0]
     controller.execute(action.id)
-    expect(cycleVisibility).toHaveBeenCalledOnce()
-    expect(editorActions().find(item => item.id === 'visibility')?.disabled).toBe(true)
+    expect(action.label).toBe('Selection visibility options')
+    expect(toggleVisibilityDrawer).toHaveBeenCalledOnce()
+    controller.execute('cancel')
+    expect(closeVisibilityDrawer).toHaveBeenCalledOnce()
+    expect(
+      editorActions().find((item) => item.id === 'visibility')?.disabled,
+    ).toBe(true)
   })
 
   it('protects the keyboard root from clipboard and deletion actions', () => {

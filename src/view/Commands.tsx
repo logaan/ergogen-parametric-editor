@@ -1,4 +1,5 @@
 import { ArrowLeft, Keyboard, Search } from 'lucide-react'
+import { shortcutAliases } from '../controllers/actions'
 import type {
   Action,
   CommandsState,
@@ -22,7 +23,8 @@ const keyLabels: Record<string, string> = {
 
 function Shortcut({ value }: { value?: string }) {
   if (!value) return null
-  const keys = value === '+' ? [value] : value.split('+')
+  const keys = value.split('+').filter(Boolean)
+  if (value.endsWith('+')) keys.push('+')
   return (
     <span className="command-key-chord" aria-label={value}>
       {keys.map((key, index) => (
@@ -30,6 +32,17 @@ function Shortcut({ value }: { value?: string }) {
       ))}
     </span>
   )
+}
+
+function shortcutsFor(value?: string) {
+  return value
+    ? [
+        value,
+        ...Object.keys(shortcutAliases).filter(
+          (key) => shortcutAliases[key] === value,
+        ),
+      ]
+    : []
 }
 
 function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
@@ -48,7 +61,12 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
                 <div key={action.id}>
                   <dt>{action.label}</dt>
                   <dd>
-                    <Shortcut value={action.shortcut} />
+                    {shortcutsFor(action.shortcut).map((value, index) => (
+                      <span key={value}>
+                        {index > 0 && ' / '}
+                        <Shortcut value={value} />
+                      </span>
+                    ))}
                   </dd>
                 </div>
               ))}
@@ -59,8 +77,9 @@ function ShortcutList({ groups }: Pick<Props['handlers'], 'groups'>) {
       <section className="command-pointer-help" aria-label="Layers">
         <h2>Layers</h2>
         <p>
-          Press <kbd>Shift</kbd>+<kbd>H</kbd> while focused on a layer to hide
-          or show it.
+          Press <kbd>Shift</kbd>+<kbd>H</kbd> while focused on a layer to open
+          its visibility options. Double-click the visibility button to hide or
+          show the layer.
         </p>
       </section>
       <section className="command-pointer-help" aria-label="Side panels">
@@ -167,7 +186,7 @@ function SearchActions({ state, handlers }: Pick<Props, 'state' | 'handlers'>) {
               aria-selected={position === index}
               title={
                 action.shortcut
-                  ? `${action.label} (${action.shortcut})`
+                  ? `${action.label} (${shortcutsFor(action.shortcut).join(' or ')})`
                   : action.label
               }
               onClick={handlers.onChoose}

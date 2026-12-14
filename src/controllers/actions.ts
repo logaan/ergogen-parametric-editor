@@ -41,6 +41,18 @@ export const workspaceShortcuts: Readonly<
 }
 export const flipShortcut = 'Shift+F'
 export const transparencyShortcut = 'Shift+T'
+export const shortcutAliases: Readonly<Record<string, string>> = {
+  'Mod+Y': 'Mod+Shift+Z',
+  F: 'Mod+0',
+  '+': 'Mod++',
+  '=': 'Mod++',
+  'Mod+=': 'Mod++',
+  '-': 'Mod+-',
+  'Mod+_': 'Mod+-',
+  Backspace: 'Delete',
+  '{': 'Shift+[',
+  '}': 'Shift+]',
+}
 const keyboardTurns = [['[', 1], [']', -1], ['Shift+[', 15], ['Shift+]', -15]] as const
 export const keyboardRotationShortcuts = keyboardTurns.map(([shortcut]) => shortcut)
 type Inputs = {
@@ -58,7 +70,8 @@ type Inputs = {
     ReturnType<typeof import('./navigation').navigation>,
     'search' | 'help' | 'onHome' | 'onOpen'
   >
-  cycleVisibility?: () => void
+  toggleVisibilityDrawer?: () => void
+  closeVisibilityDrawer?: () => void
   toggleLayers: () => void
   layersVisible?: boolean
   toggleDetails?: () => void
@@ -409,8 +422,26 @@ function fileActions({
   ]
 }
 
+function zoomActions(canvas: Inputs['canvas']) {
+  const view = bind('Canvas')
+  const adjustFrame = (change: (element: Element) => void) => () => {
+    const element = document.querySelector('.board-canvas')
+    if (element) change(element)
+  }
+  return [
+    view('fit', 'Fit board', 'Mod+0', adjustFrame(canvas.fit)),
+    view('fill', 'Fill canvas', 'Mod+9', adjustFrame(canvas.fill)),
+    view('zoom-100', 'Zoom to 100%', 'Mod+1', () => canvas.setZoom(1)),
+    view('zoom-200', 'Zoom to 200%', 'Mod+2', () => canvas.setZoom(2)),
+    view('zoom-300', 'Zoom to 300%', 'Mod+3', () => canvas.setZoom(3)),
+    view('zoom-in', 'Zoom in', 'Mod++', () => canvas.zoom(0.2)),
+    view('zoom-out', 'Zoom out', 'Mod+-', () => canvas.zoom(-0.2)),
+  ]
+}
+
 function generalActions({
-  cycleVisibility,
+  toggleVisibilityDrawer,
+  closeVisibilityDrawer,
   exitKeyboard,
   toggleLayers,
   layersVisible,
@@ -459,22 +490,24 @@ function generalActions({
           : handlers.apply(),
       !dirty,
     ),
-    edit('cancel', 'Cancel tool, deselect or exit group', 'Escape', cancel),
+    edit(
+      'cancel',
+      'Cancel tool, deselect or exit group',
+      'Escape',
+      closeVisibilityDrawer ?? cancel,
+    ),
     view('select', 'Select tool', 'V', () => {
       canvas.mode('select')
       if (tool.action) cancel()
     }),
     view('pan', 'Pan tool', 'H', () => canvas.mode('pan')),
-    view('fit', 'Fit board', 'F', () => {
-      const el = document.querySelector('.board-canvas')
-      if (el) canvas.fit(el)
-    }),
+    ...zoomActions(canvas),
     view(
       'visibility',
-      'Cycle selection visibility',
+      'Selection visibility options',
       transparencyShortcut,
-      cycleVisibility ?? (() => {}),
-      !cycleVisibility,
+      toggleVisibilityDrawer ?? (() => {}),
+      !toggleVisibilityDrawer,
     ),
     view('flip', 'Flip board view', flipShortcut, canvas.onFlip),
     view(
@@ -494,8 +527,6 @@ function generalActions({
         ]
       : []),
     view('grid', 'Toggle grid', 'G', canvas.onGrid),
-    view('zoom-in', 'Zoom in', '+', () => canvas.zoom(1.2)),
-    view('zoom-out', 'Zoom out', '-', () => canvas.zoom(1 / 1.2)),
   ]
 }
 
@@ -542,13 +573,6 @@ function combo(event: KeyboardEvent) {
 
 export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
   const name = combo(event)
-  const aliases: Record<string, string> = {
-    'Mod+Y': 'Mod+Shift+Z',
-    '=': '+',
-    Backspace: 'Delete',
-    '{': 'Shift+[',
-    '}': 'Shift+]',
-  }
   if (
     event.target &&
     event.target instanceof Element &&
@@ -556,7 +580,9 @@ export function keyboardAction(event: KeyboardEvent, actions: Action[]) {
     !['Mod+Enter', 'Mod+O', 'Mod+S'].includes(name)
   )
     return
-  const action = actions.find((a) => a.shortcut === (aliases[name] ?? name))
+  const action = actions.find(
+    (a) => a.shortcut === (shortcutAliases[name] ?? name),
+  )
   if (
     action &&
     ['copy', 'cut', 'paste'].includes(action.id) &&
