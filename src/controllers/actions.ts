@@ -18,7 +18,8 @@ import { keyboardPath, layerSelection } from '../models/layerTree'
 import { groupKeys } from '../models/points'
 import { snappedStep } from '../models/grid'
 import { add, rotate } from '../models/shapes'
-import { footprintDefaults, isFootprintPath } from '../models/pcb'
+import { addedFootprintLabel, addedFootprints, isFootprintPath } from '../models/pcb'
+import { libraryOutlines, outlineParts, stockFootprints } from '../models/catalog'
 import { pointActions, type pointsHandlers } from './points'
 import type { shapeHandlers } from './shapes'
 import { canPlaceFootprint, type pcbHandlers } from './pcb'
@@ -26,6 +27,7 @@ import type { editorHandlers, Editor } from './editor'
 import type { canvasHandlers } from './canvas'
 import { isKeyDefaults, type Path } from '../models/tree'
 import type { Vector } from '../models/transform'
+import type { Config } from '../models/design'
 import { fileSupportError } from './files'
 
 type Bound = Action & { run: () => void }
@@ -309,7 +311,7 @@ function configurationActions({ handlers, onShowProperties }: Inputs) {
   )
 }
 
-function creationDisabled(config: Inputs['handlers']['tools']['config'], path: Path, kind: string) {
+function creationDisabled(config: Config, path: Path, kind: string) {
   if (kind.startsWith('new-')) return false
   if (path.length < 2) return true
   return ['outline', 'case-reference'].includes(kind) && !previousGroups(config, path).length
@@ -336,13 +338,13 @@ function workspaceActions(input: Inputs) {
     kind: string,
     area: Workspace,
     label: string,
-    shortcut?: string,
+    id = kind,
   ) {
     const target = path[0] === area ? path : workspacePath(config, area)
     return bind(workspaces[area])(
-      kind,
+      id,
       label,
-      shortcut,
+      undefined,
       () => {
         const result = create(config, board, target, kind)
         commit(result.config, result.path)
@@ -356,8 +358,11 @@ function workspaceActions(input: Inputs) {
     point('column', 'Add column', 'Shift+C', points.addColumn, !hasZone),
     point('row', 'Add row', 'Shift+R', points.addRow, !hasZone),
     add('new-outline', 'outlines', 'New outline'),
-    ...['rectangle', 'circle', 'hull', 'keycaps', 'polygon', 'outline'].map(
-      (kind) => add(kind, 'outlines', 'Add ' + kind),
+    ...Object.entries(outlineParts).map(([kind, label]) =>
+      add(kind, 'outlines', 'Add ' + label),
+    ),
+    ...Object.entries(libraryOutlines).map(([kind, label]) =>
+      add(kind, 'outlines', 'Add ' + label + ' outline', 'outline-' + kind),
     ),
     bind('Outlines')(
       'draw',
@@ -375,8 +380,11 @@ function workspaceActions(input: Inputs) {
     ),
     add('new-pcb', 'pcbs', 'New PCB'),
     add('edge', 'pcbs', 'Add PCB outline'),
-    ...Object.keys(footprintDefaults).map((kind) =>
-      add(kind, 'pcbs', 'Add ' + kind.slice(9).replaceAll('_', ' ')),
+    ...Object.entries(stockFootprints).map(([kind, { label }]) =>
+      add(kind, 'pcbs', 'Add ' + label + ' footprint'),
+    ),
+    ...Object.keys(addedFootprints).map((kind) =>
+      add(kind, 'pcbs', 'Add ' + addedFootprintLabel(kind)),
     ),
     bind('PCBs')(
       'counterclockwise',

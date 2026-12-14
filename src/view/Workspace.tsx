@@ -6,7 +6,8 @@ import type { PropertyHandlers } from '../controllers/properties'
 import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
-import { footprintDefaults } from '../models/pcb'
+import { addedFootprintLabel, addedFootprints } from '../models/pcb'
+import { libraryOutlines, outlineParts, stockFootprints } from '../models/catalog'
 import { previousGroups } from '../models/objects'
 import { isKeyDefaults } from '../models/tree'
 import { Points, PointsTools, PointToolDetails } from './Points'
@@ -20,7 +21,8 @@ type Props = ToolProps & {
   pcb: ReturnType<typeof pcbHandlers>
 }
 
-function OutlineActions({ properties, path }: Props) {
+function OutlineActions({ config, properties, path }: Props) {
+  const hasSource = previousGroups(config, path).length > 0
   return (
     <>
       <button
@@ -41,12 +43,18 @@ function OutlineActions({ properties, path }: Props) {
           <option disabled value="">
             + Add part
           </option>
-          <option value="rectangle">Rectangle</option>
-          <option value="circle">Circle</option>
-          <option value="keycaps">Key rectangles</option>
-          <option value="hull">Hull</option>
-          <option value="polygon">Polygon</option>
-          <option value="outline">Outline reference</option>
+          <optgroup label="Outline parts">
+            {Object.entries(outlineParts).map(([kind, label]) => (
+              <option key={kind} value={kind} disabled={kind === 'outline' && !hasSource}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Ergogen library outlines">
+            {Object.entries(libraryOutlines).map(([kind, label]) => (
+              <option key={kind} value={kind}>{label}</option>
+            ))}
+          </optgroup>
         </select>
       )}
     </>
@@ -75,11 +83,16 @@ function BoardActions({ properties, path }: Props) {
             <option disabled value="">
               + Add footprint
             </option>
-            {Object.keys(footprintDefaults).map((kind) => (
-              <option value={kind} key={kind}>
-                {kind.split('/')[1].replaceAll('_', ' ')}
-              </option>
-            ))}
+            <optgroup label="Ergogen stock footprints">
+              {Object.entries(stockFootprints).map(([kind, { label }]) => (
+                <option value={kind} key={kind}>{label}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Ceoloide footprints">
+              {Object.keys(addedFootprints).map((kind) => (
+                <option value={kind} key={kind}>{addedFootprintLabel(kind)}</option>
+              ))}
+            </optgroup>
           </select>
           <button
             title="Add a PCB outline"

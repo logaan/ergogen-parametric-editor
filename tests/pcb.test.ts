@@ -279,7 +279,7 @@ pcbs.example.footprints:
     const input = config.toJS() as { pcbs: { example: { footprints?: object } } }
     input.pcbs.example.footprints = Object.entries(footprintDefaults).map(([what, params]) => ({ what, params }))
     const [pcb] = pcbGeometry(await engine.process(input, { debug: true }))
-    expect(pcb.footprints).toHaveLength(13)
+    expect(pcb.footprints).toHaveLength(Object.keys(footprintDefaults).length)
     expect(pcb.footprints.every(placement => placement.pads.length + placement.shapes.length + placement.texts.length > 0)).toBe(true)
   })
 

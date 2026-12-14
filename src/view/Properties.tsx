@@ -4,6 +4,7 @@ import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import { conversions, editable, missing, options } from '../models/fields'
 import { items } from '../models/objects'
+import { pcbTemplates } from '../models/catalog'
 import { entries, isKeyDefaults, type Path } from '../models/tree'
 import './properties.css'
 
@@ -86,7 +87,9 @@ function Scalar({ config, field, handlers }: FieldProps) {
     return (
       <select {...attrs} value={String(value)} onChange={handlers.change}>
         {[...new Set([String(value), ...choices])].map((choice) => (
-          <option key={choice}>{choice}</option>
+          <option key={choice} value={choice}>
+            {leaf === 'template' ? pcbTemplates[choice as keyof typeof pcbTemplates] ?? choice : choice}
+          </option>
         ))}
       </select>
     )
@@ -326,6 +329,7 @@ function Contents(props: Props) {
 }
 
 const geometryFields = new Set([
+  'accuracy',
   'adjust',
   'anchor',
   'asym',
@@ -335,12 +339,17 @@ const geometryFields = new Set([
   'extrude',
   'expand',
   'fillet',
+  'flip_horizontally',
+  'flip_vertically',
   'joints',
   'origin',
+  'paths',
   'points',
   'radius',
+  'resist',
   'rotate',
   'scale',
+  'segments',
   'shift',
   'size',
   'where',

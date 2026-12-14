@@ -524,5 +524,109 @@
     "align": "",
     "face": "",
     "text": ""
-  }
+  },
+  "alps": {
+    "designator": "S"
+  },
+  "button": {
+    "designator": "B",
+    "side": "F"
+  },
+  "choc": {
+    "designator": "S",
+    "hotswap": false,
+    "reverse": false,
+    "keycaps": false
+  },
+  "chocmini": {
+    "designator": "S",
+    "side": "F",
+    "reverse": false,
+    "keycaps": false
+  },
+  "diode": {
+    "designator": "D"
+  },
+  "jstph": {
+    "designator": "JST",
+    "side": "F"
+  },
+  "jumper": {
+    "designator": "J",
+    "side": "F"
+  },
+  "mx": {
+    "designator": "S",
+    "hotswap": false,
+    "reverse": false,
+    "keycaps": false
+  },
+  "oled": {
+    "designator": "OLED",
+    "side": "F",
+    "VCC": "VCC",
+    "GND": "GND"
+  },
+  "omron": {
+    "designator": "S"
+  },
+  "pad": {
+    "designator": "PAD",
+    "width": 1,
+    "height": 1,
+    "front": true,
+    "back": true,
+    "text": "",
+    "align": "left",
+    "mirrored": "{{mirrored}}"
+  },
+  "promicro": {
+    "designator": "MCU",
+    "orientation": "down",
+    "RAW": "RAW",
+    "GND": "GND",
+    "RST": "RST",
+    "VCC": "VCC",
+    "P21": "P21",
+    "P20": "P20",
+    "P19": "P19",
+    "P18": "P18",
+    "P15": "P15",
+    "P14": "P14",
+    "P16": "P16",
+    "P10": "P10",
+    "P1": "P1",
+    "P0": "P0",
+    "P2": "P2",
+    "P3": "P3",
+    "P4": "P4",
+    "P5": "P5",
+    "P6": "P6",
+    "P7": "P7",
+    "P8": "P8",
+    "P9": "P9"
+  },
+  "rgb": {
+    "designator": "LED",
+    "side": "F",
+    "VCC": "VCC",
+    "GND": "GND"
+  },
+  "rotary": {
+    "designator": "ROT"
+  },
+  "scrollwheel": {
+    "designator": "S",
+    "reverse": false
+  },
+  "slider": {
+    "designator": "T",
+    "side": "F"
+  },
+  "trrs": {
+    "designator": "TRRS",
+    "reverse": false,
+    "symmetric": false
+  },
+  "via": {}
 }

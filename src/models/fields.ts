@@ -2,6 +2,8 @@ import { List, OrderedMap } from 'immutable'
 import type { Board, Config } from './design'
 import { entries, write, type Path } from './tree'
 import { caseSources, partInfo, previousGroups } from './objects'
+import { libraryOutlines, pcbTemplates, svgOutlineSettings } from './catalog'
+import { footprintDefaults, isFootprintPath } from './pcb'
 import parameters from './parameters.json'
 
 type Fields = Record<string, unknown>
@@ -50,17 +52,27 @@ const shapes: Record<string, Fields> = {
   hull: { concavity: 50, extend: true, symmetric: true },
   polygon: {},
   outline: { origin: xy },
+  svg: svgOutlineSettings,
+  ...Object.fromEntries(Object.keys(libraryOutlines).map((what) => [what, svgOutlineSettings])),
 }
 
 export function editable(config: Config, path: Path) {
   const area = path[0]
-  if (path.length !== 3 || (area !== 'cases' && area !== 'outlines')) return config
+  if (area === 'pcbs') return explicitPcbTemplate(config, path)
+  if (path.length !== 3 || !['cases', 'outlines'].includes(String(area))) return config
   const current = config.getIn(path)
   if (typeof current === 'string') {
     const cases = area === 'cases' ? previousGroups(config, path) : []
     return write(config, path, partInfo(current, cases))
   }
   if (area === 'cases') return explicitCaseSource(config, path, current)
+  return config
+}
+
+function explicitPcbTemplate(config: Config, path: Path) {
+  const current = config.getIn(path)
+  if (path.length === 2 && OrderedMap.isOrderedMap(current) && !current.get('template'))
+    return write(config, [...path, 'template'], 'kicad5')
   return config
 }
 
@@ -106,16 +118,18 @@ function outlineFields(config: Config, path: Path): Fields {
 }
 
 function pcbFields(config: Config, path: Path): Fields {
-  if (path.length === 2)
-    return { template: 'kicad8', references: true, params: {} }
+  if (path.length === 2) return { template: 'kicad5', references: true, params: {} }
   if (path[2] === 'outlines') return { layer: 'Edge.Cuts' }
+  if (!isFootprintPath(path)) return {}
   if (path.length === 4) return { ...placement, params: {} }
-  if (!path.includes('params')) return {}
-  const type = config.getIn([
-    ...path.slice(0, 4),
-    'what',
-  ]) as keyof typeof parameters
-  return { ...parameters[type], mirror: {} }
+  const suffix = path.slice(4).join('.')
+  if (suffix !== 'params' && suffix !== 'params.mirror') return {}
+  const type = String(config.getIn([...path.slice(0, 4), 'what']))
+  return {
+    ...(parameters as Record<string, Fields>)[type],
+    ...footprintDefaults[type],
+    ...(suffix === 'params' ? { mirror: {} } : {}),
+  }
 }
 
 function additions(config: Config, path: Path): Fields {
@@ -176,19 +190,29 @@ export function listAddition(config: Config, path: Path, board: Board) {
   return ''
 }
 
-export function options(config: Config, path: Path) {
+const propertyChoices: ReadonlyMap<string, readonly string[]> = new Map([
+  ['asym', ['source', 'clone', 'both', 'left', 'right']],
+  ['side', ['F', 'B']],
+  ['method', ['average', 'intersect']],
+])
+
+export function options(config: Config, path: Path): readonly string[] {
   const leaf = path.at(-1)
   if (leaf === 'operation')
     return path[0] === 'cases'
       ? ['add', 'subtract', 'intersect']
       : ['add', 'subtract', 'intersect', 'stack']
-  if (leaf === 'asym') return ['source', 'clone', 'both', 'left', 'right']
-  if (leaf === 'side') return ['F', 'B']
-  if (leaf === 'method') return ['average', 'intersect']
-  if (leaf === 'outline') return caseSources(config, path, 'outline')
+  if (path[0] === 'pcbs') return pcbOptions(config, path)
   if (path[0] === 'cases' && path.length === 4) return caseOptions(config, path)
   if (leaf === 'name' && path[0] === 'outlines') return previousGroups(config, path)
-  return []
+  return propertyChoices.get(String(leaf)) ?? []
+}
+
+function pcbOptions(config: Config, path: Path): readonly string[] {
+  const leaf = path.at(-1)
+  if (leaf === 'template' && path.length === 3) return Object.keys(pcbTemplates)
+  if (leaf === 'outline') return caseSources(config, path, 'outline')
+  return propertyChoices.get(String(leaf)) ?? []
 }
 
 function caseOptions(config: Config, path: Path) {

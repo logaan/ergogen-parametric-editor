@@ -2,6 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import type { Config, Board } from './design'
 import { entries, unique, write, type Path } from './tree'
 import { footprintDefaults } from './pcb'
+import { libraryOutlines } from './catalog'
 
 export const workspaces = {
   keys: 'Keys',
@@ -195,8 +196,8 @@ function pcbPart(
     })
   }
   const params = footprintDefaults[kind]
-  if (!params) throw Error('Choose a footprint')
-  const key = board.keys.first()!
+  if (!Object.hasOwn(footprintDefaults, kind)) throw Error('Choose a footprint')
+  const key = board.keys.first()
   const node = config.getIn(group)
   const index = List.isList(node)
     ? node.size
@@ -205,20 +206,22 @@ function pcbPart(
   return {
     config: write(config, target, {
       what: kind,
-      where: { ref: key.name },
+      where: key ? { ref: key.name } : {},
       params,
     }),
     path: target,
   }
 }
 
-function primitive(board: Board, kind: string) {
-  const first = board.keys.first()!
-  const where = { shift: [first.x, first.y] }
-  const what = kind
-  if (kind === 'rectangle') return { what, where, size: [22, 18], corner: 1 }
-  if (kind === 'circle') return { what, where, radius: 6 }
-  if (kind === 'hull')
+function defaultOutlinePart(board: Board, what: string) {
+  const first = board.keys.first()
+  const where = { shift: [first?.x ?? 0, first?.y ?? 0] }
+  if (Object.hasOwn(libraryOutlines, what)) return { what, where }
+  if (what === 'rectangle') return { what, where, size: [22, 18], corner: 1 }
+  if (what === 'circle') return { what, where, radius: 6 }
+  if (what === 'svg')
+    return { what, where, paths: ['M -8 -8 H 8 V 8 H -8 Z'] }
+  if (what === 'hull')
     return {
       what,
       points: board.keys.map((k) => k.name).toArray(),
@@ -231,7 +234,9 @@ function primitive(board: Board, kind: string) {
     [0, 24],
     [-24, 0],
   ].map((shift) => ({ shift }))
-  return { what, where, points }
+  return what === 'path'
+    ? { what, where, segments: [{ type: 'line', points }] }
+    : { what, where, points }
 }
 
 function newPart(config: Config, board: Board, path: Path, kind: string) {
@@ -243,7 +248,7 @@ function newPart(config: Config, board: Board, path: Path, kind: string) {
       size: 18,
       corner: 1,
     })
-  if (kind !== 'outline') return append(config, group, primitive(board, kind))
+  if (kind !== 'outline') return append(config, group, defaultOutlinePart(board, kind))
   const source = previousGroups(config, group).at(-1)
   if (!source)
     throw Error('Create a second outline to reference an earlier outline.')
