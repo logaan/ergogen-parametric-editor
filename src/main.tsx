@@ -1,3 +1,5 @@
+import { completionHandlers, trackCompletion, type Completion } from './controllers/completion'
+import { Completions, Suggestions } from './view/ExpressionInput'
 import { ReferenceLines } from './view/ReferenceLines'
 import { referenceEditing } from './controllers/referenceEditing'
 import {
@@ -396,7 +398,10 @@ function App() {
   )
   const display = comparison(work, state, placement, viewport, keyboard)
   const tools = { ...handlers.tools, settings, freezeFrame: canvas.freezeFrame }
+  const [completion, setCompletion] = useState<Completion>(null)
+  useLayoutEffect(() => trackCompletion(completion, setCompletion), [completion, details, screen, id])
   const active = pointTools(tools, layers.selection)
+  const completions = completionHandlers(completion, setCompletion, active.config, board)
   const [matchPreview, setMatchPreview] = useState<PreviewState>(null)
   const matchInput = useMemo(
     () => previewSource(active.path, tool.edits ?? config, screen === 'editor' && details.visible && details.tab !== 'yaml'),
@@ -592,39 +597,42 @@ function App() {
         </Canvas>
       </main>
       {details.visible && (
-        <Details
-          keyboardGeometry={display.geometry}
-          panel={resize.details}
-          tab={details.tab}
-          onTab={panels.onTab}
-          onTabKeyDown={panels.onTabKeyDown}
-          identity={
-            display.identity ?? selectionIdentity(layers.selection, selected)
-          }
-          properties={{
-            ...active,
-            handlers: workspace.properties,
-            placementPreview: matches,
-            busy: detailsBusy,
-            error: state.error,
-          }}
-          inspector={{
-            center,
-            busy: detailsBusy,
-            selected: canvasSelection,
-            draft,
-            error: state.error,
-            dirty: yamlDirty,
-            handlers: inspectorHandlers(
-              canvasSelection,
-              handlers.transform,
-              handlers.resetDraft,
-              handlers.setDraft,
-              handlers.apply,
+        <Completions.Provider value={completions}>
+          <Details
+            keyboardGeometry={display.geometry}
+            panel={resize.details}
+            tab={details.tab}
+            onTab={panels.onTab}
+            onTabKeyDown={panels.onTabKeyDown}
+            identity={
+              display.identity ?? selectionIdentity(layers.selection, selected)
+            }
+            properties={{
+              ...active,
+              handlers: workspace.properties,
+              placementPreview: matches,
+              busy: detailsBusy,
+              error: state.error,
+            }}
+            inspector={{
               center,
-            ),
-          }}
-        />
+              busy: detailsBusy,
+              selected: canvasSelection,
+              draft,
+              error: state.error,
+              dirty: yamlDirty,
+              handlers: inspectorHandlers(
+                canvasSelection,
+                handlers.transform,
+                handlers.resetDraft,
+                handlers.setDraft,
+                handlers.apply,
+                center,
+              ),
+            }}
+          />
+          <Suggestions {...completions} />
+        </Completions.Provider>
       )}
       <Status
         count={layers.selection.size}

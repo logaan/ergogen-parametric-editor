@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { Completions } from './ExpressionInput'
 import { Crosshair } from 'lucide-react'
 import type {
   ComponentProps,
@@ -39,11 +41,13 @@ export function Details({
   panel,
   keyboardGeometry,
 }: Props) {
+  const completions = useContext(Completions)
   const area = properties.path[0]
   const points = !area || area === 'points' || area === 'keys'
   return (
     <aside
       id="details-pane"
+      onChangeCapture={completions?.change}
       className="details"
       aria-label="Selection"
       inert={properties.busy || inspector.busy}

@@ -1,3 +1,4 @@
+import { ExpressionInput } from './ExpressionInput'
 import { List, is } from 'immutable'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import type { PropertyHandlers } from '../controllers/properties'
@@ -94,7 +95,7 @@ function Arguments({ config, field, handlers }: Props) {
           {params.map((name, index) => (
             <label key={index}>
               <code>{name}</code>
-              <input value={String(args.get(index) ?? '')} data-path={encode(field)} data-index={index}
+              <ExpressionInput value={String(args.get(index) ?? '')} data-path={encode(field)} data-index={index}
                 title={`Argument for ${name}`} onChange={handlers.argument} />
             </label>
           ))}

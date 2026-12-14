@@ -1,3 +1,4 @@
+import { ExpressionInput } from './ExpressionInput'
 import { List } from 'immutable'
 import { ArrowDown, ArrowUp, Crosshair, Plus, X } from 'lucide-react'
 import type { AnchorHandlers } from '../controllers/anchorFields'
@@ -114,7 +115,7 @@ function Angle({ setting, ...props }: Props & { setting: 'orient' | 'rotate' }) 
         : (
           <label>
             {label}
-            <input data-path={pathData(field)} data-key={setting} title={label + ' by an angle or unit expression'} value={String(angle ?? '')} spellCheck={false} onChange={handlers.onPose} />
+            <ExpressionInput data-path={pathData(field)} data-key={setting} title={label + ' by an angle or unit expression'} value={String(angle ?? '')} spellCheck={false} onChange={handlers.onPose} />
           </label>
         )}
       <button type="button" data-path={pathData(field)} data-key={setting} title={nested ? label + ' by angle' : label + ' toward an anchor'} onClick={handlers.onAngleType}>
@@ -138,7 +139,7 @@ function Transforms(props: Props) {
           {['X', 'Y'].map((axis, index) => (
             <label key={axis}>
               Shift {axis}
-              <input data-path={pathData(field)} data-axis={index} title={'Shift along local ' + axis + ' in millimetres or units'} value={String(shift.get(index, 0))} spellCheck={false} onChange={handlers.onShift} />
+              <ExpressionInput data-path={pathData(field)} data-axis={index} title={'Shift along local ' + axis + ' in millimetres or units'} value={String(shift.get(index, 0))} spellCheck={false} onChange={handlers.onShift} />
             </label>
           ))}
         </div>

@@ -1,3 +1,5 @@
+import { expressionField } from '../models/expressions'
+import { ExpressionInput } from './ExpressionInput'
 import { referenceSource, referenceValue } from '../models/references'
 import { List, OrderedMap } from 'immutable'
 import { Copy, Plus, X } from 'lucide-react'
@@ -64,7 +66,7 @@ function Extras({ field, handlers, config, board }: FieldProps) {
             placeholder="Name"
           />
           {measure ? (
-            <input name="value" aria-label="Initial value" placeholder="0 or expression"
+            <ExpressionInput name="value" aria-label="Initial value" placeholder="0 or expression"
               title="Initial number or unit expression (Enter to add)" />
           ) : <select
             name="kind"
@@ -126,11 +128,12 @@ function Scalar({ config, field, handlers, board }: FieldProps) {
         ))}
       </select>
     )
+  const Input = expressionField(field, value) ? ExpressionInput : 'input'
   const list = ['ref', 'where', 'orient'].includes(leaf)
     ? 'references'
     : undefined
   return (
-    <input
+    <Input
       {...attrs}
       list={list}
       value={String(value ?? '')}
@@ -218,7 +221,7 @@ function Vertices({ field, board, config, handlers }: FieldProps) {
               {board.keys.map(key => <option key={key.name}>{key.name}</option>)}
             </select>
             {['X', 'Y'].map((axis, i) => (
-              <input key={axis} aria-label={label + ' shift ' + axis} title={label + ' shift ' + axis + ' in mm or units'}
+              <ExpressionInput key={axis} aria-label={label + ' shift ' + axis} title={label + ' shift ' + axis + ' in mm or units'}
                 data-path={encode([...path, 'shift', i])} value={String(config.getIn([...path, 'shift', i]) ?? '')}
                 onChange={handlers.change} />
             ))}
@@ -409,7 +412,7 @@ function OriginFields({ config, path, handlers }: Props) {
       {['X', 'Y'].map((axis, index) => (
         <label className="origin-axis" key={axis}>
           {axis}
-          <input data-path={encode(field)} data-axis={index} value={String(pair.get(index) ?? 0)}
+          <ExpressionInput data-path={encode(field)} data-axis={index} value={String(pair.get(index) ?? 0)}
             title={`Splay origin ${axis} in mm or a unit expression`} onChange={handlers.originValue} />
         </label>
       ))}
@@ -433,7 +436,7 @@ function ColumnKey(props: Props & { geometry?: boolean }) {
         return (
           <label className="field" key={name}>
             <span>{name}</span>
-            <input
+            <ExpressionInput
               title={`Set column ${name} in ${name === 'splay' ? 'degrees' : 'mm'} or enter an expression`}
               data-path={encode(field)}
               value={String(config.getIn(field) ?? '')}
@@ -517,7 +520,7 @@ function Bindings({ config, path, handlers }: Props) {
           {names.map((side, index) => {
             const value = sides.get(index)
             const label = key + ' ' + side.toLowerCase() + ' margin'
-            return <input key={side} aria-label={label} title={label + ' in mm or units. Clear for auto binding.'}
+            return <ExpressionInput key={side} aria-label={label} title={label + ' in mm or units. Clear for auto binding.'}
               placeholder={value === -1 ? 'Auto' : '–'} value={value === -1 ? '' : String(value ?? '')}
               data-side={index} data-path={encode(field)} onChange={handlers.bindingSide} />
           })}
@@ -609,7 +612,7 @@ function PointContents(props: Props) {
       {isZoneRow(path) && (
         <label className="field">
           <span>padding</span>
-          <input title="Set row padding to the next row in mm or enter an expression. Clear to inherit."
+          <ExpressionInput title="Set row padding to the next row in mm or enter an expression. Clear to inherit."
             data-path={encode(padding)} value={String(config.getIn(padding) ?? '')}
             placeholder="Inherited" onChange={handlers.layoutValue} />
         </label>
@@ -683,7 +686,7 @@ function ReferenceEditor({ config, handlers, tool, board }: Props) {
       {scalar ? (
         <label>
           {name}
-          <input data-path={encode(field)} data-key={name} onChange={handlers.anchors.onPose}
+          <ExpressionInput data-path={encode(field)} data-key={name} onChange={handlers.anchors.onPose}
             title={name === 'rotate' ? 'Set zone rotation in degrees or units' : 'Set mirror distance in mm or units'}
             value={String(referenceValue(config, [...field, name], board.resolved) ?? '')} />
         </label>
