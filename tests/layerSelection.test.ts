@@ -71,10 +71,20 @@ describe('Layers selection', () => {
   it('preserves selection when switching Layers-selected points back to Keys', () => {
     const app = editor()
     app.select(home, thumb)
-    expect(app.state.tool.focus).toEqual(['points'])
+    expect(app.state.tool.focus).toEqual([])
     app.handlers.tools.choose([])
     expect(app.state.tool.selection.toArray()).toEqual([['keys', 'matrix_left_home'], ['keys', 'thumb']])
     expect(app.state.selected).toBe('thumb')
+    expect(app.state.scope).toBe('key')
+  })
+
+  it('keeps the explicit key level when switching back to Keys', () => {
+    const app = editor()
+    app.select(home)
+    app.handlers.tools.choose([])
+    expect(app.state.tool.focus).toEqual(home.slice(0, 5))
+    expect(app.state.tool.selection.toArray()).toEqual([['keys', 'matrix_left_home']])
+    expect(app.state.scope).toBe('key')
   })
 
   it('matches row membership and nudges overlapping selections only once', async () => {

@@ -1,6 +1,10 @@
 import { List, OrderedMap } from 'immutable'
 import { describe, expect, it } from 'vitest'
+import type { MouseEvent } from 'react'
+import { initialViewport } from '../src/controllers/canvas'
+import { editorHandlers, initialEditor, inspection } from '../src/controllers/editor'
 import { generate } from '../src/controllers/engine'
+import { hierarchyHandlers } from '../src/controllers/hierarchy'
 import { read, keyPath, type Board } from '../src/models/design'
 import {
   ascend,
@@ -41,27 +45,55 @@ const board: Board = {
 const first = layout.keys[0]
 const column = keyPath(first).slice(0, 5)
 const zone = column.slice(0, 3)
-const group = groupSelection(board, first, [])
+const group = groupSelection(board, first, zone)
 
 describe('selection levels', () => {
-  it('selects a column by default, then its individual children', () => {
+  it('selects whole zones at the root, columns within a zone, and keys within a column', () => {
+    expect(groupSelection(board, first, []).size).toBe(6)
     expect(group.size).toBe(3)
     expect(group.last()).toEqual(['keys', first.name])
     expect(groupSelection(board, first, column).size).toBe(1)
     expect(inside(layout.keys[3], column)).toBe(false)
     expect(inside(layout.keys[3], ascend(column))).toBe(true)
-    expect(ascend(zone)).toEqual(['points'])
+    expect(ascend(zone)).toEqual([])
+    expect(depth([])).toBe(3)
     expect(depth(['points'])).toBe(3)
+  })
+  it('updates the inspector scope while drilling down and clears selection when exiting', () => {
+    let state = initialEditor.set('current', { config, name: 'Layout', board })
+    const handlers = () => hierarchyHandlers(editorHandlers(state, (next) => {
+      state = typeof next === 'function' ? next(state) : next
+    }, () => {}), initialViewport)
+    const target = { closest: () => target, getAttribute: () => first.name }
+    const doubleClick = { target } as unknown as MouseEvent<SVGSVGElement>
+    handlers().select(first)
+    expect(state.tool.selection.size).toBe(6)
+    expect(inspection(state).scope).toBe('zone')
+    handlers().capture.onDoubleClick(doubleClick)
+    expect(state.tool.focus).toEqual(zone)
+    expect(state.tool.selection.size).toBe(3)
+    expect(inspection(state).scope).toBe('column')
+    handlers().capture.onDoubleClick(doubleClick)
+    expect(state.tool.focus).toEqual(column)
+    expect(state.tool.selection.toArray()).toEqual([['keys', first.name]])
+    expect(inspection(state).scope).toBe('key')
+    handlers().up()
+    expect(state.tool.focus).toEqual(zone)
+    expect(state.tool.selection.isEmpty()).toBe(true)
+    expect(inspection(state).selected).toBeUndefined()
+    expect(inspection(state).scope).toBe('config')
+    handlers().up()
+    expect(state.tool.focus).toEqual([])
   })
   it('filters marquee hits and adds and removes complete sibling groups', () => {
     const hits = List<Path>([
       ['keys', layout.keys[3].name],
       ['keys', first.name],
     ])
-    const all = projectSelection(board, true, [], group, hits, 'add')
+    const all = projectSelection(board, true, zone, group, hits, 'add')
     expect(all.size).toBe(6)
     expect(
-      projectSelection(board, true, [], all, hits.take(1), 'remove').size,
+      projectSelection(board, true, zone, all, hits.take(1), 'remove').size,
     ).toBe(3)
     expect(
       projectSelection(board, true, column, group, hits, 'replace').size,

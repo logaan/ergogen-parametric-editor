@@ -13,19 +13,11 @@ export function Breadcrumbs({
   return (
     <div className="crumbs" aria-label="Editing level">
       <button
-        data-level='["points"]'
-        onClick={handlers.level}
-        aria-pressed={focus.length === 1}
-      >
-        Zones
-      </button>
-      <ChevronRight />
-      <button
         data-level="[]"
         onClick={handlers.level}
-        aria-pressed={!focus.length}
+        aria-pressed={focus.length < 3}
       >
-        Columns
+        Zones
       </button>
       {focus.length >= 3 && (
         <>
@@ -33,6 +25,7 @@ export function Breadcrumbs({
           <button
             data-level={JSON.stringify(focus.slice(0, 3))}
             onClick={handlers.level}
+            aria-pressed={focus.length === 3}
           >
             {focus[2]}
           </button>
@@ -41,7 +34,7 @@ export function Breadcrumbs({
       {focus.length >= 5 && (
         <>
           <ChevronRight />
-          <strong>{focus[4]}</strong>
+          <strong aria-current="location">{focus[4]}</strong>
         </>
       )}
       {focus.length >= 3 && (

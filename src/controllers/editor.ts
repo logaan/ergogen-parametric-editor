@@ -27,7 +27,7 @@ import {
 } from '../models/selection'
 import type { Path } from '../models/tree'
 import type { Vector } from '../models/transform'
-import { depth, groupSelection } from '../models/hierarchy'
+import { canonicalFocus, depth, groupSelection } from '../models/hierarchy'
 import { samePath } from '../models/shapes'
 import { templates } from '../models/templates'
 import { makeTool, type Tool, type ToolProps } from './tools'
@@ -88,16 +88,16 @@ function layerFocus(path: Path): Path {
   const { scope, path: group } = pointGroup(path)
   if (scope === 'key') return group.slice(0, 5)
   if (scope === 'column' || scope === 'row') return group.slice(0, 3)
-  return ['points']
+  return []
 }
 
 function pointsFocus(path: Path, selection: List<Path>): Path {
   if (path[0] !== 'points') return []
   const focus = layerFocus(path)
   const points = selection.filter(item => item[0] === 'points')
-  const depth = [5, 3, 1].find(size => size <= focus.length &&
+  const depth = [5, 3].find(size => size <= focus.length &&
     points.every(item => samePath(layerFocus(item).slice(0, size), focus.slice(0, size))))
-  return focus.slice(0, depth ?? 1)
+  return focus.slice(0, depth ?? 0)
 }
 
 function selectionName(
@@ -316,9 +316,8 @@ export function editorHandlers(
           key,
           change,
         )
-        const selection = tool.selection.some(item => item[0] === 'keys' && item[1] === key.name)
-          ? tool.selection
-          : focused(tool.selection, ['keys', key.name])
+        const alreadySelected = tool.selection.some(item => item[0] === 'keys' && item[1] === key.name)
+        const selection = alreadySelected ? tool.selection : focused(tool.selection, ['keys', key.name])
         const targets = intended(
           selectedKeys(current.board, selection),
           key,
@@ -326,7 +325,7 @@ export function editorHandlers(
         )
         patch({
           selected: key.name,
-          scope: scopeFor(tool.focus),
+          scope: alreadySelected ? state.scope : scopeFor(tool.focus),
           pending: {
             config: next,
             name: current.name,
@@ -349,15 +348,19 @@ export function editorHandlers(
   }
   function choose(next: Path) {
     if (next[0] !== tool.path[0]) resetView()
-    const selection = next.length ? focused(tool.selection, next) : keysSelection()
+    const keys = !next.length
+    const selection = keys ? keysSelection() : focused(tool.selection, next)
+    const fromKeyLayout = !tool.path.length || tool.path[0] === 'points'
+    const focus = keys && fromKeyLayout ? canonicalFocus(tool.focus) : pointsFocus(next, selection)
     patch({
       tool: makeTool({
         path: next,
-        focus: pointsFocus(next, selection),
+        focus,
         selection,
         pcbLayer: tool.pcbLayer,
       }),
-      selected: next.length ? state.selected : String(selection.last()?.[1] ?? ''),
+      selected: keys ? String(selection.last()?.[1] ?? '') : state.selected,
+      scope: keys ? keysScope(selection) : state.scope,
       error: '',
       draft: null,
     })
@@ -375,7 +378,13 @@ export function editorHandlers(
     if (depth(focus) === 3) return 'zone'
     return depth(focus) === 5 ? 'column' : 'key'
   }
-  function selectMany(selection: List<Path>, focus: Path) {
+  function keysScope(selection: List<Path>): Scope {
+    if (selection.isEmpty()) return 'config'
+    if (!tool.path.length) return state.scope
+    return scopeFor(layerFocus(tool.path))
+  }
+  function selectMany(selection: List<Path>, level: Path) {
+    const focus = canonicalFocus(level)
     const last = selection.last()
     const key = !tool.path.length
     const parent = tool.path.slice(0, tool.path[0] === 'points' ? 1 : 2)
@@ -384,7 +393,7 @@ export function editorHandlers(
       : (last ?? (tool.path[0] === 'points' && focus.length ? focus : parent))
     patch({
       tool: makeTool({ path, selection, focus, pcbLayer: tool.pcbLayer }),
-      selected: key ? String(last?.[1] ?? '') : state.selected,
+      selected: selection.size ? (key ? String(last?.[1] ?? '') : state.selected) : '',
       scope: selection.size ? scopeFor(focus) : 'config',
       draft: null,
       error: '',
@@ -470,7 +479,7 @@ export function editorHandlers(
         patch({
           tool: makeTool({ path, selection, focus, pcbLayer: tool.pcbLayer }),
           selected: key?.name ?? '',
-          scope: key ? scopeFor(focus) : 'config',
+          scope: key ? scopeFor(layerFocus(path)) : 'config',
           draft: null,
           error: '',
         })

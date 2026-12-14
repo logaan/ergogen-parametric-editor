@@ -9,8 +9,12 @@ export function inside(key: Key, focus: Path) {
 }
 
 export function depth(focus: Path) {
-  if (focus.length === 1) return 3
+  if (focus.length < 3) return 3
   return focus.length >= 5 ? 7 : 5
+}
+
+export function canonicalFocus(focus: Path): Path {
+  return focus.length < 3 ? [] : focus
 }
 
 export function keyGroup(board: Board, key: Key, focus: Path) {
@@ -34,9 +38,7 @@ export function groupSelection(
 }
 
 export function ascend(focus: Path): Path {
-  if (focus.length === 5) return focus.slice(0, 3)
-  if (focus.length === 3) return ['points']
-  return []
+  return focus.length >= 5 ? focus.slice(0, 3) : []
 }
 
 export function scopedHits(
