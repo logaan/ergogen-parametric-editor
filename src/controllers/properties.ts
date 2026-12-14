@@ -79,6 +79,13 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
       fail(error)
     }
   }
+  function customValue(values: FormData, field: Path, name: string) {
+    const value = values.get('value')
+    if (typeof value === 'string') return scalar(value.trim() || '0', undefined, [...field, name])
+    const kind = String(values.get('kind'))
+    if (kind.startsWith('copy:')) return source.getIn([...field, kind.slice(5)])
+    return convert(kind, undefined, board.keys.first()?.name ?? '')
+  }
   function createPart(kind: string) {
     applyChange(() => create(config, board, path, kind))
   }
@@ -140,7 +147,10 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
       const field = target(event)
       const key = event.currentTarget.value
       const property = [...field, key]
-      edit(property, board.resolved?.getIn(property) ?? additional(source, field, key, board))
+      const value = board.resolved?.getIn(property) ?? additional(source, field, key, board)
+      if (field.length === 1 && field[0] === 'points' && key === 'key')
+        return applyChange(() => ({ config: writeProperty(source, property, value), path: property }))
+      edit(property, value)
     },
     changeType(event: ChangeEvent<HTMLSelectElement>) {
       const field = target(event)
@@ -168,12 +178,9 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
       const name = String(values.get('field')).trim()
       if (!name || name.includes('.') || source.hasIn([...field, name]))
         return fail('Choose a new field name without dots')
-      const kind = String(values.get('kind'))
-      edit(
-        [...field, name],
-        convert(kind, undefined, board.keys.first()?.name ?? ''),
-      )
+      edit([...field, name], customValue(values, field, name))
       event.currentTarget.reset()
+      if (values.has('value')) event.currentTarget.querySelector('input')?.focus()
     },
     rename(event: FormEvent<HTMLFormElement>) {
       const input = data(event)

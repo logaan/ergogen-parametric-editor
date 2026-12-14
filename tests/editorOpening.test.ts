@@ -86,6 +86,19 @@ describe('opening a design', () => {
     expect(app.state.past.size).toBe(0)
   })
 
+  it('keeps global point defaults editable before creating the first zone', () => {
+    const app = editor(initialEditor)
+    app.handlers.open('Empty', 'points.zones: {}')
+    render(app, { error: 'Input does not contain any points!' })
+    const config = read('points: {zones: {}, key: {width: 17}}')
+    app.handlers.tools.commit(config, ['points', 'key'], 'fields')
+    render(app, { error: 'Input does not contain any points!' })
+    expect(app.state.tool.path).toEqual(['points', 'key'])
+    expect(app.state.error).toBe('')
+    expect(app.state.current.config).toEqual(config)
+    expect(app.state.past.size).toBe(1)
+  })
+
   it('starts without a board or a pending render', () => {
     expect(initialEditor.current.name).toBe('')
     expect(initialEditor.current.config.isEmpty()).toBe(true)

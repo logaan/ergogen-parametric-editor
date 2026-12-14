@@ -215,11 +215,22 @@ function completed(
   })
 }
 
+function keepEmptySelection(doc: Document) {
+  const path = doc.next?.path
+  if (path?.[0] === 'keyboard') return true
+  return path?.[0] === 'points' && (path.length === 1 || path[1] === 'key') && doc.config.hasIn(path)
+}
+
+function emptyZones(doc: Document) {
+  const zones = doc.config.getIn(['points', 'zones'])
+  return OrderedMap.isOrderedMap(zones) && zones.isEmpty()
+}
+
 function cleared(state: Editor, doc: Document) {
   return state.merge({
     current: { ...state.current, config: doc.config, name: doc.name, board: empty },
     pending: null,
-    tool: doc.next?.path[0] === 'keyboard' ? doc.next : makeTool(),
+    tool: keepEmptySelection(doc) ? doc.next! : makeTool(),
     selected: '',
     draft: null,
     scope: 'config',
@@ -245,15 +256,10 @@ export function renderBoard(doc: Document | null, update: Update, bundle?: Bundl
   const fail = (error: string) =>
     update((state) => {
       if (state.pending !== doc) return state
-      const zones = doc.config.getIn(['points', 'zones'])
-      if (doc.opened && OrderedMap.isOrderedMap(zones) && zones.isEmpty() &&
-        error.includes('Input does not contain any points!'))
+      const noPoints = error.includes('Input does not contain any points!')
+      if (doc.opened && emptyZones(doc) && noPoints)
         return openedEditor(state, { name: doc.name, config: doc.config, board: empty, bundle: doc.bundle }, doc.disk)
-      if (
-        doc.next &&
-        (!doc.next.selection.size || doc.next.path[0] === 'keyboard') &&
-        error.includes('Input does not contain any points!')
-      )
+      if (doc.next && noPoints && (!doc.next.selection.size || doc.next.path[0] === 'keyboard' || emptyZones(doc)))
         return cleared(state, doc)
       return state.merge({ pending: null, error })
     })

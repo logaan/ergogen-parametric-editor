@@ -62,16 +62,22 @@ function Extras({ field, handlers, config, board }: FieldProps) {
             title="Name of the new property (Enter to add)"
             placeholder="Name"
           />
-          <select
+          {measure ? (
+            <input name="value" aria-label="Initial value" placeholder="0 or expression"
+              title="Initial number or unit expression (Enter to add)" />
+          ) : <select
             name="kind"
             aria-label="Type"
             title="Value type of the new property"
-            defaultValue={measure ? 'number' : 'text'}
+            defaultValue={field.at(-1) === 'tags' ? 'boolean' : 'text'}
           >
-            {(measure ? ['number', 'text'] : ['text', 'number', 'boolean', 'map', 'list']).map((name) => (
+            {['text', 'number', 'boolean', 'map', 'list'].map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+            {entries(config.getIn(field)).filter(([, value]) => OrderedMap.isOrderedMap(value)).map(([name]) => (
+              <option key={name} value={'copy:' + name}>Copy of {name}</option>
+            ))}
+          </select>}
           <button title="Add field (Enter)">
             <Plus />
           </button>
@@ -522,6 +528,7 @@ function Wiring({ path, config, handlers }: Props) {
       <div className="wiring-row"><span>Defaults</span><span>Net</span><span>Mirror</span></div>
       {net([...path, 'key'], 'Column', 'column_net')}
       {net([...path, 'key'], 'Row', 'row_net')}
+      {net([...path, 'key'], 'Key', 'key_net')}
       {!!columns.length && <div className="wiring-row"><span>Column</span><span>Net</span><span>Mirror</span><span>Mark</span></div>}
       {columns.map(([column]) => {
         const target = [...path, 'columns', column, 'key']
