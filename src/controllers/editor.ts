@@ -31,7 +31,7 @@ import type { Path } from '../models/tree'
 import type { Vector } from '../models/transform'
 import { canonicalFocus, depth, groupSelection } from '../models/hierarchy'
 import { samePath } from '../models/shapes'
-import { templates } from '../models/templates'
+import { templateFromHash, templates } from '../models/templates'
 import { makeTool, type Tool, type ToolProps } from './tools'
 import { workspacePath, type Workspace } from '../models/objects'
 import { download, openFile, saveFile, type DiskFile } from './files'
@@ -78,6 +78,25 @@ export const initialEditor = Record({
 
 export type Editor = typeof initialEditor
 type Update = Dispatch<SetStateAction<Editor>>
+
+export function openingDocument(
+  name: string,
+  text: string,
+  disk?: DiskFile,
+): Document {
+  return { name, config: read(text), opened: true, disk }
+}
+
+function nativeAnchorClick(event: MouseEvent<HTMLAnchorElement>) {
+  return (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+}
 
 export function focusDiscard(button: HTMLButtonElement | null) {
   button?.focus({ preventScroll: true })
@@ -355,8 +374,8 @@ export function editorHandlers(
   }
   function open(name: string, text: string, disk?: DiskFile) {
     try {
-      const config = read(text)
-      const load = () => patch({ pending: { config, name, opened: true, disk }, error: '' })
+      const pending = openingDocument(name, text, disk)
+      const load = () => patch({ pending, error: '' })
       if (adding) load()
       else accept(load, true)
     } catch (error) {
@@ -605,8 +624,11 @@ export function editorHandlers(
         change(modified, [], List<Path>())
       })
     },
-    onChoose(event: MouseEvent<HTMLButtonElement>) {
-      const name = event.currentTarget.dataset.name!
+    onChoose(event: MouseEvent<HTMLAnchorElement>) {
+      if (nativeAnchorClick(event)) return
+      const name = templateFromHash(event.currentTarget.hash)
+      if (!name) return
+      event.preventDefault()
       open(name, templates.get(name)!)
     },
     async onUpload(event: ChangeEvent<HTMLInputElement>) {

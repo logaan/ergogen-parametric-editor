@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SetStateAction } from 'react'
 import { read } from '../src/models/design'
+import { templateHash, templates } from '../src/models/templates'
 import type { Action } from '../src/controllers/commands'
 import {
   fromHash,
@@ -73,6 +74,46 @@ function app(initial: Session) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('page navigation', () => {
+  it('opens a bundled configuration directly and replaces its history entry after rendering', () => {
+    const name = 'Corney Island'
+    const hash = templateHash(name)
+    const mock = browser(hash)
+    const session = app(startSession())
+    expect(session.current.editor.pending).toMatchObject({
+      name,
+      config: read(templates.get(name)!),
+      opened: true,
+    })
+    const cleanup = syncPage(session.current, session.set, vi.fn())
+    expect(mock.location.hash).toBe(hash)
+    expect(mock.history.replaceState).not.toHaveBeenCalled()
+    cleanup?.()
+    session.set(open(session.current, 'linked', name))
+    syncPage(session.current, session.set, vi.fn())
+    expect(mock.history.replaceState).toHaveBeenCalledExactlyOnceWith(
+      { id: 'linked', from: undefined }, '', '#editor',
+    )
+    expect(mock.history.pushState).not.toHaveBeenCalled()
+    expect(session.current.screen).toBe('editor')
+    expect(startSession().editor.pending).toBeNull()
+  })
+
+  it('restarts a pending template on Forward and sends unknown template links Home', () => {
+    const hash = templateHash('Empty YAML configuration')
+    const mock = browser(hash)
+    const session = app(startSession())
+    session.set(restore(session.current, '#home', ''))
+    expect(session.current.editor.pending).toBeNull()
+    session.set(restore(session.current, hash, ''))
+    expect(session.current.editor.pending?.name).toBe('Empty YAML configuration')
+
+    mock.location.hash = '#template/missing%zz'
+    const unknown = app(startSession())
+    syncPage(unknown.current, unknown.set, vi.fn())?.()
+    expect(unknown.current.editor.pending).toBeNull()
+    expect(mock.location.hash).toBe('#home')
+  })
+
   it('guards the editor route while allowing standalone search and shortcuts', () => {
     expect(fromHash('', false)).toBe('home')
     expect(fromHash('#invalid', true)).toBe('home')

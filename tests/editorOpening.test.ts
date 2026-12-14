@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { editorHandlers, initialEditor, inspection, renderBoard, type Editor } from '../src/controllers/editor'
 import { generate } from '../src/controllers/engine'
 import { read } from '../src/models/design'
+import { templateHash } from '../src/models/templates'
 
 const original = {
   ...initialEditor.current,
@@ -50,6 +51,30 @@ function render(app: ReturnType<typeof editor>, data: unknown) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('opening a design', () => {
+  it('intercepts only ordinary example link clicks and keeps dirty confirmation', () => {
+    const app = editor(pendingEdit())
+    const preventDefault = vi.fn()
+    const currentTarget = { hash: templateHash('Corney Island') }
+    type Click = Parameters<typeof app.handlers.onChoose>[0]
+    const click = (properties: Partial<Click> = {}) => app.handlers.onChoose({
+      preventDefault, currentTarget, button: 0, ...properties,
+    } as unknown as Click)
+    click({ metaKey: true })
+    click({ ctrlKey: true })
+    click({ shiftKey: true })
+    click({ altKey: true })
+    click({ button: 1 })
+    click({ defaultPrevented: true })
+    expect(preventDefault).not.toHaveBeenCalled()
+    expect(app.confirmDiscard).not.toHaveBeenCalled()
+    click()
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(app.confirmDiscard).toHaveBeenCalledOnce()
+    expect(app.state.pending).toBeNull()
+    app.confirmDiscard.mock.calls[0][0]()
+    expect(app.state.pending?.name).toBe('Corney Island')
+  })
+
   it('starts without a board or a pending render', () => {
     expect(initialEditor.current.name).toBe('')
     expect(initialEditor.current.config.isEmpty()).toBe(true)

@@ -3,11 +3,12 @@ import type { Dispatch, MouseEvent, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type { Action } from './commands'
 import { pointWorkspace } from './pointWorkspace'
-import { initialEditor, type Editor } from './editor'
+import { initialEditor, openingDocument, type Editor } from './editor'
 import { selectionAxes } from '../models/axes'
 import { layerSelection } from '../models/layerTree'
 import { samePath } from '../models/shapes'
 import { fileSupportError } from './files'
+import { templateFromHash, templates } from '../models/templates'
 
 const titles = {
   home: 'Home',
@@ -46,7 +47,24 @@ export function fromHash(hash: string, hasBoard: boolean): Screen {
 }
 
 export function startSession() {
-  return session({ screen: fromHash(location.hash, false) })
+  const hash = location.hash
+  return session({
+    screen: fromHash(hash, false),
+    editor: templateEditor(hash) ?? initialEditor,
+  })
+}
+
+function templateEditor(hash: string) {
+  const name = templateFromHash(hash)
+  if (!name) return
+  try {
+    return initialEditor.set(
+      'pending',
+      openingDocument(name, templates.get(name)!),
+    )
+  } catch (error) {
+    return initialEditor.set('error', String(error))
+  }
 }
 
 function save(current: Session) {
@@ -148,14 +166,15 @@ export function restore(current: Session, hash: string, id: string) {
 
 function restoreScreen(next: Session, hash: string) {
   const screen = fromHash(hash, !!next.id)
+  const linked = next.id ? undefined : templateEditor(hash)
+  const editor = linked ?? next.editor
   return next.merge({
     screen,
     adding: hash === addHash && !!next.id,
     proceed: undefined,
     opened: false,
-    editor: next.editor.pending?.opened
-      ? next.editor.set('pending', null)
-      : next.editor,
+    editor:
+      !linked && editor.pending?.opened ? editor.set('pending', null) : editor,
   })
 }
 
@@ -168,17 +187,24 @@ function write(hash: string, id: string, replace = false) {
   )
 }
 
+function normalizePage(hash: string, id: string, replace: boolean) {
+  if (location.hash !== hash || history.state?.id !== id)
+    write(hash, id, replace)
+}
+
 export function syncPage(current: Session, set: SetSession, reset: () => void) {
   const { screen, id, adding } = current
+  const template = templateFromHash(location.hash)
   if (current.opened) {
-    write(hashes.editor, id)
+    normalizePage(hashes.editor, id, !!template)
     window.scrollTo(0, 0)
     if (current.ids.size === 1) reset()
     set((value) => value.merge({ screen: 'editor', opened: false }))
     return
   }
   const hash = adding ? addHash : hashes[screen]
-  if (location.hash !== hash || history.state?.id !== id) write(hash, id, true)
+  const loadingTemplate = template && current.editor.pending?.name === template
+  if (!loadingTemplate) normalizePage(hash, id, true)
   document.title = titles[screen] + ' · Ergogen Studio'
   function pop() {
     const destination = history.state?.id
