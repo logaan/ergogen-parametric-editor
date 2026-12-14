@@ -1,31 +1,19 @@
-import {
-  Box,
-  CircuitBoard,
-  FileText,
-  Keyboard,
-  MousePointer2,
-  PenTool,
-  Plus,
-  SlidersHorizontal,
-} from 'lucide-react'
+import type { Set } from 'immutable'
+import { isHidden, keyHidden } from '../models/visibility'
+import { FileText, Plus, SlidersHorizontal } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
 import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
-import { workspaces, type Workspace } from '../models/objects'
+import { workspaces } from '../models/objects'
 import { workspaceShortcuts } from '../controllers/actions'
 import { footprintDefaults } from '../models/pcb'
 import { Points, PointsTools } from './Points'
-import { Pcb, PcbTools } from './Pcb'
-import { Shapes, ShapeTools } from './Shapes'
+import { PcbTools } from './Pcb'
+import { ShapeTools } from './Shapes'
 
 const icons = {
-  keys: MousePointer2,
-  points: Keyboard,
-  outlines: PenTool,
-  pcbs: CircuitBoard,
-  cases: Box,
   units: SlidersHorizontal,
   meta: FileText,
 }
@@ -36,10 +24,16 @@ type Props = ToolProps & {
   pcb: ReturnType<typeof pcbHandlers>
 }
 
-export function Modes({ properties, path }: Props) {
+export function Modes({
+  properties,
+  path,
+  tool,
+  propertiesVisible,
+  toggle,
+}: Props & { propertiesVisible: boolean; toggle: () => void }) {
   return (
-    <div className="modes" role="toolbar" aria-label="Workspaces">
-      {(Object.keys(workspaces) as Workspace[]).map((area) => {
+    <div className="modes" role="toolbar" aria-label="Configuration">
+      {(Object.keys(icons) as (keyof typeof icons)[]).map((area) => {
         const Icon = icons[area]
         return (
           <button
@@ -49,7 +43,7 @@ export function Modes({ properties, path }: Props) {
             title={`${workspaces[area]} (${workspaceShortcuts[area]})`}
             data-area={area}
             key={area}
-            aria-pressed={(path[0] ?? 'keys') === area}
+            aria-pressed={path[0] === area}
             onClick={properties.switchArea}
           >
             <Icon />
@@ -57,23 +51,21 @@ export function Modes({ properties, path }: Props) {
           </button>
         )
       })}
+      {!tool.path.length && (
+        <PointPanelSwitch properties={propertiesVisible} toggle={toggle} />
+      )}
     </div>
   )
-}
-
-export function Overlay(props: Props) {
-  const area = props.path[0]
-  if (area === 'points') return <Points {...props} handlers={props.points} />
-  if (area === 'pcbs') return <Pcb {...props} handlers={props.pcb} />
-  if (area === 'outlines' || area === 'cases')
-    return <Shapes {...props} handlers={props.shapes} />
-  return null
 }
 
 function OutlineActions({ properties, path }: Props) {
   return (
     <>
-      <button data-kind="new-outline" onClick={properties.create}>
+      <button
+        title="Create an outline"
+        data-kind="new-outline"
+        onClick={properties.create}
+      >
         <Plus />
         New outline
       </button>
@@ -81,6 +73,7 @@ function OutlineActions({ properties, path }: Props) {
         <select
           value=""
           onChange={properties.addPart}
+          title="Add outline part"
           aria-label="Add outline part"
         >
           <option disabled value="">
@@ -101,7 +94,11 @@ function OutlineActions({ properties, path }: Props) {
 function BoardActions({ properties, path }: Props) {
   return (
     <>
-      <button data-kind="new-pcb" onClick={properties.create}>
+      <button
+        title="Create a PCB"
+        data-kind="new-pcb"
+        onClick={properties.create}
+      >
         <Plus />
         New PCB
       </button>
@@ -110,6 +107,7 @@ function BoardActions({ properties, path }: Props) {
           <select
             value=""
             onChange={properties.addPart}
+            title="Add footprint"
             aria-label="Add footprint"
           >
             <option disabled value="">
@@ -121,7 +119,11 @@ function BoardActions({ properties, path }: Props) {
               </option>
             ))}
           </select>
-          <button data-kind="edge" onClick={properties.create}>
+          <button
+            title="Add a PCB outline"
+            data-kind="edge"
+            onClick={properties.create}
+          >
             <Plus />
             PCB outline
           </button>
@@ -134,12 +136,20 @@ function BoardActions({ properties, path }: Props) {
 function CaseActions({ properties, path }: Props) {
   return (
     <>
-      <button data-kind="new-case" onClick={properties.create}>
+      <button
+        title="Create a case"
+        data-kind="new-case"
+        onClick={properties.create}
+      >
         <Plus />
         New case
       </button>
       {path.length >= 2 && (
-        <button data-kind="extrude" onClick={properties.create}>
+        <button
+          title="Extrude an outline"
+          data-kind="extrude"
+          onClick={properties.create}
+        >
           <Plus />
           Extrude outline
         </button>
@@ -173,5 +183,44 @@ export function WorkspaceTools(props: Props) {
         </span>
       )}
     </div>
+  )
+}
+
+function PointPanelSwitch({
+  properties,
+  toggle,
+}: {
+  properties: boolean
+  toggle: () => void
+}) {
+  return (
+    <button
+      className="point-panel-switch"
+      title={
+        properties ? 'Edit geometry and Ergogen YAML' : 'Edit point properties'
+      }
+      onClick={toggle}
+    >
+      {properties ? <FileText /> : <SlidersHorizontal />}
+      {properties ? 'Geometry & YAML' : 'Properties'}
+    </button>
+  )
+}
+
+export function PointOverlay(
+  props: Props & { hidden: Set<string>; editing: boolean },
+) {
+  const { board, hidden, path, editing } = props
+  if (path[0] !== 'points' || !editing) return null
+  const mirror = path.slice(0, 3).concat('mirror')
+  const keys = board.keys.filter((key) => !keyHidden(hidden, key, board))
+  return (
+    <Points
+      {...props}
+      board={{ ...board, keys }}
+      handlers={props.points}
+      showGroup={props.tool.path.length > 0}
+      showMirror={!isHidden(hidden, mirror)}
+    />
   )
 }

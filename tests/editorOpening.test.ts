@@ -119,7 +119,7 @@ describe('discard transitions', () => {
     expect(app.state.tool.path).toEqual(['outlines'])
     expect(app.state.draft).toBeNull()
     expect(app.state.tool.edits).toBeNull()
-    expect(app.resetView).toHaveBeenCalledOnce()
+    expect(app.resetView).not.toHaveBeenCalled()
   })
 
   it('does not discard when the caller has supplied no confirmation screen', () => {

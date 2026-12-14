@@ -34,22 +34,31 @@ import { shapeHandlers } from './controllers/shapes'
 import { pcbHandlers } from './controllers/pcb'
 import { propertiesHandlers } from './controllers/properties'
 import { Properties } from './view/Properties'
-import { Modes, WorkspaceTools, Overlay } from './view/Workspace'
+import { Modes, WorkspaceTools, PointOverlay } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
 import { initialGrid } from './models/grid'
 import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
-import type { Path } from './models/tree'
+import { Scene, SceneActions } from './view/Scene'
+import { pointTools } from './controllers/pointWorkspace'
 
-function editorDisplay(state: Editor, confirming: boolean) {
+function editorDisplay(
+  state: Editor,
+  confirming: boolean,
+  properties: boolean,
+) {
+  const area = state.tool.path[0]
   const inspected = inspection(state)
   const pending = Boolean(state.pending)
   const busy = pending || confirming
   const dirty = inspected.draft !== inspected.source || !!state.tool.edits
   return {
     ...inspected,
+    showProperties: Boolean(area || properties),
+    showCrumbs: !area || area === 'points',
+    canvasSelection: area ? undefined : inspected.selected,
     pending,
     busy,
     dirty,
@@ -57,15 +66,8 @@ function editorDisplay(state: Editor, confirming: boolean) {
   }
 }
 
-function workspacePickup(
-  area: Path[number] | undefined,
-  select: ReturnType<typeof hierarchyHandlers>['select'],
-) {
-  if (!area) return undefined
-  return area === 'points' ? select : () => {}
-}
-
 function App() {
+  const [properties, setProperties] = useState(false)
   const [tree, setTree] = useState(startTree)
   const [query, setCommands] = useState(initialCommands)
   const [clips, setClips] = useState(List<Clip>())
@@ -86,6 +88,10 @@ function App() {
     () => syncPage(session, setSession, resetViewport),
     [screen, id, session.opened],
   )
+  useEffect(() => {
+    setTree((previous) => startTree().set('visible', previous.visible))
+    setProperties(false)
+  }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
   useEffect(() => renderBoard(state.pending, update), [state.pending])
   const handlers = editorHandlers(
@@ -94,8 +100,18 @@ function App() {
     resetViewport,
     pages.requestDiscard,
   )
-  const { selected, scope, draft, pending, busy, dirty, disableDownload } =
-    editorDisplay(state, !!session.proceed)
+  const {
+    selected,
+    scope,
+    draft,
+    pending,
+    busy,
+    dirty,
+    disableDownload,
+    canvasSelection,
+    showCrumbs,
+    showProperties,
+  } = editorDisplay(state, !!session.proceed, properties)
   const { board, name } = state.current
   const zones = board.keys.map((k) => k.zone).toSet().size
   const layers = treeHandlers(handlers, tree, setTree)
@@ -108,26 +124,33 @@ function App() {
     pivot,
   )
   const area = tool.path[0]
-  const showCrumbs = !area || area === 'points'
-  const hierarchy = hierarchyHandlers(handlers, viewport)
+  const hierarchy = hierarchyHandlers(handlers, viewport, tree.hidden)
   const canvas = canvasHandlers(
     board,
     viewport,
     setViewport,
     hierarchy.select,
     handlers.transform,
-    workspacePickup(area, hierarchy.select),
+    area === 'points' ? hierarchy.select : undefined,
     settings,
   )
   const tools = { ...handlers.tools, settings, freezeFrame: canvas.freezeFrame }
+  const active = pointTools(tools, layers.selection)
   const workspace = {
-    ...tools,
-    properties: propertiesHandlers(tools),
-    points: pointsHandlers(tools),
+    ...active,
+    properties: propertiesHandlers(active),
+    points: pointsHandlers(active),
     pcb: pcbHandlers(tools),
     shapes: shapeHandlers(tools),
   }
+  const scene = {
+    ...workspace,
+    hidden: tree.hidden,
+    editing: viewport.mode === 'select',
+  }
   const shortcuts = actionsFor({
+    hidden: tree.hidden,
+    activePath: active.path,
     gridControls,
     toggleLayers: layers.togglePanel,
     state,
@@ -201,15 +224,22 @@ function App() {
               <Breadcrumbs tool={state.tool} handlers={hierarchy} />
             ) : null
           }
-          modes={<Modes {...workspace} />}
-          tools={area ? <WorkspaceTools {...workspace} /> : null}
+          modes={
+            <Modes
+              {...workspace}
+              propertiesVisible={properties}
+              toggle={() => handlers.accept(() => setProperties(!properties))}
+            />
+          }
+          tools={<WorkspaceTools {...workspace} />}
           handlers={handlers}
           undo={!!state.past.size}
           redo={!!state.future.size}
-          selected={!!selected}
           pending={pending}
         />
         <Canvas
+          hidden={tree.hidden}
+          scene={<Scene {...scene} />}
           capture={hierarchy.capture}
           focus={tools.tool.focus}
           selection={tools.tool.selection}
@@ -219,17 +249,18 @@ function App() {
           gridAngle={settings.angle}
           gridOrigin={settings.origin}
           board={board}
-          selected={selected}
+          selected={canvasSelection}
           viewport={viewport}
           handlers={canvas}
         >
-          <Overlay {...workspace} />
+          <PointOverlay {...scene} />
+          <SceneActions {...scene} />
           <Marquee tool={tools.tool} />
         </Canvas>
       </main>
-      {area ? (
+      {showProperties ? (
         <Properties
-          {...tools}
+          {...active}
           handlers={workspace.properties}
           busy={busy}
           error={state.error}

@@ -1,4 +1,5 @@
-import { List } from 'immutable'
+import { visibleHits } from '../models/visibility'
+import { List, Set } from 'immutable'
 import type { Dispatch, SetStateAction } from 'react'
 import { type Action } from './commands'
 import { copyMany, cutMany, pasteMany, type Clip } from '../models/clipboard'
@@ -25,8 +26,7 @@ import type { canvasHandlers } from './canvas'
 import type { Path } from '../models/tree'
 
 type Bound = Action & { run: () => void }
-export const workspaceShortcuts: Readonly<Record<Workspace, string>> = {
-  keys: 'K',
+export const workspaceShortcuts: Readonly<Record<Exclude<Workspace, 'keys'>, string>> = {
   points: 'P',
   outlines: 'O',
   pcbs: 'B',
@@ -35,6 +35,8 @@ export const workspaceShortcuts: Readonly<Record<Workspace, string>> = {
   meta: 'M',
 }
 type Inputs = {
+  hidden?: Set<string>
+  activePath?: Path
   state: Editor
   handlers: ReturnType<typeof editorHandlers>
   canvas: ReturnType<typeof canvasHandlers>
@@ -62,14 +64,14 @@ function bind(group: string) {
   ): Bound => ({ id, label, shortcut, run, disabled, group })
 }
 
-function clipboardActions({ handlers, clips, setClips, dirty }: Inputs) {
+function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<string>() }: Inputs) {
   const { tool, config, board, path } = handlers.tools
   const { selection } = tool
   const action = bind('Selection')
   const unavailable =
     !selection.size || dirty || ['units', 'meta'].includes(String(path[0]))
   function all() {
-    const paths = allItems(config, board, path)
+    const paths = visibleHits(board, allItems(config, board, path), hidden)
     const points = path[0] === 'points' || !path.length
     handlers.selectMany(
       points
@@ -185,21 +187,22 @@ function gridActions({ gridControls }: Inputs) {
   ]
 }
 
-function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
-  const { config, board, path, tool, setTool, commit, choose } = handlers.tools
-  const mode = bind('Workspaces')
+function workspaceActions({ handlers, points, shapes, pcb, activePath }: Inputs) {
+  const { config, board, tool, setTool, commit, choose } = handlers.tools
+  const path = activePath ?? handlers.tools.path
+  const mode = bind('Layers and configuration')
   const point = bind('Points')
-  const areas = (Object.keys(workspaces) as Workspace[]).map((name) =>
+  const areas = (Object.keys(workspaceShortcuts) as (keyof typeof workspaceShortcuts)[]).map((name) =>
     mode(name, 'Edit ' + workspaces[name], workspaceShortcuts[name], () =>
-      choose(workspacePath(config, name)),
+      choose([name]),
     ),
   )
   const hasZone = path[0] === 'points' && path.length >= 3
   const pointModes = pointActions.map((name) =>
     point(
       'point-' + name,
-      'Set ' + name,
-      undefined,
+      name === 'zone' ? 'Place a zone' : 'Set ' + name,
+      name === 'zone' ? 'Z' : undefined,
       () => setTool(tool.set('action', 'points-' + name)),
       path[0] !== 'points',
     ),
@@ -278,6 +281,7 @@ function workspaceActions({ handlers, points, shapes, pcb }: Inputs) {
 
 function generalActions({
   toggleLayers,
+  activePath,
   handlers,
   state,
   canvas,
@@ -325,13 +329,15 @@ function generalActions({
       'Mod+Enter',
       () =>
         tool.edits
-          ? handlers.tools.commit(tool.edits, tool.path)
+          ? handlers.tools.commit(tool.edits, activePath ?? tool.path)
           : handlers.apply(),
       !dirty,
     ),
-    edit('zone', 'Add zone', 'Z', handlers.add),
     edit('cancel', 'Cancel tool, deselect or exit group', 'Escape', cancel),
-    view('select', 'Select tool', 'V', () => canvas.mode('select')),
+    view('select', 'Select tool', 'V', () => {
+      canvas.mode('select')
+      if (tool.action) cancel()
+    }),
     view('pan', 'Pan tool', 'H', () => canvas.mode('pan')),
     view('fit', 'Fit board', 'F', () => {
       const el = document.querySelector('.board-canvas')

@@ -150,17 +150,18 @@ describe('editor keyboard bindings', () => {
   const actionFor = (key: string, flags: Partial<KeyboardEvent> = {}) =>
     keyboardAction({ key, ...flags } as KeyboardEvent, bindings)?.id
 
-  it('keeps one action per shortcut and assigns mnemonics to all seven workspaces', () => {
+  it('keeps one action per shortcut and assigns mnemonics to layers and configuration', () => {
     const shortcuts = bindings.flatMap((action) =>
       action.shortcut ? [action.shortcut] : [],
     )
     expect(new Set(shortcuts).size).toBe(shortcuts.length)
-    expect(
-      ['k', 'p', 'o', 'b', 'c', 'u', 'm'].map((key) => actionFor(key)),
-    ).toEqual(['keys', 'points', 'outlines', 'pcbs', 'cases', 'units', 'meta'])
+    expect(['p', 'o', 'b', 'c', 'u', 'm'].map((key) => actionFor(key))).toEqual(
+      ['points', 'outlines', 'pcbs', 'cases', 'units', 'meta'],
+    )
   })
 
   it('distinguishes shifted letters and treats uppercase Caps Lock letters consistently', () => {
+    expect(actionFor('k')).toBeUndefined()
     expect(actionFor('C')).toBe('cases')
     expect(actionFor('C', { shiftKey: true })).toBe('column')
     expect(actionFor('r', { shiftKey: true })).toBe('row')

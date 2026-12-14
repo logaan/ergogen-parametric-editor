@@ -2,6 +2,7 @@ import { Map, Record } from 'immutable'
 import type { Dispatch, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type { Action } from './commands'
+import { pointWorkspace } from './pointWorkspace'
 import { initialEditor, type Editor } from './editor'
 import { selectionAxes } from '../models/axes'
 import { layerSelection } from '../models/layerTree'
@@ -84,7 +85,7 @@ export function updateEditor(
   const previous = current.editor
   const editor = anchorSelection(
     previous,
-    typeof action === 'function' ? action(previous) : action,
+    pointWorkspace(typeof action === 'function' ? action(previous) : action),
   )
   if (!previous.pending?.opened || editor.current === previous.current)
     return current.merge({

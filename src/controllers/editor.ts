@@ -1,3 +1,4 @@
+import { layerSelection } from '../models/layerTree'
 import { List, OrderedMap, Record } from 'immutable'
 import type { ChangeEvent, Dispatch, MouseEvent, SetStateAction } from 'react'
 import {
@@ -373,7 +374,6 @@ export function editorHandlers(
     patch({ tool: value.set('selection', selection), error: '' })
   }
   function choose(next: Path) {
-    if (next[0] !== tool.path[0]) resetView()
     const keys = !next.length
     const selection = keys ? keysSelection() : focused(tool.selection, next)
     const fromKeyLayout = !tool.path.length || tool.path[0] === 'points'
@@ -459,7 +459,7 @@ export function editorHandlers(
   function commit(config: Config, next: Path) {
     try {
       const updated = config === tool.edits
-        ? applyFields(current.config, config, next, tool.selection)
+        ? applyFields(current.config, config, next, layerSelection(current.board, tool.selection, tool.focus))
         : config
       change(updated, next, focused(tool.selection, next))
     } catch (error) {
@@ -490,10 +490,9 @@ export function editorHandlers(
   }
   return {
     tools,
-    selectLayers(selection: List<Path>) {
+    selectLayers(selection: List<Path>, fallback = tool.path.slice(0, 1), onAccepted?: () => void) {
       accept(() => {
-        const path = selection.last() ?? tool.path.slice(0, 1)
-        if (path[0] !== tool.path[0]) resetView()
+        const path = selection.last() ?? fallback
         const focus = pointsFocus(path, selection)
         const key = path[0] === 'points' && selection.size
           ? pointSelectionKeys(current.board, path, selection).last()
@@ -505,11 +504,15 @@ export function editorHandlers(
           draft: null,
           error: '',
         })
+        onAccepted?.()
       })
     },
     change,
-    selectMany(selection: List<Path>, focus = tool.focus) {
-      accept(() => selectMany(selection, focus))
+    selectMany(selection: List<Path>, focus = tool.focus, onAccepted?: () => void) {
+      accept(() => {
+        selectMany(selection, focus)
+        onAccepted?.()
+      })
     },
     move(delta: Vector) {
       if (tool.selection.size) accept(() => move(delta))
