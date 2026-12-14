@@ -164,3 +164,14 @@ ${columns}
     expect(pasted.config.equals(config)).toBe(true)
   })
 })
+
+it('cuts and restores column defaults without skipping keys or duplicating the property', async () => {
+  const config = read('points.zones.matrix.columns.key.key.width: 22')
+  const layout = await board(config)
+  const path = ['points', 'zones', 'matrix', 'columns', 'key', 'key']
+  const clip = copy(config, layout, path)
+  expect(paste(config, clip).config.equals(config)).toBe(true)
+  const removed = cut(config, clip).config
+  expect(removed.getIn(path.slice(0, -1))).toEqual(OrderedMap())
+  expect(paste(removed, clip).config.equals(config)).toBe(true)
+})

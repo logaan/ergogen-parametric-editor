@@ -3,6 +3,13 @@ import type { Config } from './design'
 
 export type Path = (string | number)[]
 
+export function isKeyDefaults(path: Path) {
+  if (path[0] !== 'points' || path.at(-1) !== 'key') return false
+  if (path.length === 2) return true
+  if (path[1] !== 'zones') return false
+  return path.length === 4 || (path.length === 6 && path[3] === 'columns')
+}
+
 export function ordered(value: unknown): unknown {
   if (isCollection(value)) return value
   if (Array.isArray(value)) return List(value.map(ordered))

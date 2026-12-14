@@ -19,6 +19,7 @@ import {
   Rows3,
   Ruler,
   Shapes,
+  SlidersHorizontal,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -30,6 +31,7 @@ import {
   type treeHandlers,
 } from '../controllers/layerTree'
 import { keyboardId, type TreeRow } from '../models/layerTree'
+import { isKeyDefaults } from '../models/tree'
 import './layerTree.css'
 
 type LayerBoard = Readonly<{
@@ -60,7 +62,6 @@ const sectionIcons: Record<string, LucideIcon> = {
 
 const pointIcons: Record<string, LucideIcon> = {
   columns: Columns3,
-  key: Keyboard,
   rows: Rows3,
   zones: Grid3X3,
 }
@@ -71,10 +72,10 @@ const pcbIcons: Record<string, LucideIcon> = {
 }
 
 function pointGlyph(path: TreeRow['path']): LucideIcon {
+  if (isKeyDefaults(path)) return SlidersHorizontal
   if (path.length >= 7 && path[5] === 'rows') return Keyboard
-  const name = pointIcons[String(path.at(-1))]
   const parent = pointIcons[String(path.at(-2))]
-  return name ?? parent ?? MapPin
+  return parent ?? MapPin
 }
 
 const branchIcons: Record<string, (path: TreeRow['path']) => LucideIcon> = {
@@ -126,6 +127,12 @@ function workspaceShortcut(row: TreeRow) {
   return row.path.length === 1 && shortcut ? `${shortcut} or ` : ''
 }
 
+function pointSource(row: TreeRow) {
+  if (row.path[0] !== 'points' || row.path.length === 1) return ''
+  const source = row.inherited ? 'Inherited at ' : ''
+  return '\n' + source + row.path.join('.')
+}
+
 function TreeButton({ row, handlers, tabStop }: RowProps) {
   const Icon = glyph(row)
   const shortcut = workspaceShortcut(row)
@@ -148,7 +155,7 @@ function TreeButton({ row, handlers, tabStop }: RowProps) {
       onClick={handlers.select}
       onKeyDown={handlers.keyDown}
       onFocus={handlers.onFocus}
-      title={title}
+      title={title + pointSource(row)}
     >
       <Icon className="layer-tree-symbol" aria-hidden="true" />
       <span className="layer-tree-label">{row.label}</span>
@@ -163,7 +170,10 @@ function VisibilityButton({
 }: Pick<RowProps, 'row' | 'handlers'>) {
   const Icon = row.hidden ? EyeOff : Eye
   const action = row.hiddenHere ? 'Show' : 'Hide'
-  const label = `${action} ${row.label}`
+  const target = isKeyDefaults(row.path)
+    ? 'points using ' + row.path.join('.')
+    : row.label
+  const label = `${action} ${target}`
   const inherited = row.hidden && !row.hiddenHere ? ' · Parent hidden' : ''
   return (
     <button

@@ -2,7 +2,7 @@ import { List, OrderedMap, is } from 'immutable'
 import { keyPath, type Board, type Config, type Key } from './design'
 import type { Change } from './objects'
 import { groupKeys, pointGroup, rotation } from './points'
-import { entries, ordered, unique, write, type Path } from './tree'
+import { entries, isKeyDefaults, ordered, unique, write, type Path } from './tree'
 
 type ClipboardChange = Change & { selected?: string }
 
@@ -65,6 +65,7 @@ function skipKey(config: Config, key: Key, mirroredCompanion: boolean): Config {
 }
 
 function cutColumn(config: Config, clip: Clip): Config | undefined {
+  if (isKeyDefaults(clip.path)) return
   if (pointGroup(clip.path).scope !== 'column' || clip.path[0] !== 'points' || clip.members.isEmpty()) return
   if (entries(config.getIn(clip.path.slice(0, -1))).length > 1) return
   return clip.members.reduce((next, key) => {
@@ -186,7 +187,8 @@ function copyZoneNames(config: Config, clip: Clip, path: Path) {
 }
 
 function pasteNode(config: Config, clip: Clip, board: Board): ClipboardChange {
-  if (clip.path.length === 1) return { config: write(config, clip.path, clip.value), path: clip.path }
+  if (clip.path.length === 1 || isKeyDefaults(clip.path))
+    return { config: write(config, clip.path, clip.value), path: clip.path }
   const { parent, key, restorePath, keepDefault } = nodeTarget(config, clip)
   const path = [...parent, key]
   if (restorePath) return { config: write(config, restorePath, clip.config.getIn(restorePath)), path }
