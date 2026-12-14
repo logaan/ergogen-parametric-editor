@@ -161,7 +161,7 @@ describe('editor keyboard bindings', () => {
   })
 
   it('distinguishes shifted letters and treats uppercase Caps Lock letters consistently', () => {
-    expect(actionFor('k')).toBeUndefined()
+    expect(actionFor('k')).toBe('keyboard')
     expect(actionFor('C')).toBe('cases')
     expect(actionFor('C', { shiftKey: true })).toBe('column')
     expect(actionFor('r', { shiftKey: true })).toBe('row')

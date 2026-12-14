@@ -5,7 +5,7 @@ type Props = {
   toggleLayers: () => void
   layersVisible: boolean
   crumbs: React.ReactNode
-  modes: React.ReactNode
+  panelSwitch: React.ReactNode
   tools: React.ReactNode
   handlers: ReturnType<typeof editorHandlers>
   undo: boolean
@@ -17,7 +17,7 @@ export function Toolbar({
   toggleLayers,
   layersVisible,
   crumbs,
-  modes,
+  panelSwitch,
   tools,
   handlers,
   undo,
@@ -55,7 +55,7 @@ export function Toolbar({
           <Redo2 />
         </button>
         <i />
-        {modes}
+        {panelSwitch}
         {crumbs}
       </div>
       {tools}

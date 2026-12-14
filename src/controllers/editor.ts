@@ -79,6 +79,7 @@ export function focusDiscard(button: HTMLButtonElement | null) {
 }
 
 function layerPresent({ config, board }: Snapshot, path: Path) {
+  if (path[0] === 'keyboard') return true
   if (path[0] === 'keys') return editableKeys(board.keys).some((key) => key.name === path[1])
   if (config.hasIn(path)) return true
   return path[0] === 'points' &&
@@ -196,7 +197,7 @@ function cleared(state: Editor, doc: Document) {
   return state.merge({
     current: { config: doc.config, name: doc.name, board: empty },
     pending: null,
-    tool: makeTool(),
+    tool: doc.next?.path[0] === 'keyboard' ? doc.next : makeTool(),
     selected: '',
     draft: null,
     scope: 'config',
@@ -216,7 +217,7 @@ export function renderBoard(doc: Document | null, update: Update) {
       if (state.pending !== doc) return state
       if (
         doc.next &&
-        !doc.next.selection.size &&
+        (!doc.next.selection.size || doc.next.path[0] === 'keyboard') &&
         error.includes('Input does not contain any points!')
       )
         return cleared(state, doc)
@@ -458,10 +459,11 @@ export function editorHandlers(
   }
   function commit(config: Config, next: Path) {
     try {
+      const targets = tool.path.length ? tool.selection : layerSelection(current.board, tool.selection, tool.focus)
       const updated = config === tool.edits
-        ? applyFields(current.config, config, next, layerSelection(current.board, tool.selection, tool.focus))
+        ? applyFields(current.config, config, next, targets)
         : config
-      change(updated, next, focused(tool.selection, next))
+      change(updated, next, focused(targets, next))
     } catch (error) {
       setTool(tool.set('error', error instanceof Error ? error.message : String(error)))
     }

@@ -13,7 +13,7 @@ import { ascend, projectSelection } from '../models/hierarchy'
 import { allItems } from '../models/selection'
 import { increment, directions } from '../models/nudge'
 import { selectionAxes } from '../models/axes'
-import { layerSelection } from '../models/layerTree'
+import { keyboardPath, layerSelection } from '../models/layerTree'
 import { groupKeys } from '../models/points'
 import { snappedStep } from '../models/grid'
 import { add, rotate } from '../models/shapes'
@@ -26,7 +26,8 @@ import type { canvasHandlers } from './canvas'
 import type { Path } from '../models/tree'
 
 type Bound = Action & { run: () => void }
-export const workspaceShortcuts: Readonly<Record<Exclude<Workspace, 'keys'>, string>> = {
+export const workspaceShortcuts: Readonly<Record<Exclude<Workspace, 'keys'> | 'keyboard', string>> = {
+  keyboard: 'K',
   points: 'P',
   outlines: 'O',
   pcbs: 'B',
@@ -69,7 +70,7 @@ function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<strin
   const { selection } = tool
   const action = bind('Selection')
   const unavailable =
-    !selection.size || dirty || ['units', 'meta'].includes(String(path[0]))
+    !selection.size || dirty || ['keyboard', 'units', 'meta'].includes(String(path[0]))
   function all() {
     const paths = visibleHits(board, allItems(config, board, path), hidden)
     const points = path[0] === 'points' || !path.length
@@ -120,7 +121,7 @@ function clipboardActions({ handlers, clips, setClips, dirty, hidden = Set<strin
     )
   }
   return [
-    action('all', 'Select all', 'Mod+A', all),
+    action('all', 'Select all', 'Mod+A', all, path[0] === 'keyboard'),
     action(
       'copy',
       'Copy selection',
@@ -187,16 +188,29 @@ function gridActions({ gridControls }: Inputs) {
   ]
 }
 
-function workspaceActions({ handlers, points, shapes, pcb, activePath }: Inputs) {
-  const { config, board, tool, setTool, commit, choose } = handlers.tools
-  const path = activePath ?? handlers.tools.path
+function configurationActions(handlers: Inputs['handlers']) {
   const mode = bind('Layers and configuration')
-  const point = bind('Points')
-  const areas = (Object.keys(workspaceShortcuts) as (keyof typeof workspaceShortcuts)[]).map((name) =>
-    mode(name, 'Edit ' + workspaces[name], workspaceShortcuts[name], () =>
-      choose([name]),
-    ),
+  const names = { ...workspaces, keyboard: 'Keyboard' }
+  function activate(name: keyof typeof workspaceShortcuts) {
+    if (name !== 'units' && name !== 'meta') return handlers.tools.choose([name])
+    const focus = () => requestAnimationFrame(() => {
+      const section = document.getElementById('keyboard-' + name)
+      section?.focus({ preventScroll: true })
+      section?.scrollIntoView({ block: 'nearest' })
+    })
+    if (handlers.tools.path[0] === 'keyboard') focus()
+    else handlers.selectLayers(List([keyboardPath]), keyboardPath, focus)
+  }
+  return (Object.keys(workspaceShortcuts) as (keyof typeof workspaceShortcuts)[]).map(name =>
+    mode(name, 'Edit ' + names[name], workspaceShortcuts[name], () => activate(name)),
   )
+}
+
+function workspaceActions({ handlers, points, shapes, pcb, activePath }: Inputs) {
+  const { config, board, tool, setTool, commit } = handlers.tools
+  const path = activePath ?? handlers.tools.path
+  const point = bind('Points')
+  const areas = configurationActions(handlers)
   const hasZone = path[0] === 'points' && path.length >= 3
   const pointModes = pointActions.map((name) =>
     point(
@@ -303,6 +317,7 @@ function generalActions({
           vertices: tool.vertices.clear(),
         }),
       )
+    else if (tool.path[0] === 'keyboard') handlers.tools.choose(['points'])
     else if (tool.selection.isEmpty() && tool.focus.length)
       handlers.selectMany(List<Path>(), ascend(tool.focus))
     else handlers.selectMany(List<Path>())

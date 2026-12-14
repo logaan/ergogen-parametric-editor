@@ -34,7 +34,7 @@ import { shapeHandlers } from './controllers/shapes'
 import { pcbHandlers } from './controllers/pcb'
 import { propertiesHandlers } from './controllers/properties'
 import { Properties } from './view/Properties'
-import { Modes, WorkspaceTools, PointOverlay } from './view/Workspace'
+import { PointPanelSwitch, WorkspaceTools, PointOverlay } from './view/Workspace'
 import { Toolbar } from './view/Toolbar'
 import { LayerTree } from './view/LayerTree'
 import { treeHandlers, startTree } from './controllers/layerTree'
@@ -224,10 +224,10 @@ function App() {
               <Breadcrumbs tool={state.tool} handlers={hierarchy} />
             ) : null
           }
-          modes={
-            <Modes
-              {...workspace}
-              propertiesVisible={properties}
+          panelSwitch={
+            <PointPanelSwitch
+              visible={!area}
+              properties={properties}
               toggle={() => handlers.accept(() => setProperties(!properties))}
             />
           }

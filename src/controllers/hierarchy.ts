@@ -89,6 +89,10 @@ export function hierarchyHandlers(
   function onPointerDownCapture(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || viewport.mode === 'pan' || tool.action) return
     const target = event.target as Element
+    if (path[0] === 'keyboard' && !target.closest('[data-key],[data-layer-path]')) {
+      event.stopPropagation()
+      return tools.choose(['points'])
+    }
     if (outside(event, target)) return capture.onPointerDownCapture(event, true)
     if (
       target.closest(

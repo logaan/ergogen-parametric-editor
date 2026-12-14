@@ -68,11 +68,6 @@ export function propertiesHandlers(props: ToolProps) {
     applyChange(() => create(config, board, path, kind))
   }
   return {
-    switchArea(event: Click) {
-      choose(
-        workspacePath(config, event.currentTarget.dataset.area as Workspace),
-      )
-    },
     navigate(event: ChangeEvent<HTMLSelectElement>) {
       choose(parsePath(event.currentTarget.value))
     },

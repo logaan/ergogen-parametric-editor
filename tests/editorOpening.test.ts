@@ -156,3 +156,21 @@ points:
     expect(app.state.scope).toBe(scope)
   })
 })
+
+it('keeps the Keyboard root selected through property edits, undo and redo', async () => {
+  const app = editor(initialEditor.set('current', original))
+  const root = ['keyboard']
+  app.handlers.selectLayers(List([root]))
+  const config = read('points.zones.original: {}\nmeta.name: Test\nunits.pitch: 19')
+  app.handlers.tools.setTool(app.state.tool.set('edits', config))
+  app.handlers.tools.commit(config, root)
+  render(app, await generate(config.toJS()))
+  expect(app.state.current.config).toEqual(config)
+  expect(app.state.tool.selection.toArray()).toEqual([root])
+  app.handlers.undo()
+  expect(app.state.tool.path).toEqual(root)
+  expect(app.state.current.config).toEqual(original.config)
+  app.handlers.redo()
+  expect(app.state.tool.selection.toArray()).toEqual([root])
+  expect(app.state.current.config.has('keyboard')).toBe(false)
+})

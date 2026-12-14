@@ -2,8 +2,7 @@ main {
   grid-template-rows: 46px 44px minmax(0, 1fr);
 }
 .toolbar,
-.workspace-tools,
-.modes {
+.workspace-tools {
   display: flex;
   align-items: center;
   overflow: auto;
@@ -12,11 +11,6 @@ main {
 .toolbar > * {
   flex-shrink: 0;
 }
-.toolbar .modes {
-  flex-shrink: 1;
-  gap: 4px;
-}
-.toolbar .modes button[aria-pressed='true'],
 .workspace-tools button[aria-pressed='true'] {
   background: #ffebe0;
   color: #a83b15;
@@ -280,13 +274,6 @@ main {
   color: #bb431b;
 }
 @media (max-width: 900px) {
-  .toolbar .modes button {
-    font-size: 0;
-    gap: 0;
-  }
-  .toolbar .modes {
-    min-width: 112px;
-  }
   .crumbs {
     max-width: 48%;
   }
@@ -294,9 +281,6 @@ main {
 @media (max-width: 700px) {
   .toolbar {
     padding-inline: 5px;
-  }
-  .toolbar .modes {
-    min-width: 76px;
   }
   .toolbar .crumbs {
     max-width: 42%;

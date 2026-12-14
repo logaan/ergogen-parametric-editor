@@ -6,56 +6,16 @@ import type { PropertyHandlers } from '../controllers/properties'
 import type { pointsHandlers } from '../controllers/points'
 import type { shapeHandlers } from '../controllers/shapes'
 import type { pcbHandlers } from '../controllers/pcb'
-import { workspaces } from '../models/objects'
-import { workspaceShortcuts } from '../controllers/actions'
 import { footprintDefaults } from '../models/pcb'
 import { Points, PointsTools } from './Points'
 import { PcbTools } from './Pcb'
 import { ShapeTools } from './Shapes'
 
-const icons = {
-  units: SlidersHorizontal,
-  meta: FileText,
-}
 type Props = ToolProps & {
   properties: PropertyHandlers
   points: ReturnType<typeof pointsHandlers>
   shapes: ReturnType<typeof shapeHandlers>
   pcb: ReturnType<typeof pcbHandlers>
-}
-
-export function Modes({
-  properties,
-  path,
-  tool,
-  propertiesVisible,
-  toggle,
-}: Props & { propertiesVisible: boolean; toggle: () => void }) {
-  return (
-    <div className="modes" role="toolbar" aria-label="Configuration">
-      {(Object.keys(icons) as (keyof typeof icons)[]).map((area) => {
-        const Icon = icons[area]
-        return (
-          <button
-            type="button"
-            aria-label={workspaces[area]}
-            aria-keyshortcuts={workspaceShortcuts[area]}
-            title={`${workspaces[area]} (${workspaceShortcuts[area]})`}
-            data-area={area}
-            key={area}
-            aria-pressed={path[0] === area}
-            onClick={properties.switchArea}
-          >
-            <Icon />
-            {workspaces[area]}
-          </button>
-        )
-      })}
-      {!tool.path.length && (
-        <PointPanelSwitch properties={propertiesVisible} toggle={toggle} />
-      )}
-    </div>
-  )
 }
 
 function OutlineActions({ properties, path }: Props) {
@@ -174,25 +134,23 @@ export function WorkspaceTools(props: Props) {
           <PcbTools {...props} handlers={props.pcb} />
         </>
       )}
-      {area === 'units' && (
-        <span>Define named measurements and expressions in Properties.</span>
-      )}
-      {area === 'meta' && (
-        <span>
-          Edit the board name, author, engine and version in Properties.
-        </span>
+      {area === 'keyboard' && (
+        <span>Keyboard · Edit metadata and units in Properties.</span>
       )}
     </div>
   )
 }
 
-function PointPanelSwitch({
+export function PointPanelSwitch({
+  visible,
   properties,
   toggle,
 }: {
+  visible: boolean
   properties: boolean
   toggle: () => void
 }) {
+  if (!visible) return null
   return (
     <button
       className="point-panel-switch"
