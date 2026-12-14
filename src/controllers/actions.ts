@@ -328,13 +328,14 @@ function pointCommands({ handlers, points }: Inputs, path: Path) {
   const pointModes = pointActions.map((name) =>
     point(
       'point-' + name,
-      name === 'zone' ? 'Place a zone' : 'Set ' + name,
-      name === 'zone' ? 'Z' : undefined,
+      'Set ' + name,
+      undefined,
       () => setTool(tool.set('action', 'points-' + name)),
       !pointTools,
     ),
   )
   return [
+    point('point-zone', 'Add zone', 'Z', points.addZone, !pointTools),
     ...pointModes,
     point('column', 'Add column', 'Shift+C', points.addColumn, !hasZone),
     point('row', 'Add row', 'Shift+R', points.addRow, !hasZone),

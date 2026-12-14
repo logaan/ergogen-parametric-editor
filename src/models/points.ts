@@ -7,7 +7,7 @@ import { entries, isKeyDefaults, unique, write, type Path } from './tree'
 export type Pose = Vector & { r: number }
 export type PointChange = Readonly<{ config: Config, path: Path }>
 export type ColumnField = 'spread' | 'stagger' | 'splay'
-export const pointActions = ['zone', 'point', 'anchor', 'mirror', 'spread', 'stagger', 'splay', 'tags', 'bind'] as const
+export const pointActions = ['point', 'anchor', 'mirror', 'spread', 'stagger', 'splay', 'tags', 'bind'] as const
 export type PointAction = typeof pointActions[number]
 export type MetadataField = 'tags' | 'bind'
 
@@ -116,24 +116,12 @@ function validName(name: string) {
   return name
 }
 
-function namedMembers(input: string, fallback: string, padding?: string) {
-  const names = (input.trim() || fallback).split(',').map(name => validName(name.trim()))
-  if (OrderedSet(names).size !== names.length) throw Error('Use distinct names within each list.')
-  const value = padding ? OrderedMap({ padding }) : OrderedMap()
-  return OrderedMap(names.map(name => [name, value] as const))
-}
-
-function zoneMembers(fields: OrderedMap<string, string>) {
-  const layout = fields.get('layout')
-  if (layout === 'single') return {}
-  const spread = fields.get('spread', '').trim()
-  const members = namedMembers(fields.get('columns', ''), 'column1')
-  const columns = members.map((column, name) =>
-    spread && name !== members.keySeq().first() ? column.set('key', OrderedMap({ spread })) : column,
-  )
-  if (layout === 'columns') return { columns }
-  const rows = namedMembers(fields.get('rows', ''), 'row1', fields.get('padding', '').trim())
-  return { columns, rows }
+export function createZone(config: Config, board: Board): PointChange {
+  const path = zonePath(unique(config.getIn(['points', 'zones']), 'zone'))
+  const right = board.keys.filter(key => !key.mirrored).maxBy(key => key.x)
+  const position = right && { x: right.x + right.width + 4, y: right.y }
+  const anchor = position ? { shift: coordinates(rotation(position, -globalRotation(board))) } : {}
+  return { config: write(config, path, { anchor, key: {} }), path }
 }
 
 function standalonePoint(fields: OrderedMap<string, string>, anchor: object) {
@@ -143,15 +131,15 @@ function standalonePoint(fields: OrderedMap<string, string>, anchor: object) {
 }
 
 export function createPointZone(
-  config: Config, board: Board, position: Vector | undefined, individual: boolean,
+  config: Config, board: Board, position: Vector | undefined,
   fields = OrderedMap<string, string>(),
 ): PointChange {
   const zones = config.getIn(['points', 'zones'])
-  const name = fields.get(individual ? 'pointName' : 'name', '').trim() || unique(zones, individual ? 'point' : 'zone')
+  const name = fields.get('pointName', '').trim() || unique(zones, 'point')
   const path = zonePath(validName(name))
   if (config.hasIn(path)) throw Error('A zone with this name already exists.')
   const anchor = position ? { anchor: { shift: coordinates(rotation(position, -globalRotation(board))) } } : {}
-  const value = individual ? standalonePoint(fields, anchor) : { ...anchor, ...zoneMembers(fields) }
+  const value = standalonePoint(fields, anchor)
   return { config: write(config, path, value), path }
 }
 
@@ -215,12 +203,19 @@ export function createColumn(config: Config, path: Path): PointChange | undefine
 export function createRow(config: Config, path: Path): PointChange | undefined {
   const zone = creationZone(config, path)
   if (!zone) return
-  const { column } = pointGroup(path)
+  return appendRow(config, zone)
+}
+
+function appendRow(config: Config, zone: string, column?: string): PointChange {
   const zoneRows = [...zonePath(zone), 'rows']
   const columns = [...zonePath(zone), 'columns']
   const target = column === 'default' && !config.hasIn([...columns, column]) ? 'column1' : column
   const parent = target ? [...columns, target, 'rows'] : zoneRows
-  const names = OrderedMap([...entries(config.getIn(zoneRows)), ...entries(config.getIn(parent))])
+  const members = target ? [target] : entries(config.getIn(columns)).map(([name]) => name)
+  const names = OrderedMap([
+    ...entries(config.getIn(zoneRows)),
+    ...members.flatMap(name => entries(config.getIn([...columns, name, 'rows']))),
+  ])
   const nextPath = [...parent, unique(names, 'row')]
   return { config: write(config, nextPath, {}), path: nextPath }
 }
@@ -239,7 +234,7 @@ export function createKey(config: Config, path: Path): PointChange | undefined {
   if (group.scope === 'row') return keyInRow(config, columns, group.row!)
   const last = entries(config.getIn(columns)).at(-1)
   const column = group.column ?? (last ? last[0] : 'column1')
-  const added = createRow(config, [...columns, column])!
+  const added = appendRow(config, zone, String(column))
   const row = columnRows(added.config, added.path.slice(0, 5)).find(item => item.label === added.path[6])
   if (!row?.skipped) return added
   return { ...added, config: write(added.config, [...added.path, 'skip'], false) }

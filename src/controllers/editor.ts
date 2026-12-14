@@ -12,7 +12,7 @@ import {
   type Config,
   type Key,
 } from '../models/design'
-import { addZone, section, type Geometry } from '../models/edit'
+import { section, type Geometry } from '../models/edit'
 import {
   groupKeys, pointGroup, pointSelectionKeys, type PointDrag,
 } from '../models/points'
@@ -633,20 +633,6 @@ export function editorHandlers(
     },
     downloadCopy: () => downloadDesign(current.name, current.config, current.bundle).catch(fail),
     dismissSaveError: () => patch({ saveError: '' }),
-    add() {
-      accept(() => {
-        try {
-          const zone = addZone(current.config, current.board.keys)
-          patch({
-            selected: zone.name, scope: 'zone', draft: null, error: '',
-            pending: { config: zone.config, name: current.name },
-          })
-          resetView()
-        } catch (error) {
-          fail(error)
-        }
-      })
-    },
     remove() {
       if (!state.selected) return
       accept(() => {

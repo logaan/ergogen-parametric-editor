@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
-  anchorPose, changeColumnField, createColumn, createKey, createPointZone, createRow, dragSpin,
+  anchorPose, changeColumnField, createColumn, createKey, createPointZone, createRow, createZone, dragSpin,
   isMetadataField, mirrorAt, placeAnchor, pointAction, pointGroup, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys, rotation, type PointAction, type PointChange,
   type PointDrag, type PointHandle,
@@ -84,10 +84,8 @@ export function pointsHandlers(props: ToolProps) {
   }
 
   function place(position: Vector, name: string | undefined) {
-    if (action === 'zone')
-      return createPointZone(config, board, snapPoint(position, settings), false, tool.zoneFields)
     if (action === 'point')
-      return createPointZone(config, board, snapPoint(position, settings), true, tool.zoneFields)
+      return createPointZone(config, board, snapPoint(position, settings), tool.pointFields)
     if (action === 'anchor' && group.zone) {
       const key = name && referenceKeys(config, board, group.zone).find(key => key.name === name)
       return placeAnchor(config, board, group.zone, snapPoint(position, settings), key || undefined)
@@ -152,14 +150,15 @@ export function pointsHandlers(props: ToolProps) {
 
   return {
     onAction, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMetadata,
-    onZoneField(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    onPointField(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
       const { name, value } = event.currentTarget
-      setTool(tool.merge({ zoneFields: tool.zoneFields.set(name, value), error: '' }))
+      setTool(tool.merge({ pointFields: tool.pointFields.set(name, value), error: '' }))
     },
-    onZoneSubmit(event: FormEvent<HTMLFormElement>) {
+    onPointSubmit(event: FormEvent<HTMLFormElement>) {
       event.preventDefault()
-      submit(() => createPointZone(config, board, undefined, action === 'point', tool.zoneFields))
+      submit(() => createPointZone(config, board, undefined, tool.pointFields))
     },
+    addZone: () => submit(() => createZone(config, board)),
     addColumn: () => submit(() => createColumn(config, path)),
     addRow: () => submit(() => createRow(config, path)),
     addKey: () => submit(() => createKey(config, path)),

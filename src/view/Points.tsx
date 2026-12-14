@@ -15,7 +15,6 @@ type Props = ToolProps & { handlers: ReturnType<typeof pointsHandlers> }
 type Events = Pick<SVGProps<SVGElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>
 
 const instructions = {
-  zone: 'Click the canvas to place this zone, or create it at the origin. Separate names with commas.',
   point: 'Click to place a point, or start at the origin and choose an anchor in Properties.',
   anchor: 'Click a highlighted point to link the anchor, or click the canvas to place it.',
   mirror: 'Click or drag on the canvas to place the mirror axis.',
@@ -29,10 +28,10 @@ export function PointsTools({ config, path, tool, handlers }: Props) {
   const canAdd = !!creationZone(config, path)
   const action = pointAction(tool.action)
   return <div className="points-tools" role="group" aria-label="Point tools" onKeyDown={handlers.onKeyDown}>
-    <button type="button" data-action="zone" title="Place a zone with named columns and rows (Z)" aria-pressed={action === 'zone'} onClick={handlers.onAction}><Grid2X2 />Zone</button>
+    <button type="button" title="Add a zone (Z)" onClick={handlers.addZone}><Grid2X2 />Zone</button>
     <button type="button" data-action="point" title="Place a standalone point" aria-pressed={action === 'point'} onClick={handlers.onAction}><Plus />Point</button>
     <button type="button" disabled={!canAdd} title="Add a column (Shift+C)" onClick={handlers.addColumn}><Columns3 />Column</button>
-    <button type="button" disabled={!canAdd} title="Add a row (Shift+R)" onClick={handlers.addRow}><Rows3 />Row</button>
+    <button type="button" disabled={!canAdd} title="Add a row across the zone (Shift+R)" onClick={handlers.addRow}><Rows3 />Row</button>
     <button type="button" disabled={!canAdd} title="Add a key (Shift+K)" onClick={handlers.addKey}><SquarePlus />Key</button>
     <span className="points-divider" />
     <button type="button" data-action="anchor" title={instructions.anchor} disabled={!group.zone} aria-pressed={action === 'anchor'} onClick={handlers.onAction}><Crosshair />Anchor</button>
@@ -62,48 +61,17 @@ function MetadataForm({ field, handlers }: { field: MetadataField, handlers: Pro
   </form>
 }
 
-const zoneFields = [
-  ['name', 'Zone name', 'Automatic', 'Name this zone'],
-  ['columns', 'Columns', 'column1', 'Column names separated by commas, in layout order'],
-  ['spread', 'Column spread', 'Inherited', 'Spacing between successive columns in mm or a unit expression'],
-  ['rows', 'Rows', 'row1', 'Row names separated by commas, bottom to top'],
-  ['padding', 'Row padding', 'Inherited', 'Spacing between rows in mm or a unit expression'],
-]
-
-function ZoneForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
-  const layout = tool.zoneFields.get('layout', 'matrix')
-  const count = { single: 1, columns: 3, matrix: 5 }[layout]
-  return <form className="points-metadata zone-fields" onSubmit={handlers.onZoneSubmit}>
-    <label>Layout
-      <select name="layout" title="Choose named rows and columns, columns without named rows, or one standalone point"
-        value={layout} onChange={handlers.onZoneField}>
-        <option value="matrix">Matrix (named keys)</option>
-        <option value="columns">Columns only</option>
-        <option value="single">Single point (no rows or columns)</option>
-      </select>
-    </label>
-    {zoneFields.slice(0, count).map(([name, label, placeholder, title]) => (
-      <label key={name}>{label}
-        <input name={name} title={title + ' (Enter to create at origin, Esc to cancel)'}
-          placeholder={placeholder} value={tool.zoneFields.get(name, '')} onChange={handlers.onZoneField} />
-      </label>
-    ))}
-    <button type="submit" title="Create this zone at the origin (Enter)">Create at origin</button>
-    <button type="button" title="Cancel zone placement (Esc)" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
-  </form>
-}
-
 function PointForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
   return (
-    <form className="points-metadata zone-fields" onSubmit={handlers.onZoneSubmit}>
+    <form className="points-metadata point-fields" onSubmit={handlers.onPointSubmit}>
       <label>Point name
-        <input name="pointName" placeholder="Automatic" value={tool.zoneFields.get('pointName', '')}
-          title="Name this standalone point (Enter to create at origin, Esc to cancel)" onChange={handlers.onZoneField} />
+        <input name="pointName" placeholder="Automatic" value={tool.pointFields.get('pointName', '')}
+          title="Name this standalone point (Enter to create at origin, Esc to cancel)" onChange={handlers.onPointField} />
       </label>
       <label>Point tags
-        <input name="pointTags" placeholder="helper, screw" value={tool.zoneFields.get('pointTags', '')}
+        <input name="pointTags" placeholder="helper, screw" value={tool.pointFields.get('pointTags', '')}
           title="Optional comma-separated tags for placement filters (Enter to create at origin, Esc to cancel)"
-          onChange={handlers.onZoneField} />
+          onChange={handlers.onPointField} />
       </label>
       <button type="submit" title="Start this standalone point at the origin (Enter)">Create at origin</button>
       <button type="button" title="Cancel point placement (Esc)" aria-label="Cancel" onClick={handlers.onAction}><X /></button>
@@ -121,7 +89,6 @@ export function PointToolDetails({ tool, handlers }: Pick<Props, 'tool' | 'handl
   const hint = pointHint(action)
   return <div className="points-tool-details" onKeyDown={handlers.onKeyDown}>
     {action === 'point' && <PointForm tool={tool} handlers={handlers} />}
-    {action === 'zone' && <ZoneForm tool={tool} handlers={handlers} />}
     {isMetadataField(action) && <MetadataForm key={action} field={action} handlers={handlers} />}
     {hint && <output className="points-hint">{hint}</output>}
     {tool.error && <output className="points-error" role="alert">{tool.error}</output>}

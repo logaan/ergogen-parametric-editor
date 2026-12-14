@@ -10,7 +10,7 @@ export const makeTool = Record({
   selection: List<Path>(),
   marquee: undefined as unknown,
   action: '',
-  zoneFields: OrderedMap<string, string>(),
+  pointFields: OrderedMap<string, string>(),
   edits: null as Config | null,
   rename: '',
   instance: 0,

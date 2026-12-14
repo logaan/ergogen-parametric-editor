@@ -155,7 +155,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
       const key = event.currentTarget.value
       const property = [...field, key]
       const value = board.resolved?.getIn(property) ?? additional(source, field, key, board)
-      if (field.length === 1 && field[0] === 'points' && key === 'key')
+      if (isKeyDefaults(property))
         return applyChange(() => ({ config: writeProperty(source, property, value), path: property }))
       edit(property, value)
     },

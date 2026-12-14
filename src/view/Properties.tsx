@@ -25,7 +25,7 @@ const encode = JSON.stringify
 
 function Extras({ field, handlers, config, board }: FieldProps) {
   const fields = missing(config, field, board.resolved).filter(([name]) => {
-    if (name === 'key' && field[1] === 'zones' && isKeyDefaults([...field, name])) return false
+    if (name === 'padding' && isZoneRow(field)) return false
     return name !== 'where' || !canPlace(field)
   })
   const measure = ['units', 'variables'].includes(String(field[0]))
@@ -336,7 +336,12 @@ const pointCollections: Partial<Record<number, string[]>> = {
   5: ['rows'],
 }
 
+function isZoneRow(path: Path) {
+  return path[0] === 'points' && path[1] === 'zones' && path[3] === 'rows' && path.length === 5
+}
+
 function omit(field: Path, key: string | number) {
+  if (isZoneRow(field)) return key === 'padding'
   if (isKeyDefaults([...field, 'key']))
     return key === 'key' || pointCollections[field.length]?.includes(String(key))
   return (
@@ -469,21 +474,20 @@ function OriginFields({ config, path, handlers }: Props) {
   )
 }
 
-function LayoutDefaults(props: Props & { geometry?: boolean }) {
+function ColumnKey(props: Props & { geometry?: boolean }) {
   const { config, path, handlers, geometry } = props
   const defaults = [...path, 'key']
   const asymmetry = [...defaults, 'asym']
-  const scope = path.length === 3 ? 'zone' : 'column'
   return (
     <section className="property-group">
-      <h2>{scope === 'zone' ? 'Zone defaults' : 'Column defaults'}</h2>
+      <h2>key</h2>
       {['stagger', 'spread', 'splay', 'width'].map(name => {
         const field = [...defaults, name]
         return (
           <label className="field" key={name}>
             <span>{name}</span>
             <input
-              title={`Set ${scope} ${name} in ${name === 'splay' ? 'degrees' : 'mm'} or enter an expression`}
+              title={`Set column ${name} in ${name === 'splay' ? 'degrees' : 'mm'} or enter an expression`}
               data-path={encode(field)}
               value={String(config.getIn(field) ?? '')}
               placeholder="Inherited"
@@ -494,19 +498,15 @@ function LayoutDefaults(props: Props & { geometry?: boolean }) {
       })}
       <OriginFields {...props} />
       {!geometry && (
-        <>
-          <label className="field">
-            <span>Mirror side</span>
-            <select title={`Choose which side of the mirror includes this ${scope} (asym)`}
-              data-path={encode(asymmetry)} value={String(config.getIn(asymmetry) ?? '')}
-              onChange={handlers.layoutValue}>
-              <option value="">Inherited</option>
-              {options(config, asymmetry).map(value => <option key={value}>{value}</option>)}
-            </select>
-          </label>
-          <button type="button" data-path={encode(defaults)} onClick={handlers.selectObject}
-            title={`Edit all key defaults for this ${scope}`}>All key defaults</button>
-        </>
+        <label className="field">
+          <span>Mirror side</span>
+          <select title="Choose which side of the mirror includes this column (asym)"
+            data-path={encode(asymmetry)} value={String(config.getIn(asymmetry) ?? '')}
+            onChange={handlers.layoutValue}>
+            <option value="">Inherited</option>
+            {options(config, asymmetry).map(value => <option key={value}>{value}</option>)}
+          </select>
+        </label>
       )}
     </section>
   )
@@ -603,7 +603,7 @@ function ColumnRows({ config, path, handlers }: Props) {
   )
 }
 
-export function hasLayoutDefaults(path: Path) {
+export function hasLayoutGeometry(path: Path) {
   return path[0] === 'points' && path[1] === 'zones' &&
     (path.length === 3 || (path[3] === 'columns' && path.length === 5))
 }
@@ -612,7 +612,7 @@ export function LayoutGeometry(props: Props) {
   const config = props.tool.edits ?? props.config
   return (
     <div className="properties layout-geometry">
-      <LayoutDefaults {...props} config={config} geometry />
+      {props.path.length === 5 && <ColumnKey {...props} config={config} geometry />}
       {props.path.length === 3 && (
         <AnchorControl {...props} config={config} field={[...props.path, 'anchor']} />
       )}
@@ -636,16 +636,38 @@ function MirrorReference({ path, config, board, handlers }: Props) {
   )
 }
 
-function PointContents(props: Props) {
-  const { path } = props
-  const layout = hasLayoutDefaults(path)
+function LayoutProperties(props: Props) {
+  const { path, config, handlers } = props
+  const key = [...path, 'key']
   return (
     <>
-      {layout && <Wiring {...props} />}
-      {layout && <Bindings {...props} />}
-      {layout && <LayoutDefaults {...props} />}
-      {layout && path.length === 5 && <ColumnRows {...props} />}
-      {(path.length === 1 || (layout && path.length === 3)) && <MirrorReference {...props} />}
+      <Wiring {...props} />
+      <Bindings {...props} />
+      {path.length === 5 && <ColumnKey {...props} />}
+      {config.hasIn(key) && (
+        <button type="button" data-path={encode(key)} onClick={handlers.selectObject}
+          title="Edit the key properties for this selection">Edit key</button>
+      )}
+      {path.length === 5 && <ColumnRows {...props} />}
+    </>
+  )
+}
+
+function PointContents(props: Props) {
+  const { path, config, handlers } = props
+  const padding = [...path, 'padding']
+  return (
+    <>
+      {hasLayoutGeometry(path) && <LayoutProperties {...props} />}
+      {isZoneRow(path) && (
+        <label className="field">
+          <span>padding</span>
+          <input title="Set row padding to the next row in mm or enter an expression. Clear to inherit."
+            data-path={encode(padding)} value={String(config.getIn(padding) ?? '')}
+            placeholder="Inherited" onChange={handlers.layoutValue} />
+        </label>
+      )}
+      {(path.length === 1 || path.length === 3) && <MirrorReference {...props} />}
       <Fields {...props} field={path} />
     </>
   )

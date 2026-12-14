@@ -65,19 +65,3 @@ export function transformKey(config: Config, key: Key, change: Geometry) {
     adjustments(config, key).push(delta),
   )
 }
-
-export function addZone(config: Config, keys: List<Key>) {
-  const zones = config.getIn(['points', 'zones']) as Config
-  const name = Array.from(
-    { length: zones.size + 1 },
-    (_, index) => 'zone' + (index + 1),
-  ).find((name) => !zones.has(name))!
-  const right = keys.filter((k) => !k.mirrored).maxBy((key) => key.x)
-  const anchor = right
-    ? OrderedMap({ ref: right.name, shift: List([right.width + 4, 0]) })
-    : OrderedMap()
-  return {
-    name,
-    config: replace(config, ['points', 'zones', name], OrderedMap({ anchor })),
-  }
-}

@@ -1,13 +1,16 @@
 import engine from 'ergogen'
 import { List, OrderedMap } from 'immutable'
 import { describe, expect, it } from 'vitest'
+import { initialEditor } from '../src/controllers/editor'
 import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/pointsEngine'
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
-  anchorPose, bindingSides, changeColumnField, columnRows, onlyColumnRow, createColumn, createKey, createPointZone, createRow, groupTransform,
+  anchorPose, bindingSides, changeColumnField, columnRows, onlyColumnRow, createColumn, createKey, createPointZone, createRow, createZone, groupTransform,
   mirrorAt, placeAnchor, pointMetadata, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys, mirrorKeys,
 } from '../src/models/points'
+import { renameNode } from '../src/models/fields'
+import { write } from '../src/models/tree'
 import { templates } from '../src/models/templates'
 
 async function build(config: Config): Promise<Board> {
@@ -52,7 +55,7 @@ points:
 describe('stock points edits', () => {
   it('adds a point at the requested coordinates with global rotation enabled', async () => {
     const board = await build(source)
-    const result = createPointZone(source, board, { x: 70, y: 30 }, true)
+    const result = createPointZone(source, board, { x: 70, y: 30 })
     const edited = await build(result.config)
     const point = edited.keys.find(key => key.name === 'point1')!
     expect(point.x).toBeCloseTo(70, 3)
@@ -65,36 +68,41 @@ describe('stock points edits', () => {
     expect(bindingSides(List([1, 2, 3, 4])).toArray()).toEqual([1, 2, 3, 4])
   })
 
-  it('creates a named matrix at the origin with parametric row padding', async () => {
-    const fields = OrderedMap({ name: 'ortho', columns: 'pinky, ring', rows: 'home, top', padding: '1U', spread: '1cx' })
+  it('builds a matrix by naming the zone, columns and shared rows in order', async () => {
     const config = read('points.zones: {}')
-    const board = await build(source)
-    const added = createPointZone(config, board, undefined, false, fields)
-    expect(added.path).toEqual(['points', 'zones', 'ortho'])
-    expect(added.config.hasIn([...added.path, 'anchor'])).toBe(false)
-    const rendered = await build(added.config)
+    const added = createZone(config, initialEditor.current.board)
+    expect(added.path).toEqual(['points', 'zones', 'zone1'])
+    expect((await build(added.config)).keys.first()).toMatchObject({ name: 'zone1', x: 0, y: 0 })
+    const zone = renameNode(added.config, added.path, 'base')
+    const first = createColumn(zone, zonePath)!
+    const pinky = renameNode(first.config, first.path, 'pinky')
+    const second = createColumn(pinky, [...zonePath, 'columns', 'pinky'])!
+    const ring = [...zonePath, 'columns', 'ring']
+    const columns = write(renameNode(second.config, second.path, 'ring'), [...ring, 'key', 'spread'], '1cx')
+    const row = createRow(columns, ring)!
+    expect(row.path).toEqual([...zonePath, 'rows', 'row1'])
+    const home = write(renameNode(row.config, row.path, 'home'), [...zonePath, 'rows', 'home', 'padding'], '1U')
+    const next = createRow(home, [...zonePath, 'rows', 'home'])!
+    const top = renameNode(next.config, next.path, 'top')
+    const rendered = await build(top)
     expect(rendered.keys.map(key => key.name).toArray()).toEqual([
-      'ortho_pinky_home', 'ortho_pinky_top', 'ortho_ring_home', 'ortho_ring_top',
+      'base_pinky_home', 'base_pinky_top', 'base_ring_home', 'base_ring_top',
     ])
-    expect(added.config.hasIn([...added.path, 'columns', 'pinky', 'key'])).toBe(false)
     expect(rendered.keys.get(2)?.x).toBeCloseTo(18)
     expect(rendered.keys.get(1)?.y).toBeCloseTo(19.05)
-    expect(() => createPointZone(added.config, board, undefined, false, fields)).toThrow(/already exists/)
-    expect(() => createPointZone(config, board, undefined, false, fields.set('rows', 'a,a'))).toThrow(/distinct/)
   })
 
-  it('supports implicit rows and single-point zones without materializing defaults', async () => {
-    const config = read('points.zones: {}')
-    const board = await build(source)
-    const fields = OrderedMap({ name: 'thumb', columns: 'near, far', layout: 'columns' })
-    const thumb = createPointZone(config, board, undefined, false, fields)
-    const point = createPointZone(thumb.config, board, undefined, false, fields.merge({ name: 'mcu', layout: 'single' }))
-    expect((await build(point.config)).keys.map(key => key.name).toArray()).toEqual(['thumb_near', 'thumb_far', 'mcu'])
+  it('chooses the first unused zone name and places it independently beside existing keys', async () => {
+    const config = read('points.zones: {zone1: {}, zone3: {anchor.shift: [30, 0]}}')
+    const added = createZone(config, await build(config))
+    expect(added.path.at(-1)).toBe('zone2')
+    const board = await build(renameNode(added.config, ['points', 'zones', 'zone3'], 'thumb'))
+    expect(board.keys.last()!.x).toBeGreaterThan(48)
   })
 
   it('creates a named helper point at the origin with multiple tags and no matrix', async () => {
     const fields = OrderedMap({ pointName: 'mount', pointTags: 'helper, screw', columns: 'ignored' })
-    const change = createPointZone(read('points.zones: {}'), await build(source), undefined, true, fields)
+    const change = createPointZone(read('points.zones: {}'), await build(source), undefined, fields)
     expect(change.config.getIn([...change.path, 'key', 'tags'])).toEqual(List(['helper', 'screw']))
     expect(change.config.hasIn([...change.path, 'columns'])).toBe(false)
     expect((await build(change.config)).keys.first()).toMatchObject({ name: 'mount', x: 0, y: 0 })

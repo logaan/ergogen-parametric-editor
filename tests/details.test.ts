@@ -131,3 +131,22 @@ it('offers inherited splay origin coordinates and anchor editing in Geometry', (
   expect(root).toContain('class="anchor-transforms" open')
   expect(root).toContain('Rotate by an angle')
 })
+
+it('shows spacing on columns and shared rows without a zone defaults panel', () => {
+  const config = read('points.zones.grid: {key: {}, columns: {left: {}}, rows: {home: {}, top: {padding: 1U}}}')
+  const zone = ['points', 'zones', 'grid']
+  for (const tab of ['properties', 'geometry'] as const) {
+    const markup = renderDetails(tab, { config, path: zone })
+    expect(markup).not.toContain('Zone defaults')
+    expect(markup).not.toContain('Set zone spread')
+  }
+  const column = renderDetails('properties', { config, path: [...zone, 'columns', 'left'] })
+  expect(column).toContain('Set column spread')
+  expect(column).not.toContain('Column defaults')
+  for (const row of ['home', 'top']) {
+    const markup = renderDetails('properties', { config, path: [...zone, 'rows', row] })
+    expect(markup).toContain('Rename object')
+    expect(markup.match(/>padding</g)).toHaveLength(1)
+    expect(markup).toContain('Set row padding')
+  }
+})
