@@ -13,6 +13,7 @@ import { templateFromHash, templates } from '../models/templates'
 const titles = {
   home: 'Home',
   editor: 'Editor',
+  outputs: 'Generated files',
   help: 'Keyboard shortcuts',
   search: 'Command search',
 }
@@ -20,6 +21,7 @@ export type Screen = keyof typeof titles
 const hashes: { [K in Screen]: string } = {
   home: '#home',
   editor: '#editor',
+  outputs: '#outputs',
   help: '#shortcuts',
   search: '#search',
 }
@@ -259,7 +261,7 @@ export function navigation(current: Session, set: SetSession) {
   }
   function run(execute: (id: string) => void) {
     return (action: string) => {
-      if (!['home', 'open', 'help', 'search'].includes(action))
+      if (!['home', 'open', 'help', 'search', 'outputs'].includes(action))
         flushSync(() => go(id ? 'editor' : 'home'))
       execute(action)
     }
@@ -296,6 +298,7 @@ export function navigation(current: Session, set: SetSession) {
       set((value) => value.set('proceed', resume)),
     onHome,
     onOpen,
+    outputs: () => { if (id) go('outputs') },
     help: () => go('help'),
     search: () => go('search'),
   }

@@ -144,7 +144,7 @@ function editorController(
     clips: List(),
     setClips: vi.fn(),
     toggleLayers: vi.fn(),
-    pages: { search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen: vi.fn() },
+    pages: { outputs: vi.fn(), search: vi.fn(), help: vi.fn(), onHome: vi.fn(), onOpen: vi.fn() },
     dirty: false,
     ...options,
   })

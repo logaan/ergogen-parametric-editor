@@ -128,7 +128,7 @@ function keyboard(position: Key, options: SnapGrid, pending?: Vector, flipped = 
     points: pointsHandlers(handlers.tools),
     pcb: pcbHandlers(handlers.tools),
     shapes: shapeHandlers(handlers.tools),
-    pages: { search: noop, help: noop, onHome: noop, onOpen: noop },
+    pages: { outputs: noop, search: noop, help: noop, onHome: noop, onOpen: noop },
     clips: List(), setClips: noop, dirty: false, toggleLayers: noop,
   })
   return { ...actions, move, gridControls, viewport: () => viewport }

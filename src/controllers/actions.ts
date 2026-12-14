@@ -68,7 +68,7 @@ type Inputs = {
   setClips: Dispatch<SetStateAction<List<Clip>>>
   pages: Pick<
     ReturnType<typeof import('./navigation').navigation>,
-    'search' | 'help' | 'onHome' | 'onOpen'
+    'search' | 'help' | 'onHome' | 'onOpen' | 'outputs'
   >
   toggleVisibilityDrawer?: () => void
   closeVisibilityDrawer?: () => void
@@ -412,6 +412,7 @@ function fileActions({
       'Mod+O',
       pages.onOpen,
     ),
+    app('outputs', 'Generated files', undefined, pages.outputs),
     app(
       'save',
       state.disk ? 'Save configuration' : 'Download configuration',

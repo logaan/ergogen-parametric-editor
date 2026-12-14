@@ -1,21 +1,13 @@
 import { pointAnchors, pointMirrors, pointRotations } from './pointsEngine'
 import { shapeGeometry } from './shapesEngine'
 import { pcbGeometry } from './pcbEngine'
-import engine from 'ergogen'
+import engine from './stockEngine'
 import maker from 'makerjs'
 import { keyLegend, type Key } from '../models/design'
 import { keycapDimensions } from '../models/keycapDimensions'
 import { keyLabels, pointNetLabels } from '../models/keyLabels'
 import type { Pcb } from '../models/pcb'
 import { keycapSizes } from './keycapEngine'
-
-const parts = import.meta.glob('../../vendor/ceoloide/*.js', {
-  eager: true,
-  import: 'default',
-})
-for (const [path, part] of Object.entries(parts)) {
-  engine.inject('footprint', path.slice(path.indexOf('ceoloide/'), -3), part)
-}
 
 function hasHelperTag(tags: unknown): boolean {
   if (Array.isArray(tags)) return tags.includes('helper')

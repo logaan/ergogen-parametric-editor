@@ -1,0 +1,97 @@
+.output-debug {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.output-group {
+  margin: 20px 0 26px;
+}
+
+.output-group h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.output-group ul {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--commands-line);
+  border-radius: 8px;
+  background: var(--commands-paper);
+  list-style: none;
+}
+
+.output-item + .output-item {
+  border-top: 1px solid var(--commands-line);
+}
+
+.output-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 8px 12px;
+}
+
+.output-file {
+  flex: 1 1 210px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.output-file code {
+  display: block;
+  margin-top: 3px;
+  color: var(--commands-muted);
+  font-size: 12px;
+}
+
+.output-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 34px;
+  border: 1px solid var(--commands-line);
+  border-radius: 6px;
+}
+
+.output-row button:hover {
+  border-color: #e5cdbd;
+  background: #fff2e9;
+}
+
+.output-row button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.output-code,
+.output-preview {
+  display: block;
+  max-height: 360px;
+  margin: 0 12px 12px;
+  border: 1px solid var(--commands-line);
+  border-radius: 6px;
+  background: white;
+}
+
+.output-code {
+  overflow: auto;
+  padding: 12px;
+}
+
+.output-preview {
+  max-width: calc(100% - 24px);
+  padding: 12px;
+  object-fit: contain;
+}
+
+.output-error {
+  color: #9f2b12;
+  overflow-wrap: anywhere;
+}

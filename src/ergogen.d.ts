@@ -15,16 +15,22 @@ declare module 'ergogen' {
       height: number
     }
   }
+  type Drawing = {
+    yaml: import('makerjs').IModel
+    dxf: string
+    svg: string
+  }
   const engine: {
     inject(type: 'footprint', name: string, value: unknown): void
     process(
       config: object,
-      options: { debug: true },
+      options: { debug: true; svg?: boolean },
     ): Promise<{
       canonical: Record<string, unknown>
       units: Record<string, number>
       points: Record<string, Point>
-      outlines: Record<string, { yaml: import('makerjs').IModel }>
+      demo: Drawing
+      outlines: Record<string, Drawing>
       pcbs: Record<string, string>
       cases: Record<string, { jscad: string }>
     }>

@@ -75,6 +75,9 @@ import { gridHandlers } from './controllers/grid'
 import { selectionAxes } from './models/axes'
 import { Scene, SceneActions } from './view/Scene'
 import { pointTools } from './controllers/pointWorkspace'
+import { loadOutputs, outputHandlers } from './controllers/outputs'
+import { initialOutputs } from './models/outputs'
+import { Outputs } from './view/Outputs'
 
 function editorDisplay(state: Editor, confirming: boolean) {
   const area = state.tool.path[0]
@@ -222,6 +225,13 @@ function visibilityActions(work: Work) {
   }
 }
 
+function outputConfig(screen: string, state: Editor) {
+  const { current, pending } = state
+  if (screen === 'outputs' && !pending && !current.board.keys.isEmpty())
+    return current.config
+  return null
+}
+
 function App() {
   const [details, setDetails] = useState(initialDetails)
   const panels = detailHandlers(details, setDetails)
@@ -239,6 +249,9 @@ function App() {
   const [clips, setClips] = useState(List<Clip>())
   const [session, setSession] = useState(startSession)
   const { editor: state, screen, id } = session
+  const [outputs, setOutputs] = useState(initialOutputs)
+  const appliedConfig = outputConfig(screen, state)
+  useEffect(() => loadOutputs(appliedConfig, setOutputs), [appliedConfig])
   useEffect(
     () => cancelPanelResize(setSizes),
     [screen, keyboards.visible, details.visible],
@@ -448,6 +461,21 @@ function App() {
         handlers={commandPage}
       />
     )
+  if (screen === 'outputs') {
+    const ready = appliedConfig !== null && appliedConfig === outputs.config
+    const status = pending || appliedConfig ? (ready ? 'ready' : 'pending') : 'empty'
+    const view = ready ? outputs : initialOutputs
+    return (
+      <Outputs
+        name={name}
+        state={view}
+        status={status}
+        dirty={dirty}
+        handlers={outputHandlers(view, setOutputs)}
+        onBack={pages.back}
+      />
+    )
+  }
   return (
     <>
       {confirmation ?? (
@@ -455,6 +483,7 @@ function App() {
           onHome={pages.onHome}
           help={shortcuts.help}
           search={shortcuts.search}
+          onOutputs={pages.outputs}
           name={name}
           diskName={diskName}
           saving={state.saving}

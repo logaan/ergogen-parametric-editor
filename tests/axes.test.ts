@@ -184,7 +184,7 @@ describe('keyboard movement', () => {
       clips,
       setClips,
       dirty: false,
-      pages: { search: noop, help: noop, onHome: noop, onOpen: noop },
+      pages: { outputs: noop, search: noop, help: noop, onHome: noop, onOpen: noop },
       toggleLayers: noop,
     })
     return { execute, move, freezeFrame, selectMany, change, setClips }

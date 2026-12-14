@@ -1,4 +1,4 @@
-import { CircleHelp, Download, Keyboard, Save, Search } from 'lucide-react'
+import { CircleHelp, Download, Files, Keyboard, Save, Search } from 'lucide-react'
 import type { MouseEventHandler } from 'react'
 
 type Props = Readonly<{
@@ -14,6 +14,7 @@ type Props = Readonly<{
   disabled: boolean
   onHome: MouseEventHandler<HTMLAnchorElement>
   onDownload: () => void
+  onOutputs: () => void
 }>
 
 function SaveFailure({
@@ -62,6 +63,7 @@ function FileHeader({
   disabled,
   onHome,
   onDownload,
+  onOutputs,
 }: Props) {
   const [action, FileIcon] = diskName
     ? (['Save', Save] as const)
@@ -102,6 +104,14 @@ function FileHeader({
           onClick={help}
         >
           <CircleHelp />
+        </button>
+        <button
+          type="button"
+          title="View generated files and debug output"
+          onClick={onOutputs}
+        >
+          <Files aria-hidden="true" />
+          Generated files
         </button>
         <button
           disabled={disabled || saving}
