@@ -13,7 +13,7 @@ body {
 }
 #root {
   display: grid;
-  grid-template: 64px minmax(0, 1fr) 30px / minmax(0, 1fr) auto;
+  grid-template: 64px minmax(0, 1fr) minmax(30px, auto) / minmax(0, 1fr) auto;
   height: 100dvh;
 }
 header,
@@ -167,26 +167,59 @@ main {
 }
 footer {
   border-top: 1px solid #dfdfda;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  min-width: 0;
+  padding-block: 5px;
   font-size: 11px;
   color: #6c6d68;
 }
-footer span:first-child:before {
+.studio-attribution {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+.studio-attribution a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #454743;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.studio-attribution a:hover {
+  color: #a93817;
+}
+.studio-attribution a:focus-visible {
+  outline: 2px solid #e95222;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.studio-attribution svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.render-status:empty {
+  position: absolute;
+}
+.render-status:not(:empty)::before {
   content: '';
   display: inline-block;
   margin-right: 7px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #43986a;
 }
-footer .error:first-child:before {
+footer[data-render-state='error'] .render-status::before {
   background: #ba3222;
 }
-footer .pending:first-child:before {
+footer[data-render-state='pending'] .render-status::before {
   background: #e99e22;
 }
-footer span:last-child {
+.studio-version {
   margin-left: auto;
 }
 @media (max-width: 900px) {
@@ -201,7 +234,7 @@ footer span:last-child {
 @media (max-width: 700px) {
   #root {
     height: auto;
-    grid-template: 54px 56dvh minmax(620px, 76dvh) 32px / minmax(0, 1fr);
+    grid-template: 54px 56dvh minmax(620px, 76dvh) minmax(32px, auto) / minmax(0, 1fr);
   }
   header strong,
   .studio-home {
@@ -219,8 +252,8 @@ footer span:last-child {
     display: none;
   }
   footer {
-    padding: 0 10px;
-    gap: 10px;
+    padding-inline: 10px;
+    column-gap: 10px;
   }
 }
 

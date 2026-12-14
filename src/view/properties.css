@@ -222,10 +222,6 @@
   .toolbar {
     padding-inline: 5px;
   }
-  footer {
-    overflow: auto;
-    white-space: nowrap;
-  }
   header nav {
     gap: 1px;
   }
