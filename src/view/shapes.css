@@ -1,0 +1,160 @@
+.shape-composite,
+.shape-part,
+.shape-selection,
+.shape-vertices,
+.shape-sketch polyline,
+.shape-handle,
+.case-base,
+.case-top,
+.case-wall {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.shape-composite {
+  fill: #3a777909;
+  fill-rule: evenodd;
+  stroke: #618888;
+  stroke-width: 1.35px;
+  pointer-events: visibleStroke;
+  cursor: pointer;
+}
+
+.shape-part {
+  fill: transparent;
+  stroke: #53838054;
+  stroke-width: 5px;
+  pointer-events: visibleStroke;
+  cursor: move;
+  fill-rule: evenodd;
+}
+
+.shape-part:hover {
+  stroke: #4f7977b8;
+}
+
+.shape-part[data-operation='subtract'] {
+  stroke-dasharray: 3px 2px;
+}
+
+.shape-part[data-selected='true'] {
+  fill: #ed632317;
+  stroke: #e95222;
+  stroke-width: 1.5px;
+  pointer-events: visiblePainted;
+}
+
+.shape-selection,
+.shape-vertices {
+  fill: none;
+  stroke: #e95222;
+  stroke-width: 1px;
+  stroke-dasharray: 4px 3px;
+  pointer-events: none;
+}
+
+.shape-handle {
+  fill: #fffcf8;
+  stroke: #e95222;
+  stroke-width: 1.6px;
+  cursor: grab;
+}
+
+.shape-handle[data-shape-handle='scale'] {
+  cursor: nwse-resize;
+}
+
+.shape-handle[data-shape-handle='height'] {
+  cursor: ns-resize;
+}
+
+.shape-vertex {
+  cursor: move;
+}
+
+.shape-sketch-target {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.shape-sketch polyline {
+  fill: none;
+  stroke: #e95222;
+  stroke-width: 1.6px;
+  pointer-events: none;
+}
+
+.shape-sketch circle {
+  fill: #e95222;
+  stroke: #fff;
+  stroke-width: 0.25px;
+  pointer-events: none;
+}
+
+.shape-sketch [data-close-polygon] {
+  pointer-events: all;
+  fill: #fff;
+  stroke: #e95222;
+  cursor: pointer;
+}
+
+.shape-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.shape-toolbar output {
+  color: #706f66;
+  font-size: 12px;
+}
+
+.case-base,
+.case-top {
+  fill-rule: evenodd;
+  stroke-width: 1.25px;
+}
+
+.case-base {
+  fill: #536d8d1f;
+  stroke: #536d8d;
+}
+
+.case-top {
+  fill: #e7eef4b8;
+  stroke: #536d8d;
+}
+
+.case-wall {
+  fill: #8296af5c;
+  stroke: none;
+}
+
+.case-part {
+  cursor: move;
+}
+
+.case-part:hover .case-top {
+  stroke: #384f72;
+}
+
+.case-part[data-selected='true'] .case-top {
+  fill: #fff1e8bb;
+  stroke: #e95222;
+}
+
+.case-part[data-selected='true'] .case-wall {
+  fill: #e9522240;
+}
+
+.case-solid[data-operation='subtract'] path {
+  fill: #fcf2df42;
+  stroke: #a66f44;
+  stroke-dasharray: 3px 2px;
+}
+
+.case-solid[data-operation='intersect'] path {
+  fill: #e7c9ed57;
+  stroke: #916893;
+}

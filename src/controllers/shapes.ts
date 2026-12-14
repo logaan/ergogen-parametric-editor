@@ -1,0 +1,228 @@
+import { List } from 'immutable'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import {
+  appendPolygon,
+  samePath,
+  shapeDrag,
+  type Handle,
+  type ShapeDrag,
+} from '../models/shapes'
+import { editSelectedShapes } from '../models/shapesBulk'
+import { unique } from '../models/tree'
+import type { Vector } from '../models/transform'
+import type { Tool, ToolProps } from './tools'
+
+export { shapeDrag } from '../models/shapes'
+
+function location(event: PointerEvent<SVGGElement>): Vector | undefined {
+  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM()
+  if (!matrix) return
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+    matrix.inverse(),
+  )
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
+  return { x: point.x, y: -point.y }
+}
+
+function grip(target: SVGElement): Handle {
+  const handle = target.dataset.shapeHandle
+  if (
+    handle === 'rotate' ||
+    handle === 'scale' ||
+    handle === 'vertex' ||
+    handle === 'height'
+  )
+    return handle
+  return 'move'
+}
+
+function clickedShape(
+  event: PointerEvent<SVGGElement>,
+  props: ToolProps,
+  start: Vector,
+): ShapeDrag | undefined {
+  const target = (event.target as Element).closest<SVGElement>(
+    '[data-shape-kind]',
+  )
+  if (!target) return
+  const index = Number(target.dataset.shapeIndex)
+  const instance = Number(target.dataset.shapeInstance ?? 0)
+  const drag = {
+    pointer: event.pointerId,
+    instance,
+    handle: grip(target),
+    vertex: Number(target.dataset.shapeVertex ?? 0),
+    start,
+    end: start,
+    screen: { x: event.clientX, y: event.clientY },
+  }
+  if (target.dataset.shapeKind === 'case') {
+    const part = props.board.shapes.cases[index]
+    return part && { ...drag, kind: 'case', part }
+  }
+  const part = props.board.shapes.outlines[index]
+  const geometry = part?.instances[instance]
+  return geometry && { ...drag, kind: 'outline', part, geometry }
+}
+
+function cleared(tool: Tool) {
+  return tool.merge({
+    action: '',
+    drag: undefined,
+    vertices: List<Vector>(),
+    error: '',
+  })
+}
+
+export function shapeHandlers(props: ToolProps) {
+  const { config, path, tool, setTool, choose, commit } = props
+
+  function onDraw() {
+    const name =
+      typeof path[1] === 'string'
+        ? path[1]
+        : unique(config.get('outlines'), 'outline')
+    setTool(
+      cleared(tool).merge({ path: ['outlines', name], action: 'draw-polygon' }),
+    )
+  }
+
+  function onFinish() {
+    try {
+      const result = appendPolygon(
+        config,
+        String(tool.path[1]),
+        tool.vertices.toArray(),
+      )
+      setTool(cleared(tool))
+      commit(result.config, result.path)
+    } catch (error) {
+      setTool(
+        tool.set(
+          'error',
+          error instanceof Error ? error.message : String(error),
+        ),
+      )
+    }
+  }
+
+  function onCancel() {
+    setTool(cleared(tool))
+  }
+
+  function addVertex(event: PointerEvent<SVGGElement>, position: Vector) {
+    const target = event.target as SVGElement
+    if (target.dataset.closePolygon && tool.vertices.size >= 3)
+      return onFinish()
+    const point = event.shiftKey
+      ? { x: Math.round(position.x), y: Math.round(position.y) }
+      : position
+    const last = tool.vertices.last()
+    if (last && Math.hypot(last.x - point.x, last.y - point.y) < 0.005) return
+    setTool(tool.merge({ vertices: tool.vertices.push(point), error: '' }))
+  }
+
+  function onPointerDown(event: PointerEvent<SVGGElement>) {
+    if (event.button !== 0) return
+    const position = location(event)
+    if (!position) return
+    if (tool.action === 'draw-polygon') {
+      event.stopPropagation()
+      addVertex(event, position)
+      return
+    }
+    const drag = clickedShape(event, props, position)
+    if (!drag) {
+      const name = (event.target as SVGElement).dataset.chooseOutline
+      if (name) {
+        event.stopPropagation()
+        choose(['outlines', name])
+      }
+      return
+    }
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if (!samePath(path, drag.part.path)) choose(drag.part.path)
+    setTool(
+      cleared(tool).merge({
+        path: drag.part.path,
+        instance: drag.instance,
+        drag,
+      }),
+    )
+  }
+
+  function onPointerMove(event: PointerEvent<SVGGElement>) {
+    const drag = shapeDrag(tool.drag)
+    if (!drag || drag.pointer !== event.pointerId) return
+    event.stopPropagation()
+    const end = location(event)
+    if (end) setTool(tool.set('drag', { ...drag, end }))
+  }
+
+  function onPointerUp(event: PointerEvent<SVGGElement>) {
+    const drag = shapeDrag(tool.drag)
+    if (!drag || drag.pointer !== event.pointerId) return
+    event.stopPropagation()
+    const moved =
+      Math.hypot(
+        event.clientX - drag.screen.x,
+        event.clientY - drag.screen.y,
+      ) >= 2
+    const end = location(event)
+    setTool(tool.set('drag', undefined))
+    if (!moved || !end) return
+    try {
+      commit(
+        editSelectedShapes(
+          config,
+          props.board.shapes,
+          tool.selection,
+          drag,
+          end,
+        ),
+        drag.part.path,
+      )
+    } catch (error) {
+      setTool(
+        cleared(tool).set(
+          'error',
+          error instanceof Error ? error.message : String(error),
+        ),
+      )
+    }
+  }
+
+  function onPointerCancel(event: PointerEvent<SVGGElement>) {
+    if (shapeDrag(tool.drag)?.pointer !== event.pointerId) return
+    event.stopPropagation()
+    setTool(tool.set('drag', undefined))
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (
+      event.key === 'Escape' &&
+      (tool.action === 'draw-polygon' || tool.drag)
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      onCancel()
+    }
+    if (tool.action === 'draw-polygon' && event.key === 'Backspace') {
+      event.preventDefault()
+      event.stopPropagation()
+      setTool(tool.merge({ vertices: tool.vertices.pop(), error: '' }))
+    }
+  }
+
+  return {
+    onDraw,
+    onFinish,
+    onCancel,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onKeyDown,
+  }
+}
