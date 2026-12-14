@@ -14,8 +14,10 @@ type DebugResult = {
   points?: Points
 }
 
-function keycapGroup(name: string) {
-  return /^_*(?:keys|key[-_ ]?caps?)$/i.test(name)
+function keycapGroup(name: string, part: Data) {
+  if (part.size == null) return false
+  if (/^_*key[-_ ]?caps?$/i.test(name)) return true
+  return /^_*keys$/i.test(name) && /keycap/i.test(String(part.size))
 }
 
 function unalteredRectangle(raw: Data, units: Units) {
@@ -75,19 +77,19 @@ function rectangleSizes(raw: Data, name: string, points: Points, units: Units) {
 
 export function outlineSizes(debug: unknown): ReadonlyMap<string, Size> {
   const { canonical, points = {}, units = {} } = (debug ?? {}) as DebugResult
-  const groups = Object.entries(canonical?.outlines ?? {}).filter(([name]) =>
-    keycapGroup(name),
-  )
+  const groups = Object.entries(canonical?.outlines ?? {})
   return new Map(
     groups.flatMap(([group, parts]) =>
-      Object.entries((parts ?? {}) as Data).flatMap(([part, raw]) =>
-        rectangleSizes(
-          (raw ?? {}) as Data,
-          `outlines.${group}.${part}`,
-          points,
-          units,
+      Object.entries((parts ?? {}) as Data)
+        .filter(([, raw]) => keycapGroup(group, (raw ?? {}) as Data))
+        .flatMap(([part, raw]) =>
+          rectangleSizes(
+            (raw ?? {}) as Data,
+            `outlines.${group}.${part}`,
+            points,
+            units,
+          ),
         ),
-      ),
     ),
   )
 }

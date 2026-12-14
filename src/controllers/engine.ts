@@ -4,6 +4,9 @@ import { pcbGeometry } from './pcbEngine'
 import engine from 'ergogen'
 import maker from 'makerjs'
 import type { Key } from '../models/design'
+import { keycapDimensions } from '../models/keycapDimensions'
+import { keycapSizes } from './keycapEngine'
+import { outlineSizes } from './keycapOutlines'
 
 const parts = import.meta.glob('../../vendor/ceoloide/*.js', {
   eager: true,
@@ -19,9 +22,12 @@ function hasHelperTag(tags: unknown): boolean {
   return tags === 'helper'
 }
 
-export async function generate(config: object) {
-  const result = await engine.process(config, { debug: true })
-  const keys: Key[] = Object.entries(result.points).map(
+type Generated = Awaited<ReturnType<typeof engine.process>>
+
+function renderedKeys(result: Generated): Key[] {
+  const footprints = keycapSizes(result)
+  const outlines = outlineSizes(result)
+  const points: Key[] = Object.entries(result.points).map(
     ([name, { x, y, r, meta }]) => ({
       name,
       x,
@@ -36,6 +42,31 @@ export async function generate(config: object) {
       ...(hasHelperTag(meta.tags) ? { helper: true } : {}),
     }),
   )
+  return points.map((key) => {
+    if (key.helper) return key
+    const source =
+      key.mirrored && result.points[key.name.replace(/^mirror_/, '')]
+    const origin = source
+      ? {
+          ...key,
+          zone: source.meta.zone.name,
+          column: source.meta.col.name,
+          row: source.meta.row,
+        }
+      : key
+    const size = keycapDimensions(
+      result.canonical,
+      origin,
+      outlines.get(key.name),
+      footprints.get(key.name),
+    )
+    return { ...key, ...size }
+  })
+}
+
+export async function generate(config: object) {
+  const result = await engine.process(config, { debug: true })
+  const keys = renderedKeys(result)
   const outlines = Object.entries(result.outlines).map(
     ([name, outline]) =>
       [

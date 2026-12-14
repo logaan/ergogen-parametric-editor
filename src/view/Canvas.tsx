@@ -177,7 +177,7 @@ function Keycap({ value }: Readonly<{ value: Key }>) {
       <rect
         className="key-shadow"
         x={left}
-        y={top + 0.9}
+        y={top + 0.2}
         width={width}
         height={height}
         rx={1.9}

@@ -52,13 +52,15 @@ outlines:
 
   it('uses dedicated key rectangles and ignores plate, shifted, and subtractive rectangles', async () => {
     const caps = await sizes(`
+units.keycap: 18
 points.zones.keyzone: {}
 outlines:
   keys:
     cap:
       what: rectangle
       where: true
-      size: [18, 17]
+      size: [keycap, 17]
+  _keycaps:
     shifted:
       what: rectangle
       where: true
