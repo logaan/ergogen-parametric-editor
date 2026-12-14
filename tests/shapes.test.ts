@@ -1,9 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { List } from 'immutable'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { List, Set } from 'immutable'
 import { generate, type Result } from '../src/controllers/engine'
+import { initialEditor } from '../src/controllers/editor'
+import { makeTool } from '../src/controllers/tools'
 import { read } from '../src/models/design'
 import { appendPolygon, editOutline, place } from '../src/models/shapes'
-import { caseGuides, caseLayers, editCase } from '../src/models/shapesCase'
+import { caseFrame, caseGuides, caseLayers, editCase, faceMatrix } from '../src/models/shapesCase'
+import { ShapesCase } from '../src/view/ShapesCase'
 import { editSelectedShapes } from '../src/models/shapesBulk'
 
 const config = read(`
@@ -146,4 +151,42 @@ describe('stock shape editing geometry', () => {
     const result = await generate(changed.toJS())
     expect(result.shapes.cases[0].extrude).toBe(5)
   })
+  it('renders a single face per case profile independent of extrusion and Z shift', () => {
+    const [base, assembly] = board.shapes.cases
+    const shifted = { ...base, extrude: 40, shift: [base.shift[0], base.shift[1], 20] as const }
+    const original = [base, assembly]
+    const revised = [shifted, assembly]
+    const flat = (cases: Result['shapes']['cases']) =>
+      renderToStaticMarkup(createElement(ShapesCase, {
+        board: { ...initialEditor.current.board, shapes: { outlines: [], cases } },
+        config,
+        tool: makeTool(),
+        path: [],
+        setTool() {},
+        choose() {},
+        commit() {},
+        hidden: Set<string>(),
+      }))
+    const markup = flat(original)
+    expect(markup.match(/<path /g)).toHaveLength(2)
+    expect(markup.match(/class="case-face"/g)).toHaveLength(2)
+    expect(flat(revised)).toBe(markup)
+    expect(caseFrame('assembly', revised)).toEqual(caseFrame('assembly', original))
+    expect(caseGuides(shifted).top).toMatchObject({
+      x: caseGuides(base).base.x,
+      y: caseGuides(base).base.y + 40,
+    })
+  })
+
+  it('retains orthographic flips and nested XY translations', () => {
+    const [base, assembly] = board.shapes.cases
+    const flipped = { ...base, rotate: [180, 0, 0] as const }
+    const nested = caseLayers(assembly, [flipped, assembly])[0]
+    const transforms = faceMatrix(nested).slice(7, -1).split(' ').map(Number)
+    expect(transforms[0]).toBeCloseTo(1)
+    expect(transforms[3]).toBeCloseTo(-1)
+    expect(transforms[4]).toBeCloseTo(base.shift[0] + assembly.shift[0])
+    expect(transforms[5]).toBeCloseTo(-2 * base.frame.y - base.shift[1] - assembly.shift[1])
+  })
+
 })

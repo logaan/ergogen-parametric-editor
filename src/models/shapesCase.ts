@@ -15,50 +15,36 @@ import { mergeFrames, type Frame, type Vector } from './transform'
 
 export type CaseLayer = Readonly<{
   profile: CaseProfile
-  height: number
   operation: string
   transforms: readonly CasePart[]
 }>
 
-function rotate3D(point: Triplet, angles: Triplet): Triplet {
-  const cos = angles.map((angle) => Math.cos((angle * Math.PI) / 180))
-  const sin = angles.map((angle) => Math.sin((angle * Math.PI) / 180))
-  const [x, y, z] = point
-  const yy = y * cos[0] - z * sin[0]
-  const zz = y * sin[0] + z * cos[0]
-  const xx = x * cos[1] + zz * sin[1]
+function transform(point: Triplet, part: CasePart): Triplet {
+  const cos = part.rotate.map((angle) => Math.cos((angle * Math.PI) / 180))
+  const sin = part.rotate.map((angle) => Math.sin((angle * Math.PI) / 180))
+  const { x, y } = part.frame
+  const dx = point[0] - x
+  const dy = point[1] - y
+  const z = point[2]
+  const yy = dy * cos[0] - z * sin[0]
+  const zz = dy * sin[0] + z * cos[0]
+  const xx = dx * cos[1] + zz * sin[1]
   return [
-    xx * cos[2] - yy * sin[2],
-    xx * sin[2] + yy * cos[2],
-    -x * sin[1] + zz * cos[1],
+    x + xx * cos[2] - yy * sin[2] + part.shift[0],
+    y + xx * sin[2] + yy * cos[2] + part.shift[1],
+    -dx * sin[1] + zz * cos[1],
   ]
 }
 
-function transform(point: Triplet, part: CasePart): Triplet {
-  const { x, y } = part.frame
-  const [dx, dy, z] = rotate3D(
-    [point[0] - x, point[1] - y, point[2]],
-    part.rotate,
-  )
-  return [x + dx + part.shift[0], y + dy + part.shift[1], z + part.shift[2]]
+function footprint(point: Vector, parts: readonly CasePart[]): Vector {
+  const [x, y] = parts.reduce(transform, [point.x, point.y, 0] as Triplet)
+  return { x, y }
 }
 
-function transformLayer(layer: CaseLayer, point: Triplet) {
-  return layer.transforms.reduce(transform, point)
-}
-
-function project([x, y, z]: Triplet): Vector {
-  return { x: x - 0.42 * z, y: y + 0.7 * z }
-}
-
-export function projectLayer(layer: CaseLayer, point: Triplet): Vector {
-  return project(transformLayer(layer, point))
-}
-
-export function faceMatrix(layer: CaseLayer, height: number) {
-  const origin = projectLayer(layer, [0, 0, height])
-  const x = subtract(projectLayer(layer, [1, 0, height]), origin)
-  const y = subtract(projectLayer(layer, [0, -1, height]), origin)
+export function faceMatrix(layer: CaseLayer) {
+  const origin = footprint({ x: 0, y: 0 }, layer.transforms)
+  const x = subtract(footprint({ x: 1, y: 0 }, layer.transforms), origin)
+  const y = subtract(footprint({ x: 0, y: -1 }, layer.transforms), origin)
   return `matrix(${x.x} ${-x.y} ${y.x} ${-y.y} ${origin.x} ${-origin.y})`
 }
 
@@ -73,7 +59,6 @@ export function caseLayers(
     return [
       {
         profile: part.profile,
-        height: part.extrude,
         operation: part.operation,
         transforms,
       },
@@ -98,14 +83,7 @@ function layerFrame(layer: CaseLayer) {
         { x: x + width / 2, y: y + height / 2 },
       ]
   return loops.reduce<Frame | undefined>((frame, vertex) => {
-    const start = transformLayer(layer, [vertex.x, vertex.y, 0])
-    const end = transformLayer(layer, [vertex.x, vertex.y, layer.height])
-    const bounds = {
-      x: (start[0] + end[0]) / 2,
-      y: (start[1] + end[1]) / 2,
-      width: Math.abs(start[0] - end[0]),
-      height: Math.abs(start[1] - end[1]),
-    }
+    const bounds = { ...footprint(vertex, layer.transforms), width: 0, height: 0 }
     return frame ? mergeFrames(frame, bounds) : bounds
   }, undefined)
 }
@@ -124,17 +102,15 @@ export function caseFrame(name: string, parts: readonly CasePart[]) {
 
 export function caseGuides(part: CasePart) {
   const { x, y, width, height } = part.frame
-  const center = project(transform([x, y, 0], part))
-  const handle = [x + width / 2, y + height / 2] as const
+  const center = footprint({ x, y }, [part])
+  const base = footprint({ x: x + width / 2, y: y + height / 2 }, [part])
+  const unit = { x: 0, y: 1 }
   return {
     center,
-    top: project(transform([...handle, part.extrude], part)),
-    base: project(transform([...handle, 0], part)),
-    unit: subtract(
-      project(transform([...handle, 1], part)),
-      project(transform([...handle, 0], part)),
-    ),
-    rotation: add(center, { x: 0, y: height / 2 + Math.max(5, part.extrude) }),
+    base,
+    unit,
+    top: add(base, { x: 0, y: part.extrude }),
+    rotation: add(center, { x: 0, y: height / 2 + 5 }),
   }
 }
 
@@ -145,16 +121,11 @@ export function changeCase(
   end: Vector,
 ): CasePart {
   const delta = subtract(end, start)
-  const guides = caseGuides(part)
   if (handle === 'height') {
-    const { x, y } = guides.unit
-    const length = x * x + y * y
-    if (length < 0.0001) return part
-    const movement = (delta.x * x + delta.y * y) / length
     const extrude =
       part.extrude < 0
-        ? Math.min(-0.1, part.extrude + movement)
-        : Math.max(0.1, part.extrude + movement)
+        ? Math.min(-0.1, part.extrude + delta.y)
+        : Math.max(0.1, part.extrude + delta.y)
     return { ...part, extrude: round(extrude) }
   }
   if (handle === 'rotate') {
@@ -163,7 +134,7 @@ export function changeCase(
       rotate: [
         part.rotate[0],
         part.rotate[1],
-        round(part.rotate[2] + around(guides.center, start, end)),
+        round(part.rotate[2] + around(caseGuides(part).center, start, end)),
       ],
     }
   }
@@ -227,13 +198,4 @@ export function editCase(
       ),
     ),
   )
-}
-
-export function caseSide(layer: CaseLayer, a: Vector, b: Vector) {
-  return [
-    projectLayer(layer, [a.x, a.y, 0]),
-    projectLayer(layer, [b.x, b.y, 0]),
-    projectLayer(layer, [b.x, b.y, layer.height]),
-    projectLayer(layer, [a.x, a.y, layer.height]),
-  ]
 }

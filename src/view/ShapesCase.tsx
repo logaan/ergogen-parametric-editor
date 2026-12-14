@@ -6,40 +6,19 @@ import { caseGesture } from '../models/shapesBulk'
 import {
   caseGuides,
   caseLayers,
-  caseSide,
   changeCase,
   faceMatrix,
   type CaseLayer,
 } from '../models/shapesCase'
-import type { Vector } from '../models/transform'
 
-function point({ x, y }: Vector) {
-  return `${x},${-y}`
-}
-
-function walls(layer: CaseLayer) {
-  return layer.profile.loops
-    .flatMap((loop) =>
-      loop.map((start, index) => {
-        const end = loop[(index + 1) % loop.length]
-        return `M${caseSide(layer, start, end).map(point).join('L')}Z`
-      }),
-    )
-    .join('')
-}
-
-function CaseSolid({ layer }: Readonly<{ layer: CaseLayer }>) {
-  const { path } = layer.profile
+function CaseFace({ layer }: Readonly<{ layer: CaseLayer }>) {
   return (
-    <g className="case-solid" data-operation={layer.operation}>
-      <path className="case-base" d={path} transform={faceMatrix(layer, 0)} />
-      <path className="case-wall" d={walls(layer)} />
-      <path
-        className="case-top"
-        d={path}
-        transform={faceMatrix(layer, layer.height)}
-      />
-    </g>
+    <path
+      className="case-face"
+      data-operation={layer.operation}
+      d={layer.profile.path}
+      transform={faceMatrix(layer)}
+    />
   )
 }
 
@@ -127,7 +106,7 @@ export function ShapesCase({ board, path, tool, hidden, handles }: ToolProps & {
           >
             <title>{`${String(part.path[2])}: ${part.name}`}</title>
             {caseLayers(preview, parts).map((layer, index) => (
-              <CaseSolid key={index} layer={layer} />
+              <CaseFace key={index} layer={layer} />
             ))}
           </g>
         )}
