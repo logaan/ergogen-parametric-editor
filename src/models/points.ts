@@ -110,12 +110,33 @@ export function pointSelectionPivot(board: Board, path: Path, selection: List<Pa
     : keysFrame(pointSelectionKeys(board, path, selection))
 }
 
-export function createPointZone(config: Config, board: Board, position: Vector, individual: boolean): PointChange {
+function validName(name: string) {
+  if (!name || name.includes('.') || ['__proto__', 'constructor'].includes(name))
+    throw Error('Use nonempty names without dots.')
+  return name
+}
+
+function namedMembers(input: string, fallback: string, padding?: string) {
+  const names = (input.trim() || fallback).split(',').map(name => validName(name.trim()))
+  if (OrderedSet(names).size !== names.length) throw Error('Use distinct names within each list.')
+  const value = padding ? OrderedMap({ padding }) : OrderedMap()
+  return OrderedMap(names.map(name => [name, value] as const))
+}
+
+export function createPointZone(
+  config: Config, board: Board, position: Vector | undefined, individual: boolean,
+  fields = OrderedMap<string, string>(),
+): PointChange {
   const zones = config.getIn(['points', 'zones'])
-  const name = unique(zones, individual ? 'point' : 'zone')
-  const path = zonePath(name)
-  const anchor = { shift: coordinates(rotation(position, -globalRotation(board))) }
-  const value = individual ? { anchor } : { anchor, columns: { column1: {} }, rows: { row1: {} } }
+  const name = fields.get('name', '').trim() || unique(zones, individual ? 'point' : 'zone')
+  const path = zonePath(validName(name))
+  if (config.hasIn(path)) throw Error('A zone with this name already exists.')
+  const anchor = position ? { anchor: { shift: coordinates(rotation(position, -globalRotation(board))) } } : {}
+  const value = individual ? anchor : {
+    ...anchor,
+    columns: namedMembers(fields.get('columns', ''), 'column1'),
+    rows: namedMembers(fields.get('rows', ''), 'row1', fields.get('padding', '').trim()),
+  }
   return { config: write(config, path, value), path }
 }
 
@@ -182,8 +203,9 @@ export function createKey(config: Config, path: Path): PointChange | undefined {
   const group = pointGroup(path)
   const columns = [...zonePath(zone), 'columns']
   if (group.scope === 'row') return keyInRow(config, columns, group.row!)
-  const column = group.column ?? entries(config.getIn(columns)).at(-1)?.[0]
-  const added = createRow(config, [...columns, column ?? 'column1'])!
+  const last = entries(config.getIn(columns)).at(-1)
+  const column = group.column ?? (last ? last[0] : 'column1')
+  const added = createRow(config, [...columns, column])!
   const row = columnRows(added.config, added.path.slice(0, 5)).find(item => item.label === added.path[6])
   if (!row?.skipped) return added
   return { ...added, config: write(added.config, [...added.path, 'skip'], false) }

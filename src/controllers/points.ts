@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
+import type { ChangeEvent, FormEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
   anchorPose, changeColumnField, createColumn, createKey, createPointZone, createRow, dragSpin,
   isMetadataField, mirrorAt, placeAnchor, pointAction, pointGroup, pointSelectionMetadata, pointSelectionPivot,
@@ -84,8 +84,10 @@ export function pointsHandlers(props: ToolProps) {
   }
 
   function place(position: Vector, name: string | undefined) {
-    if (action === 'zone' || action === 'point')
-      return createPointZone(config, board, snapPoint(position, settings), action === 'point')
+    if (action === 'zone')
+      return createPointZone(config, board, snapPoint(position, settings), false, tool.zoneFields)
+    if (action === 'point')
+      return createPointZone(config, board, snapPoint(position, settings), true)
     if (action === 'anchor' && group.zone) {
       const key = name && referenceKeys(config, board, group.zone).find(key => key.name === name)
       return placeAnchor(config, board, group.zone, snapPoint(position, settings), key || undefined)
@@ -150,6 +152,14 @@ export function pointsHandlers(props: ToolProps) {
 
   return {
     onAction, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMetadata,
+    onZoneField(event: ChangeEvent<HTMLInputElement>) {
+      const { name, value } = event.currentTarget
+      setTool(tool.merge({ zoneFields: tool.zoneFields.set(name, value), error: '' }))
+    },
+    onZoneSubmit(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault()
+      submit(() => createPointZone(config, board, undefined, false, tool.zoneFields))
+    },
     addColumn: () => submit(() => createColumn(config, path)),
     addRow: () => submit(() => createRow(config, path)),
     addKey: () => submit(() => createKey(config, path)),

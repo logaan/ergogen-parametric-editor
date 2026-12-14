@@ -81,7 +81,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     placement: placementHandlers(props, source, setDraft),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
     preprocessing: preprocessingHandlers(source, board, setDraft, fail),
-    columnValue(event: ChangeEvent<HTMLInputElement>) {
+    columnValue(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
       const field = target(event)
       const value = event.currentTarget.value
       if (!value) setDraft(source.deleteIn(field))

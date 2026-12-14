@@ -59,6 +59,22 @@ describe('stock points edits', () => {
     expect(point.y).toBeCloseTo(30, 3)
   })
 
+  it('creates a named matrix at the origin with parametric row padding', async () => {
+    const fields = OrderedMap({ name: 'ortho', columns: 'pinky, ring', rows: 'home, top', padding: '1U' })
+    const config = read('points.zones: {}')
+    const board = await build(source)
+    const added = createPointZone(config, board, undefined, false, fields)
+    expect(added.path).toEqual(['points', 'zones', 'ortho'])
+    expect(added.config.hasIn([...added.path, 'anchor'])).toBe(false)
+    const rendered = await build(added.config)
+    expect(rendered.keys.map(key => key.name).toArray()).toEqual([
+      'ortho_pinky_home', 'ortho_pinky_top', 'ortho_ring_home', 'ortho_ring_top',
+    ])
+    expect(rendered.keys.get(1)?.y).toBeCloseTo(19.05)
+    expect(() => createPointZone(added.config, board, undefined, false, fields)).toThrow(/already exists/)
+    expect(() => createPointZone(config, board, undefined, false, fields.set('rows', 'a,a'))).toThrow(/distinct/)
+  })
+
   it('replaces implicit defaults with the first named column and row', async () => {
     const config = read('points.zones.base: {}')
     const column = createColumn(config, zonePath)!

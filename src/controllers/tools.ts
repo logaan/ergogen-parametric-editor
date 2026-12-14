@@ -1,4 +1,4 @@
-import { List, Record } from 'immutable'
+import { List, OrderedMap, Record } from 'immutable'
 import type { Board, Config } from '../models/design'
 import type { Path } from '../models/tree'
 import type { PathDraft } from '../models/outlinePath'
@@ -10,6 +10,7 @@ export const makeTool = Record({
   selection: List<Path>(),
   marquee: undefined as unknown,
   action: '',
+  zoneFields: OrderedMap<string, string>(),
   edits: null as Config | null,
   rename: '',
   instance: 0,

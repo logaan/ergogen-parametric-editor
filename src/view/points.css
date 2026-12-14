@@ -163,3 +163,20 @@ main:has(> .points-tool-details) {
 .points-tools button {
   padding-inline: 5px;
 }
+
+.zone-fields {
+  align-items: end;
+}
+.zone-fields label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 95px;
+  min-width: 0;
+}
+.zone-fields label:nth-child(2),
+.zone-fields label:nth-child(3) {
+  flex: 2 1 160px;
+}
+.zone-fields input {
+  width: 100%;
+}

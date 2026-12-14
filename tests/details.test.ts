@@ -111,6 +111,8 @@ it('exposes precise column defaults and individual row controls on the column', 
   const path = ['points', 'zones', 'grid', 'columns', 'thumb']
   const markup = renderDetails('properties', { config, path })
   expect(markup).toContain('Set column stagger in mm')
+  expect(markup).toContain('Set column width in mm')
+  expect(markup).toContain('Mirror side')
   expect(markup).toContain('value="10"')
   expect(markup).toContain('Include the bottom key in this column')
   expect(markup).toContain('Keep only home and skip other rows in this column')

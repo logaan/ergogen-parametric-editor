@@ -387,11 +387,12 @@ function ColumnProperties(props: Props) {
   const { config, path, handlers } = props
   const defaults = [...path, 'key']
   const rows = columnRows(config, path)
+  const asymmetry = [...defaults, 'asym']
   return (
     <>
       <section className="property-group">
         <h2>Column defaults</h2>
-        {['stagger', 'spread', 'splay'].map(name => {
+        {['stagger', 'spread', 'splay', 'width'].map(name => {
           const field = [...defaults, name]
           return (
             <label className="field" key={name}>
@@ -406,6 +407,15 @@ function ColumnProperties(props: Props) {
             </label>
           )
         })}
+        <label className="field">
+          <span>Mirror side</span>
+          <select title="Choose which side of the mirror includes this column (asym)"
+            data-path={encode(asymmetry)} value={String(config.getIn(asymmetry) ?? '')}
+            onChange={handlers.columnValue}>
+            <option value="">Inherited</option>
+            {options(config, asymmetry).map(value => <option key={value}>{value}</option>)}
+          </select>
+        </label>
         <button type="button" data-path={encode(defaults)} onClick={handlers.selectObject}
           title="Edit all key defaults for this column">All key defaults</button>
       </section>
