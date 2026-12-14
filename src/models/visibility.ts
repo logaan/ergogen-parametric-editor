@@ -3,23 +3,22 @@ import { keyPath, type Board, type Key } from './design'
 import type { Path } from './tree'
 import { groupKeys } from './points'
 
-export type Visibility = 'visible' | 'transparent' | 'hidden'
+export type Visibility = 'visible' | 'transparent' | 'outline' | 'hidden'
 
 export function visibilityState(
   targets: Set<string>,
   hidden: Set<string>,
   faded: Set<string>,
+  outlined: Set<string>,
 ): Visibility {
   if (targets.isSubset(hidden)) return 'hidden'
-  return targets.isSubset(hidden.union(faded)) ? 'transparent' : 'visible'
+  const bare = hidden.union(outlined)
+  if (targets.isSubset(bare)) return 'outline'
+  return targets.isSubset(bare.union(faded)) ? 'transparent' : 'visible'
 }
 
-export function nextVisibility(
-  state: Visibility,
-  forceHidden: boolean,
-): Visibility {
-  if (forceHidden || state === 'transparent') return 'hidden'
-  return state === 'visible' ? 'transparent' : 'visible'
+export function oppositeVisibility(state: Visibility): Visibility {
+  return state === 'hidden' ? 'visible' : 'hidden'
 }
 
 function hiddenAncestor(hidden: Set<string>, path: Path) {

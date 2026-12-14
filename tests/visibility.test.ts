@@ -108,23 +108,38 @@ async function controls(path: Path) {
 }
 
 describe('Visibility controls', () => {
-  it('cycles a selection through transparent, hidden and visible, remembering what to show', async () => {
+  it('opens the selection drawer and applies explicit modes while remembering what to show', async () => {
     const layer = await controls(zone)
     const id = JSON.stringify(zone)
     const click = (detail: number) =>
       layer
         .handlers()
         .visibility!.toggle({ detail } as React.MouseEvent<HTMLButtonElement>)
+    const choose = (visibility: string) =>
+      layer.handlers().visibility!.choose({
+        currentTarget: { dataset: { visibility } },
+      } as unknown as React.MouseEvent<HTMLButtonElement>)
     click(1)
+    expect(layer.handlers().visibility?.expanded).toBe(true)
+    expect(layer.handlers().visibility?.state).toBe('visible')
+    choose('transparent')
+    expect(layer.handlers().visibility?.expanded).toBe(false)
     expect(layer.handlers().visibility?.state).toBe('transparent')
     expect(layer.selection.toArray()).toEqual([zone])
     expect(layer.tree.faded.has(id)).toBe(true)
-    click(2)
+    click(1)
+    choose('outline')
+    expect(layer.handlers().visibility?.state).toBe('outline')
+    expect(layer.tree.outlined.has(id)).toBe(true)
+    expect(layer.tree.faded.has(id)).toBe(false)
+    click(1)
+    choose('hidden')
     expect(layer.handlers().visibility?.state).toBe('hidden')
     expect(layer.selection.isEmpty()).toBe(true)
     expect(layer.tree.hidden.has(id)).toBe(true)
-    expect(layer.tree.faded.has(id)).toBe(false)
-    click(3)
+    expect(layer.tree.outlined.has(id)).toBe(false)
+    click(1)
+    choose('visible')
     expect(layer.tree.hidden.has(id)).toBe(false)
     expect(layer.handlers().visibility).toBeUndefined()
   })
@@ -138,9 +153,29 @@ describe('Visibility controls', () => {
     expect(isHidden(layer.tree.hidden, zone)).toBe(true)
     expect(isHidden(layer.tree.hidden, ['outlines', 'plate'])).toBe(true)
     expect(layer.handlers().selection.toArray()).toEqual([keyboard])
-    layer.handlers().visibility!.run()
+    layer
+      .handlers()
+      .visibility!.toggle({ detail: 1 } as React.MouseEvent<HTMLButtonElement>)
+    expect(layer.handlers().visibility?.expanded).toBe(true)
+    layer
+      .handlers()
+      .visibility!.toggle({ detail: 2 } as React.MouseEvent<HTMLButtonElement>)
     expect(layer.handlers().visibility?.state).toBe('visible')
     expect(isHidden(layer.tree.hidden, zone)).toBe(false)
+  })
+
+  it('opens the layer drawer and closes it after choosing a visibility mode', async () => {
+    const layer = await controls(zone)
+    const path = JSON.stringify(zone)
+    const event = {
+      detail: 1,
+      currentTarget: { dataset: { path, visibility: 'outline' } },
+    } as unknown as React.MouseEvent<HTMLButtonElement>
+    layer.handlers().toggleVisibility(event)
+    expect(layer.handlers().drawer).toBe(path)
+    layer.handlers().setVisibility(event)
+    expect(layer.handlers().drawer).toBe('')
+    expect(layer.handlers().visibility?.state).toBe('outline')
   })
 
   it('clears the remembered toolbar target after a different selection', async () => {

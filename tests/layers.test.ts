@@ -420,6 +420,7 @@ pcbs:
       tree = typeof next === 'function' ? next(tree) : next
     })
     handlers.toggleVisibility({
+      detail: 2,
       currentTarget: { dataset: { path: JSON.stringify(branch) } },
     } as unknown as Parameters<typeof handlers.toggleVisibility>[0])
     expect(isHidden(tree.hidden, [...branch, 'rows', 'normal'])).toBe(false)

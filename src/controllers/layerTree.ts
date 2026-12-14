@@ -21,7 +21,7 @@ import { ascend } from '../models/hierarchy'
 import type { Path } from '../models/tree'
 import {
   isHidden,
-  nextVisibility,
+  oppositeVisibility,
   selectionAfterVisibility,
   visibilityState,
   visibleHits,
@@ -33,7 +33,9 @@ const tree = Record({
   visible: true,
   hidden: Set<string>(),
   faded: Set<string>(),
+  outlined: Set<string>(),
   lastHidden: Set<string>(),
+  drawer: '',
   expanded: Set([keyboardId, '["points"]']),
   previous: '',
   focused: '',
@@ -61,6 +63,7 @@ export function expandSelection(state: Tree, selection: List<Path>) {
     previous: signature,
     focused: active ? JSON.stringify(active) : '',
     lastHidden: active ? state.lastHidden.clear() : state.lastHidden,
+    drawer: state.drawer === 'selection' ? '' : state.drawer,
   })
 }
 
@@ -70,6 +73,16 @@ function reveal(node: HTMLElement | null) {
 
 function rowPath(button: HTMLButtonElement) {
   return JSON.parse(button.dataset.path!) as Path
+}
+
+function chosenVisibility(button: HTMLButtonElement): Visibility | undefined {
+  switch (button.dataset.visibility) {
+    case 'visible':
+    case 'transparent':
+    case 'outline':
+    case 'hidden':
+      return button.dataset.visibility
+  }
 }
 
 export function keepLayerButtonActivation(
@@ -123,6 +136,7 @@ export function treeHandlers(
     current.expanded,
     current.hidden,
     current.faded,
+    current.outlined,
   )
   const focused = rows.some(
     (row) => JSON.stringify(row.path) === current.focused,
@@ -179,11 +193,17 @@ export function treeHandlers(
       next === 'transparent'
         ? current.faded.union(targets)
         : current.faded.subtract(targets)
+    const outlined =
+      next === 'outline'
+        ? current.outlined.union(targets)
+        : current.outlined.subtract(targets)
     const apply = () =>
       update((previous) =>
         previous.merge({
           hidden,
           faded,
+          outlined,
+          drawer: '',
           lastHidden:
             remember && hiding
               ? targets
@@ -195,11 +215,49 @@ export function treeHandlers(
     else apply()
   }
 
-  function changeVisibility(path: Path, forceHidden = false) {
+  function toggleDrawer(id: string) {
+    update((previous) => {
+      const state = expandSelection(previous, selection)
+      return state.set('drawer', state.drawer === id ? '' : id)
+    })
+  }
+
+  function closeDrawer() {
+    update((previous) => previous.set('drawer', ''))
+  }
+
+  function toggleRowDrawer(button: HTMLButtonElement) {
+    const path = rowPath(button)
+    if (path[0] !== 'keyboard') toggleDrawer(JSON.stringify(path))
+  }
+
+  function targetVisibility(targets: Set<string>) {
+    return visibilityState(
+      targets,
+      current.hidden,
+      current.faded,
+      current.outlined,
+    )
+  }
+
+  function toggleVisibility(event: MouseEvent<HTMLButtonElement>) {
+    const path = rowPath(event.currentTarget)
     if (path[0] === 'keyboard') return
-    const targets = Set([JSON.stringify(path)])
-    const status = visibilityState(targets, current.hidden, current.faded)
-    applyVisibility(targets, nextVisibility(status, forceHidden), false)
+    const id = JSON.stringify(path)
+    if (event.detail !== 2) return toggleDrawer(id)
+    const targets = Set([id])
+    applyVisibility(
+      targets,
+      oppositeVisibility(targetVisibility(targets)),
+      false,
+    )
+  }
+
+  function setVisibility(event: MouseEvent<HTMLButtonElement>) {
+    const path = rowPath(event.currentTarget)
+    const next = chosenVisibility(event.currentTarget)
+    if (path[0] !== 'keyboard' && next)
+      applyVisibility(Set([JSON.stringify(path)]), next, false)
   }
 
   function visibilityKey(event: KeyboardEvent<HTMLButtonElement>) {
@@ -209,7 +267,7 @@ export function treeHandlers(
     event.stopPropagation()
     if (!shortcut) return
     event.preventDefault()
-    if (!event.repeat) changeVisibility(rowPath(event.currentTarget))
+    if (!event.repeat) toggleRowDrawer(event.currentTarget)
   }
 
   function keyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -246,19 +304,22 @@ export function treeHandlers(
   const targets = selection.isEmpty()
     ? current.lastHidden.intersect(current.hidden)
     : Set(selection.map((path) => JSON.stringify(path)))
-  const status = visibilityState(targets, current.hidden, current.faded)
+  const status = targetVisibility(targets)
   const visibility = targets.isEmpty()
     ? undefined
     : {
         state: status,
-        toggle: (event: MouseEvent<HTMLButtonElement>) =>
-          applyVisibility(
-            targets,
-            nextVisibility(status, event.detail === 2),
-            true,
-          ),
-        run: () =>
-          applyVisibility(targets, nextVisibility(status, false), true),
+        expanded: current.drawer === 'selection',
+        toggle: (event: MouseEvent<HTMLButtonElement>) => {
+          if (event.detail === 2)
+            applyVisibility(targets, oppositeVisibility(status), true)
+          else toggleDrawer('selection')
+        },
+        choose: (event: MouseEvent<HTMLButtonElement>) => {
+          const next = chosenVisibility(event.currentTarget)
+          if (next) applyVisibility(targets, next, true)
+        },
+        run: () => toggleDrawer('selection'),
       }
 
   return {
@@ -270,9 +331,12 @@ export function treeHandlers(
     onFocus,
     visibilityKey,
     faded: current.faded,
+    outlined: current.outlined,
+    drawer: current.drawer,
     visibility,
-    toggleVisibility: (event: MouseEvent<HTMLButtonElement>) =>
-      changeVisibility(rowPath(event.currentTarget), event.detail === 2),
+    closeDrawer,
+    toggleVisibility,
+    setVisibility,
     reveal,
     track,
     toggle: (event: MouseEvent<HTMLButtonElement>) =>
