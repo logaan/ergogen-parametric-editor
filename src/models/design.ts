@@ -17,6 +17,7 @@ export type Key = Readonly<{
   height: number
 }>
 export type Board = Readonly<{
+  references?: List<import('./references').ReferenceStep>
   gridSizes?: OrderedMap<string, import('./grid').GridSize>
   anchors: OrderedMap<string, { x: number; y: number; r: number }>
   mirrors: OrderedMap<string, number>

@@ -2,7 +2,6 @@ import { boardPose, toWorkspace, type Placement } from './arrangement'
 import { Record } from 'immutable'
 import { add, rotate, subtract } from './shapes'
 import type { Vector } from './transform'
-
 import type { Board } from './design'
 import { anchorPose, type Pose } from './points'
 import type { Path } from './tree'
@@ -47,8 +46,8 @@ export function workspaceGrid(grid: Grid, pivot: Vector, placement?: Placement):
 export function focusedGrid(grid: Grid, board: Board, focus: Path, comparing = false) {
   const zone = !comparing && focus[1] === 'zones' ? String(focus[2]) : ''
   const anchor = zone ? anchorPose(board, zone) : undefined
-  const size = board.gridSizes?.get(zone) ?? board.gridSizes?.get('')
-  return grid.merge(size ?? {}, { anchor })
+  if (!board.gridSizes) return grid.set('anchor', anchor)
+  return grid.merge(board.gridSizes.get(zone, board.gridSizes.get('', {})), { anchor })
 }
 
 export function gridPose(grid: Grid, placement?: Placement): Pose {

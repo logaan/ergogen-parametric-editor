@@ -23,6 +23,7 @@ declare module 'ergogen/src/anchor.js' {
     name: string,
     points: Points,
     start?: Point,
+    mirror?: boolean,
   ): (units: Record<string, number>) => Point
 }
 
@@ -38,6 +39,7 @@ declare module 'ergogen/src/filter.js' {
 }
 
 declare module 'ergogen/src/assert.js' {
+  export function type(value: unknown): (units: Record<string, number>) => string
   export function mathnum(
     value: unknown,
   ): (units: Record<string, number>) => number

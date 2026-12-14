@@ -627,6 +627,7 @@ function majorGridTile(spacing: Vector, maximum: number) {
 }
 
 function GridMargin({ spacing, grid }: { spacing: Vector; grid: Grid }) {
+  if (spacing.x !== grid.width || spacing.y !== grid.height) return null
   const w = Math.min(grid.contentWidth, spacing.x)
   const h = Math.min(grid.contentHeight, spacing.y)
   const x = (spacing.x - w) / 2
@@ -665,7 +666,7 @@ function MajorGrid({
               width={tile.width}
               height={tile.height}
             >
-              {tile.width === grid.width && tile.height === grid.height && <GridMargin spacing={spacing} grid={grid} />}
+              <GridMargin spacing={{ x: tile.width, y: tile.height }} grid={grid} />
               <path className="board-grid-line" d={tile.path} />
             </pattern>
           </defs>

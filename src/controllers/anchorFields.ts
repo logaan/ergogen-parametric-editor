@@ -1,3 +1,4 @@
+import { referenceValue } from '../models/references'
 import { List, OrderedMap } from 'immutable'
 import type { ChangeEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { affectedAxes, withAffectedAxes, anchorParts, anchorShift, anchorStep, swapPart, withAnchorKind, type AnchorKind } from '../models/anchors'
@@ -25,7 +26,8 @@ export function anchorHandlers(
     const path = fieldPath(event)
     const position = Number(event.currentTarget.dataset.axis)
     const step = anchorStep(config.getIn(path))
-    const shift = anchorShift(step.get('shift'))
+    const effective = anchorStep(referenceValue(config, path, board.resolved))
+    const shift = anchorShift(effective.get('shift'))
     edit(path, step.set('shift', shift.set(position, expression(event.currentTarget.value, 0))))
   }
   function pose(event: Input) {
@@ -94,7 +96,7 @@ export function anchorHandlers(
     onAffect(event: Input) {
       const path = fieldPath(event)
       const step = anchorStep(config.getIn(path))
-      const current = affectedAxes(step)
+      const current = affectedAxes(referenceValue(config, path, board.resolved))
       const input = event.currentTarget
       const axes = input instanceof HTMLInputElement
         ? input.checked ? current + input.name : current.replaceAll(input.name, '')

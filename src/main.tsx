@@ -1,3 +1,5 @@
+import { ReferenceLines } from './view/ReferenceLines'
+import { referenceEditing } from './controllers/referenceEditing'
 import {
   navigation,
   startSession,
@@ -574,6 +576,7 @@ function App() {
           viewport={viewport}
           handlers={{ ...canvas, onMode: shortcuts.onMode }}
         >
+          <ReferenceLines {...scene} comparing={display.comparing} handlers={referenceEditing(handlers, panels.showProperties)} />
           <PointOverlay {...scene} />
           <SceneActions {...scene} />
           <PlacementOverlay

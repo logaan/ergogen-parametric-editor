@@ -188,6 +188,7 @@ function completed(
     keys: List(result.keys),
     units: OrderedMap(result.units),
     resolved: result.canonical ? ordered(result.canonical) as Config : undefined,
+    references: List(result.construction),
     gridSizes: OrderedMap(result.gridEntries),
     anchors: OrderedMap(result.anchors),
     mirrors: OrderedMap(result.mirrors),
@@ -521,6 +522,7 @@ export function editorHandlers(
       selection,
       focus: next[0] === tool.path[0] ? tool.focus : [],
       pcbLayer: tool.pcbLayer,
+      reference: tool.reference && samePath(next, tool.reference.owner) ? tool.reference : undefined,
       instance: samePath(next, tool.path) ? tool.instance : 0,
     })
     const targets = movement
@@ -587,6 +589,13 @@ export function editorHandlers(
   }
   return {
     tools,
+    editReference(reference: import('../models/references').ReferenceTarget, show: () => void) {
+      accept(() => {
+        selectLayers(List([reference.owner]), reference.owner)
+        update(previous => previous.setIn(['tool', 'reference'], reference))
+        show()
+      })
+    },
     selectLayers(selection: List<Path>, fallback = tool.path.slice(0, 1), onAccepted?: () => void) {
       accept(() => {
         selectLayers(selection, fallback)

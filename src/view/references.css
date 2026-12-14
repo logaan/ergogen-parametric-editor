@@ -1,0 +1,71 @@
+.reference-step {
+  color: #277375;
+  cursor: pointer;
+  outline: none;
+}
+
+.reference-step:is(:hover, :focus-visible, [data-active='true']) {
+  color: #c44118;
+}
+
+.reference-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 8px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+}
+
+.reference-line,
+.reference-leader,
+.reference-label,
+.reference-point,
+.reference-angle {
+  stroke: currentColor;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  fill: #f9fffb;
+}
+
+.reference-line,
+.reference-leader {
+  pointer-events: none;
+  fill: none;
+}
+
+.reference-line {
+  stroke-width: 1.6px;
+  stroke-dasharray: 5 3;
+}
+
+.reference-direction {
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.reference-point {
+  pointer-events: none;
+}
+
+.reference-angle {
+  fill: #39858022;
+}
+
+.reference-leader {
+  opacity: 0.65;
+}
+
+.reference-step text {
+  font: 550 2px monospace;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.board-drawing[data-flipped] .reference-step text {
+  transform: scaleX(-1);
+}
+
+.reference-editor small {
+  overflow-wrap: anywhere;
+  color: #655f54;
+}

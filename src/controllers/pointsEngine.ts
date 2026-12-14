@@ -49,6 +49,14 @@ function anchorProbe(name: string, zone: Zone, inheritedAdjust: unknown) {
   }
 }
 
+export function skippedReference(config: Record<string, unknown>, units: Record<string, number>, ref: string) {
+  const points = config as Points
+  const name = '__studio_reference_probe'
+  const probe = anchorProbe(name, { anchor: { ref } }, points.key?.adjust)
+  const zones = { ...points.zones, [name]: probe }
+  return stock.parse(structuredClone({ zones, key: points.key }), units)[name]
+}
+
 export function pointAnchors(result: DebugResult): [string, Pose][] {
   const points = source(result)
   const zones = Object.entries(points.zones ?? {})

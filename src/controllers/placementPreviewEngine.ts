@@ -24,7 +24,7 @@ type OutlineSettings = {
   bevel?: unknown
 }
 
-function shapeUnits(
+export function shapeUnits(
   path: Path,
   part: OutlineSettings,
   resolved: ReturnType<typeof points.parse>,

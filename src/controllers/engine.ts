@@ -1,3 +1,4 @@
+import { referenceSteps } from './referenceEngine'
 import { gridSizes, pointAnchors, pointMirrors, pointRotations } from './pointsEngine'
 import { shapeGeometry } from './shapesEngine'
 import { pcbGeometry } from './pcbEngine'
@@ -71,6 +72,7 @@ export async function generate(config: object) {
     keys,
     units: result.units,
     canonical: hasPreprocessing(config) ? result.canonical : undefined,
+    construction: referenceSteps(result),
     gridEntries: gridSizes(result),
     anchors: pointAnchors(result),
     mirrors: pointMirrors(result),

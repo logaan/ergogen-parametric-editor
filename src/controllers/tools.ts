@@ -18,6 +18,7 @@ export const makeTool = Record({
   vertices: List<{ x: number; y: number }>(),
   pathDraft: undefined as PathDraft | undefined,
   pathPoint: undefined as number | undefined,
+  reference: undefined as import('../models/references').ReferenceTarget | undefined,
   anchorPick: null as Path | null,
   error: '',
 })

@@ -10,6 +10,7 @@ type Props = {
   field: Path
   value: unknown
   handlers: AnchorHandlers
+  expanded?: boolean
   activePick?: Path | null
 }
 
@@ -129,7 +130,7 @@ function Transforms(props: Props) {
   const shift = anchorShift(step.get('shift'))
   const axes = affectedAxes(step)
   return (
-    <details className="anchor-transforms" open={field[0] === 'points' && field.at(-1) === 'anchor'}>
+    <details className="anchor-transforms" open={props.expanded || (field[0] === 'points' && field.at(-1) === 'anchor')}>
       <summary title="Edit shift, orientation, rotation, and axis settings">Transforms</summary>
       <div className="anchor-transform-fields">
         <Angle {...props} setting="orient" />

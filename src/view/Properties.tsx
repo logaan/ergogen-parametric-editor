@@ -1,3 +1,4 @@
+import { referenceSource, referenceValue } from '../models/references'
 import { List, OrderedMap } from 'immutable'
 import { Copy, Plus, X } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
@@ -665,7 +666,36 @@ function PinAssignments({ config, handlers, path }: Props) {
   )
 }
 
+function ReferenceEditor({ config, handlers, tool, board }: Props) {
+  const { field, operation } = tool.reference!
+  const value = referenceValue(config, field, board.resolved)
+  const scalar = operation === 'zone rotation' || operation === 'distance'
+  const name = operation === 'distance' ? 'distance' : 'rotate'
+  return (
+    <section className="placement-field reference-editor">
+      <div className="placement-section-heading">
+        <b>Edit {operation}</b>
+        <button type="button" title="Return to all properties" onClick={handlers.closeReference}>
+          <X aria-hidden="true" />
+        </button>
+      </div>
+      <small>{field.join(' → ')}</small>
+      {scalar ? (
+        <label>
+          {name}
+          <input data-path={encode(field)} data-key={name} onChange={handlers.anchors.onPose}
+            title={name === 'rotate' ? 'Set zone rotation in degrees or units' : 'Set mirror distance in mm or units'}
+            value={String(referenceValue(config, [...field, name], board.resolved) ?? '')} />
+        </label>
+      ) : (
+        <AnchorBuilder field={field} value={value} handlers={handlers.anchors} activePick={tool.anchorPick} expanded />
+      )}
+    </section>
+  )
+}
+
 function Contents(props: Props) {
+  if (props.tool.reference) return <ReferenceEditor {...props} />
   const { path, handlers, config } = props
   if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
   if (isKeyDefaults(path))
@@ -752,14 +782,15 @@ export function Properties(
   props: Props & { error: string; busy: boolean; geometry?: boolean },
 ) {
   const { board, path, config, tool, error, busy, geometry } = props
-  const source = editable(tool.edits ?? config, path, board.resolved)
+  const current = tool.edits ?? referenceSource(config, board.resolved, tool.reference)
+  const source = editable(current, path, board.resolved)
   const message = tool.error || error
   const keyboard = path[0] === 'keyboard'
   const values = { ...props, config: source, appliedConfig: config }
   return (
     <div className="properties" inert={busy}>
       <div className="property-scroll" key={encode(path)}>
-        {!keyboard && !geometry && <DuplicatePart {...props} />}
+        {!keyboard && !geometry && !tool.reference && <DuplicatePart {...props} />}
         {geometry ? <ObjectGeometry {...values} /> : <Contents {...values} />}
         {!geometry && <PreprocessReferences config={source} board={board} />}
         <datalist id="references">

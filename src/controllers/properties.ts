@@ -1,3 +1,4 @@
+import { referenceSource } from '../models/references'
 import { List } from 'immutable'
 import type { ChangeEvent, FormEvent, MouseEvent } from 'react'
 import {
@@ -54,7 +55,8 @@ function convert(kind: string, previous: unknown, first: string): unknown {
 
 export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   const { tool, board, path, config, commit, setTool, choose } = props
-  const source = editable(tool.edits ?? config, path, board.resolved)
+  const current = tool.edits ?? referenceSource(config, board.resolved, tool.reference)
+  const source = editable(current, path, board.resolved)
   const fail = (error: unknown) => setTool(tool.set('error', String(error)))
   function applyChange(build: () => Change) {
     try {
@@ -88,6 +90,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   return {
     placement: placementHandlers(props, source, setDraft),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
+    closeReference: () => setTool(tool.merge({ reference: undefined, anchorPick: null })),
     preprocessing: preprocessingHandlers(source, board, setDraft, fail),
     labelPins() {
       setDraft(labelAssignedPins(source, path))

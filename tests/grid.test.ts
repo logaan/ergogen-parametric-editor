@@ -2,11 +2,13 @@ import { OrderedMap } from 'immutable'
 import { generate } from '../src/controllers/engine'
 import { initialEditor } from '../src/controllers/editor'
 import { read } from '../src/models/design'
-import { focusedGrid, gridPose, workspaceGrid } from '../src/models/grid'
 import { gridHandlers } from '../src/controllers/grid'
 import type { ChangeEvent } from 'react'
 import { describe, expect, it } from 'vitest'
 import {
+  focusedGrid,
+  gridPose,
+  workspaceGrid,
   initialGrid,
   minorSpacing,
   snapDelta,
@@ -25,7 +27,8 @@ describe('grid dimensions and snapping', () => {
   it.each([0, 30, -75, 90, 180])(
     'aligns the final position with a %i degree rectangular grid',
     (angle) => {
-      const grid = initialGrid.merge({ width: 18, height: 17,
+      const grid = initialGrid.merge({
+        width: 18, height: 17,
         divisions: 10,
         snap: true,
       })
