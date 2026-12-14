@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { buildCasePreview } from '../src/controllers/caseEngine'
 import { generate } from '../src/controllers/engine'
 import { print, read } from '../src/models/design'
+import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
 
 it('includes all stable starting configurations', () =>
@@ -23,7 +24,7 @@ it('recognizes the tagged placement points in Corney Island', async () => {
 it.each(templates.entrySeq().toArray())(
   'renders and exports %s',
   async (_, source) => {
-    const config = read(source)
+    const config = startingBoard(source)
     const result = await generate(read(print(config)).toJS())
     expect(result.keys.length).toBeGreaterThan(0)
     if (config.get('pcbs')) expect(result.pcbs.length).toBeGreaterThan(0)
@@ -42,7 +43,7 @@ import { transformKey } from '../src/models/edit'
 it.each(templates.entrySeq().toArray())(
   'edits a key in %s',
   async (_, source) => {
-    const config = read(source)
+    const config = startingBoard(source)
     const { keys } = await generate(config.toJS())
     const key = keys[0]
     const change = {

@@ -16,7 +16,7 @@ import { allItems } from '../models/selection'
 import { increment, directions } from '../models/nudge'
 import { selectionAxes } from '../models/axes'
 import { keyboardPath, layerSelection } from '../models/layerTree'
-import { groupKeys } from '../models/points'
+import { creationZone, groupKeys } from '../models/points'
 import { snappedStep } from '../models/grid'
 import { add, rotate } from '../models/shapes'
 import { addedFootprintLabel, addedFootprints, isFootprintPath } from '../models/pcb'
@@ -323,7 +323,7 @@ function pointCommands({ handlers, points }: Inputs, path: Path) {
   const { tool, setTool } = handlers.tools
   const point = bind('Points')
   const pointTools = supportsPointTools(path)
-  const hasZone = pointTools && path.length >= 3
+  const hasZone = !!creationZone(handlers.tools.config, path)
   const pointModes = pointActions.map((name) =>
     point(
       'point-' + name,
@@ -337,6 +337,7 @@ function pointCommands({ handlers, points }: Inputs, path: Path) {
     ...pointModes,
     point('column', 'Add column', 'Shift+C', points.addColumn, !hasZone),
     point('row', 'Add row', 'Shift+R', points.addRow, !hasZone),
+    point('key', 'Add key', 'Shift+K', points.addKey, !hasZone),
   ]
 }
 

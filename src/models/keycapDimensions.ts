@@ -36,6 +36,11 @@ function scopedValue(scopes: unknown[], name: string) {
   )
 }
 
+export function explicitKeyName(canonical: unknown, key: Key) {
+  const scopes = pointScopes(canonical, key)
+  return scopedValue(scopes, 'name') === undefined ? undefined : key.name
+}
+
 function mirrorValue(scopes: unknown[], axis: Axis) {
   return scopes.reduce((value, scope) => {
     const mirror = field(scope, 'mirror')

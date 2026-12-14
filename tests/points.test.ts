@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/pointsEngine'
 import { keyPath, read, type Board, type Config } from '../src/models/design'
 import {
-  anchorPose, changeColumnField, createColumn, createPointZone, createRow, groupTransform,
+  anchorPose, changeColumnField, createColumn, createKey, createPointZone, createRow, groupTransform,
   mirrorAt, placeAnchor, pointMetadata, pointSelectionKeys, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys,
 } from '../src/models/points'
@@ -59,12 +59,34 @@ describe('stock points edits', () => {
     expect(point.y).toBeCloseTo(30, 3)
   })
 
-  it('adds columns and rows while retaining implicit default point names', async () => {
+  it('replaces implicit defaults with the first named column and row', async () => {
     const config = read('points.zones.base: {}')
     const column = createColumn(config, zonePath)!
-    const row = createRow(column.config, await build(column.config), column.path)!
+    const row = createRow(column.config, column.path)!
     const result = await build(row.config)
-    expect(new Set(result.keys.map(key => key.name))).toEqual(new Set(['base', 'base_column1', 'base_column1_row1']))
+    expect(result.keys.map(key => key.name).toArray()).toEqual(['base_column1_row1'])
+    const zoneRow = createRow(column.config, zonePath)!
+    expect((await build(zoneRow.config)).keys.toJS()).toEqual(result.keys.toJS())
+    const more = createColumn(zoneRow.config, zonePath)!
+    const added = createKey(more.config, more.path)!
+    expect((await build(added.config)).keys.map(key => key.name).toArray()).toEqual([
+      'base_column1_row1', 'base_column2_row1', 'base_column2_row2',
+    ])
+    expect(createKey(added.config, added.path)?.path.at(-1)).toBe('row3')
+  })
+
+  it('preserves explicitly configured defaults', async () => {
+    const config = read('points.zones.base.columns.default.rows.default: {width: 17}')
+    const key = createKey(config, zonePath)!
+    expect((await build(key.config)).keys.map(k => k.width).sort().toArray()).toEqual([17, 18])
+  })
+
+  it('adds just the selected row in a new column', async () => {
+    const config = read('points.zones.base: {columns: {a: {}}, rows: {top: {}, bottom: {}}}')
+    const key = createKey(config, [...zonePath, 'rows', 'top'])!
+    expect((await build(key.config)).keys.map(k => k.name).toArray()).toEqual([
+      'base_a_top', 'base_a_bottom', 'base_column1_top',
+    ])
   })
 
   it('preserves parametric column spread when applying a drag', async () => {

@@ -119,32 +119,47 @@ export function createPointZone(config: Config, board: Board, position: Vector, 
   return { config: write(config, path, value), path }
 }
 
+export function creationZone(config: Config, path: Path) {
+  if (path[0] !== 'points' || isKeyDefaults(path)) return
+  if (path.length === 1 && !entries(config.getIn(['points', 'zones'])).length) return 'matrix'
+  const group = pointGroup(path)
+  if (group.path.length === path.length) return group.zone
+}
+
 export function createColumn(config: Config, path: Path): PointChange | undefined {
-  const { zone } = pointGroup(path)
+  const zone = creationZone(config, path)
   if (!zone) return
   const parent = [...zonePath(zone), 'columns']
-  const columns = config.getIn(parent)
-  const base = entries(columns).length ? config : write(config, [...parent, 'default'], {})
-  const nextPath = [...parent, unique(columns, 'column')]
-  return { config: write(base, nextPath, {}), path: nextPath }
+  const nextPath = [...parent, unique(config.getIn(parent), 'column')]
+  return { config: write(config, nextPath, {}), path: nextPath }
 }
 
-function withDefaultRow(config: Config, board: Board, group: Group, parent: Path): Config {
-  if (entries(config.getIn(parent)).length) return config
-  const hasDefault = groupKeys(board, group.path).some(key => key.row === 'default')
-  return hasDefault ? write(config, [...parent, 'default'], {}) : config
-}
-
-export function createRow(config: Config, board: Board, path: Path): PointChange | undefined {
-  const group = pointGroup(path)
-  if (!group.zone) return
-  const zoneRows = [...zonePath(group.zone), 'rows']
-  const column = group.column && [...zonePath(group.zone), 'columns', group.column]
-  const parent = column ? [...column, 'rows'] : zoneRows
+export function createRow(config: Config, path: Path): PointChange | undefined {
+  const zone = creationZone(config, path)
+  if (!zone) return
+  const { column } = pointGroup(path)
+  const zoneRows = [...zonePath(zone), 'rows']
+  const columns = [...zonePath(zone), 'columns']
+  const target = column === 'default' && !config.hasIn([...columns, column]) ? 'column1' : column
+  const parent = target ? [...columns, target, 'rows'] : zoneRows
   const names = OrderedMap([...entries(config.getIn(zoneRows)), ...entries(config.getIn(parent))])
   const nextPath = [...parent, unique(names, 'row')]
-  const base = withDefaultRow(config, board, pointGroup(parent), parent)
-  return { config: write(base, nextPath, {}), path: nextPath }
+  return { config: write(config, nextPath, {}), path: nextPath }
+}
+
+export function createKey(config: Config, path: Path): PointChange | undefined {
+  const zone = creationZone(config, path)
+  if (!zone) return
+  const group = pointGroup(path)
+  const columns = [...zonePath(zone), 'columns']
+  if (group.scope === 'row') {
+    const next = [...columns, unique(config.getIn(columns), 'column'), 'rows']
+    const rows = entries(config.getIn([...zonePath(zone), 'rows']))
+    const values = rows.map(([row]) => [row, row === group.row ? { skip: false } : { skip: true }])
+    return { config: write(config, next, Object.fromEntries(values)), path: [...next, group.row!] }
+  }
+  const column = group.column ?? entries(config.getIn(columns)).at(-1)?.[0]
+  return createRow(config, [...columns, column ?? 'column1'])
 }
 
 function addExpression(raw: unknown, amount: number) {

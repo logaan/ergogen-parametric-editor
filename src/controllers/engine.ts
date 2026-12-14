@@ -4,7 +4,7 @@ import { pcbGeometry } from './pcbEngine'
 import engine from './stockEngine'
 import maker from 'makerjs'
 import { keyLegend, type Key } from '../models/design'
-import { keycapDimensions } from '../models/keycapDimensions'
+import { explicitKeyName, keycapDimensions } from '../models/keycapDimensions'
 import { keyLabels, pointNetLabels } from '../models/keyLabels'
 import type { Pcb } from '../models/pcb'
 import { hasPreprocessing } from '../models/preprocess'
@@ -38,7 +38,7 @@ function renderedKeys(result: Generated, pcb: readonly Pcb[]): Key[] {
   )
   return points.map((point) => {
     if (point.helper) return point
-    const key = { ...point, legend: labels.get(point.name) ?? keyLegend(point) }
+    const key = { ...point, legend: explicitKeyName(result.canonical, point) ?? labels.get(point.name) ?? keyLegend(point) }
     const footprint = footprints.get(key.name)
     if (!footprint) return key
     const source =

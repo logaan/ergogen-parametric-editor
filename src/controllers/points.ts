@@ -1,6 +1,6 @@
 import type { FormEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
-  anchorPose, changeColumnField, createColumn, createPointZone, createRow, dragSpin,
+  anchorPose, changeColumnField, createColumn, createKey, createPointZone, createRow, dragSpin,
   isMetadataField, mirrorAt, placeAnchor, pointAction, pointGroup, pointSelectionMetadata, pointSelectionPivot,
   pointSelectionTransform, referenceKeys, rotation, type PointAction, type PointChange,
   type PointDrag, type PointHandle,
@@ -151,6 +151,7 @@ export function pointsHandlers(props: ToolProps) {
   return {
     onAction, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMetadata,
     addColumn: () => submit(() => createColumn(config, path)),
-    addRow: () => submit(() => createRow(config, board, path)),
+    addRow: () => submit(() => createRow(config, path)),
+    addKey: () => submit(() => createKey(config, path)),
   }
 }

@@ -162,6 +162,24 @@ function resolveSelection(state: Editor, doc: Document, current: Snapshot) {
   }
 }
 
+function openedEditor(state: Editor, current: Snapshot, disk?: DiskFile) {
+  return state.merge({
+    disk,
+    savedConfig: disk ? current.config : undefined,
+    saving: false,
+    saveError: '',
+    current,
+    tool: makeTool(),
+    pending: null,
+    draft: null,
+    error: '',
+    selected: '',
+    scope: 'config',
+    past: List<Snapshot>(),
+    future: List<Snapshot>(),
+  })
+}
+
 function completed(
   state: Editor,
   doc: Document,
@@ -186,24 +204,7 @@ function completed(
     board,
     bundle: doc.opened ? doc.bundle : state.current.bundle,
   }
-  if (doc.opened) {
-    const disk = result.converted ? undefined : doc.disk
-    return state.merge({
-      disk,
-      savedConfig: disk ? current.config : undefined,
-      saving: false,
-      saveError: '',
-      current,
-      tool: makeTool(),
-      pending: null,
-      draft: null,
-      error: '',
-      selected: '',
-      scope: 'config',
-      past: List<Snapshot>(),
-      future: List<Snapshot>(),
-    })
-  }
+  if (doc.opened) return openedEditor(state, current, result.converted ? undefined : doc.disk)
   return state.merge({
     current,
     ...resolveSelection(state, doc, current),
@@ -234,6 +235,10 @@ export function renderBoard(doc: Document | null, update: Update, bundle?: Bundl
   const fail = (error: string) =>
     update((state) => {
       if (state.pending !== doc) return state
+      const zones = doc.config.getIn(['points', 'zones'])
+      if (doc.opened && OrderedMap.isOrderedMap(zones) && zones.isEmpty() &&
+        error.includes('Input does not contain any points!'))
+        return openedEditor(state, { name: doc.name, config: doc.config, board: empty, bundle: doc.bundle }, doc.disk)
       if (
         doc.next &&
         (!doc.next.selection.size || doc.next.path[0] === 'keyboard') &&

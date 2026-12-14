@@ -4,7 +4,7 @@ import { editorHandlers, initialEditor, inspection, renderBoard, type Editor } f
 import { generate } from '../src/controllers/engine'
 import { read } from '../src/models/design'
 import { archive } from '../src/models/imports'
-import { templateHash } from '../src/models/templates'
+import { templateHash, templates } from '../src/models/templates'
 
 const original = {
   ...initialEditor.current,
@@ -74,6 +74,16 @@ describe('opening a design', () => {
     expect(app.state.pending).toBeNull()
     app.confirmDiscard.mock.calls[0][0]()
     expect(app.state.pending?.name).toBe('Corney Island')
+  })
+
+  it('opens the empty starter with no implicit key or undo history', () => {
+    const app = editor(initialEditor)
+    const name = 'Empty YAML configuration'
+    app.handlers.open(name, templates.get(name)!)
+    render(app, { error: 'Input does not contain any points!' })
+    expect(app.state.current.name).toBe(name)
+    expect(app.state.current.board.keys.size).toBe(0)
+    expect(app.state.past.size).toBe(0)
   })
 
   it('starts without a board or a pending render', () => {

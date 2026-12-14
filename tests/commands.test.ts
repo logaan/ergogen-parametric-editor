@@ -201,7 +201,7 @@ describe('editor keyboard bindings', () => {
     expect(actionFor('C', { shiftKey: true })).toBe('column')
     expect(actionFor('r', { shiftKey: true })).toBe('row')
     expect(actionFor('p', { shiftKey: true })).toBe('place')
-    expect(actionFor('k', { shiftKey: true })).toBeUndefined()
+    expect(actionFor('k', { shiftKey: true })).toBe('key')
     expect(actionFor('Home')).toBe('home')
     expect(actionFor('n')).toBeUndefined()
     expect(actionFor('O', { metaKey: true })).toBe('open')

@@ -121,3 +121,8 @@ points.zones.main.columns:
   )
   expect(keys.map((key) => key.legend)).toEqual(['one', 'two', 'three'])
 })
+
+it('shows an explicit key name ahead of inferred labels', async () => {
+  const { keys } = await generate(read('points.zones.main.columns.left.rows.top: {name: Esc, key_net: P1}').toJS())
+  expect(keys[0].legend).toBe('Esc')
+})

@@ -8,6 +8,7 @@ import { create } from '../src/models/objects'
 import { libraryOutlines, stockFootprints } from '../src/models/catalog'
 import { additional, editable, missing, options, writeProperty } from '../src/models/fields'
 import { footprintDefaults } from '../src/models/pcb'
+import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
 
 const require = createRequire(import.meta.url)
@@ -32,7 +33,7 @@ function roundtrip(config: Config) {
 it.each(templates.entrySeq().toArray())(
   'creates every outline part, a case, and a PCB in %s',
   async (_, source) => {
-    const config = read(source)
+    const config = startingBoard(source)
     const layout = board(await roundtrip(config))
     const first = create(config, layout, ['outlines'], 'new-outline')
     const second = create(first.config, layout, ['outlines'], 'new-outline')
@@ -58,7 +59,7 @@ it.each(templates.entrySeq().toArray())(
 )
 
 it('creates a source outline when creating a case or an edge in the empty starter', async () => {
-  const config = read(templates.get('Empty YAML configuration')!)
+  const config = startingBoard(templates.get('Empty YAML configuration')!)
   const layout = board(await roundtrip(config))
   const createdCase = create(config, layout, ['cases'], 'new-case')
   const caseResult = await roundtrip(createdCase.config)
@@ -76,7 +77,7 @@ it.each([
   ['kicad5', '20171130'],
   ['kicad8', '20240108'],
 ])('roundtrips all stock and Ceoloide footprints in a %s PCB', async (template, version) => {
-  const config = read(templates.get('Empty YAML configuration')!)
+  const config = startingBoard(templates.get('Empty YAML configuration')!)
   const layout = board(await roundtrip(config))
   const createdPcb = create(config, layout, ['pcbs'], 'new-pcb')
   const templatePath = [...createdPcb.path, 'template']

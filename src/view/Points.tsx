@@ -1,11 +1,11 @@
 import {
-  Cable, Columns3, Crosshair, FlipHorizontal2, Grid2X2, Plus, Rows3, Tag, X,
+  Cable, Columns3, Crosshair, FlipHorizontal2, Grid2X2, SquarePlus, Plus, Rows3, Tag, X,
 } from 'lucide-react'
 import type { SVGProps } from 'react'
 import type { pointsHandlers } from '../controllers/points'
 import type { ToolProps } from '../controllers/tools'
 import {
-  canSetColumnField, dragSpin, isMetadataField, mirrorAngle, mirrorScope, pointAction, pointGroup,
+  canSetColumnField, creationZone, dragSpin, isMetadataField, mirrorAngle, mirrorScope, pointAction, pointGroup,
   pointSelectionKeys, pointSelectionPivot, referenceKeys, rotation, type MetadataField, type PointAction, type PointDrag,
 } from '../models/points'
 import { keysFrame, padFrame } from '../models/transform'
@@ -26,12 +26,14 @@ const instructions = {
 
 export function PointsTools({ config, path, tool, handlers }: Props) {
   const group = pointGroup(path)
+  const canAdd = !!creationZone(config, path)
   const action = pointAction(tool.action)
   return <div className="points-tools" role="group" aria-label="Point tools" onKeyDown={handlers.onKeyDown}>
     <button type="button" data-action="zone" title="Place a zone (Z)" aria-pressed={action === 'zone'} onClick={handlers.onAction}><Grid2X2 />Zone</button>
     <button type="button" data-action="point" title="Place a standalone point" aria-pressed={action === 'point'} onClick={handlers.onAction}><Plus />Point</button>
-    <button type="button" disabled={!group.zone} title="Add a column (Shift+C)" onClick={handlers.addColumn}><Columns3 />Column</button>
-    <button type="button" disabled={!group.zone} title="Add a row (Shift+R)" onClick={handlers.addRow}><Rows3 />Row</button>
+    <button type="button" disabled={!canAdd} title="Add a column (Shift+C)" onClick={handlers.addColumn}><Columns3 />Column</button>
+    <button type="button" disabled={!canAdd} title="Add a row (Shift+R)" onClick={handlers.addRow}><Rows3 />Row</button>
+    <button type="button" disabled={!canAdd} title="Add a key (Shift+K)" onClick={handlers.addKey}><SquarePlus />Key</button>
     <span className="points-divider" />
     <button type="button" data-action="anchor" title={instructions.anchor} disabled={!group.zone} aria-pressed={action === 'anchor'} onClick={handlers.onAction}><Crosshair />Anchor</button>
     <button type="button" data-action="mirror" title={instructions.mirror} aria-pressed={action === 'mirror'} onClick={handlers.onAction}><FlipHorizontal2 />Mirror</button>
