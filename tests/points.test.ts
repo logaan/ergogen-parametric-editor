@@ -1,0 +1,118 @@
+import engine from 'ergogen'
+import { List, OrderedMap } from 'immutable'
+import { describe, expect, it } from 'vitest'
+import { pointAnchors, pointMirrors, pointRotations } from '../src/controllers/pointsEngine'
+import { read, type Board, type Config } from '../src/models/design'
+import {
+  anchorPose, changeColumnField, createColumn, createPointZone, createRow, groupTransform,
+  mirrorAt, placeAnchor, referenceKeys,
+} from '../src/models/points'
+import { templates } from '../src/models/templates'
+
+async function build(config: Config): Promise<Board> {
+  const output = await engine.process(config.toJS(), { debug: true })
+  return {
+    keys: List(Object.entries(output.points).map(([name, point]) => ({
+      name, x: point.x, y: point.y, r: point.r,
+      zone: point.meta.zone.name, column: point.meta.col.name, row: point.meta.row,
+      mirrored: !!point.meta.mirrored, width: point.meta.width, height: point.meta.height,
+    }))),
+    anchors: OrderedMap(pointAnchors(output)),
+    mirrors: OrderedMap(pointMirrors(output)),
+    rotations: OrderedMap(pointRotations(output)),
+    units: OrderedMap(Object.entries(output.units)),
+    outlines: OrderedMap(),
+    shapes: { outlines: [], cases: [] },
+    pcb: [],
+  }
+}
+
+const zonePath = ['points', 'zones', 'base']
+const columnPath = [...zonePath, 'columns', 'next']
+const source = read(`
+units:
+  pitch: 20
+points:
+  rotate: 15
+  zones:
+    base:
+      anchor: {shift: [5, 7], rotate: 11}
+      columns:
+        first:
+        next.key.spread: pitch
+    thumb:
+      anchor:
+        - ref: base_next
+          shift: [8, 4]
+      rotate: 12
+  mirror: {ref: base_next, distance: 2pitch}
+`)
+
+describe('stock points edits', () => {
+  it('adds a point at the requested coordinates with global rotation enabled', async () => {
+    const board = await build(source)
+    const result = createPointZone(source, board, { x: 70, y: 30 }, true)
+    const edited = await build(result.config)
+    const point = edited.keys.find(key => key.name === 'point1')!
+    expect(point.x).toBeCloseTo(70, 3)
+    expect(point.y).toBeCloseTo(30, 3)
+  })
+
+  it('adds columns and rows while retaining implicit default point names', async () => {
+    const config = read('points.zones.base: {}')
+    const column = createColumn(config, zonePath)!
+    const row = createRow(column.config, await build(column.config), column.path)!
+    const result = await build(row.config)
+    expect(new Set(result.keys.map(key => key.name))).toEqual(new Set(['base', 'base_column1', 'base_column1_row1']))
+  })
+
+  it('preserves parametric column spread when applying a drag', async () => {
+    const board = await build(source)
+    const changed = changeColumnField(source, board, columnPath, 'spread', 3)!
+    expect(changed.config.getIn(changed.path)).toBe('(pitch) + (3)')
+    const after = await build(changed.config)
+    const beforeKey = board.keys.find(key => key.name === 'base_next')!
+    const afterKey = after.keys.find(key => key.name === 'base_next')!
+    expect(Math.hypot(afterKey.x - beforeKey.x, afterKey.y - beforeKey.y)).toBeCloseTo(3, 3)
+  })
+
+  it('moves a rotated zone through its existing anchor chain', async () => {
+    const board = await build(source)
+    const path = ['points', 'zones', 'thumb']
+    const anchor = anchorPose(board, 'thumb')!
+    const changed = groupTransform(source, board, path, anchor, { x: 2, y: -3 }, 25)
+    const after = await build(changed.config)
+    const beforeKey = board.keys.find(key => key.name === 'thumb')!
+    const afterKey = after.keys.find(key => key.name === 'thumb')!
+    expect(afterKey.x).toBeCloseTo(beforeKey.x + 2, 3)
+    expect(afterKey.y).toBeCloseTo(beforeKey.y - 3, 3)
+    expect(afterKey.r).toBeCloseTo(beforeKey.r + 25, 3)
+  })
+
+  it('links a zone to an earlier point while keeping its current position', async () => {
+    const board = await build(source)
+    const reference = referenceKeys(source, board, 'thumb').find(key => key.name === 'base_first')!
+    const change = placeAnchor(source, board, 'thumb', reference, reference)
+    const after = await build(change.config)
+    expect(change.config.getIn([...change.path, 'ref'])).toBe('base_first')
+    const beforeKey = board.keys.find(key => key.name === 'thumb')!
+    const afterKey = after.keys.find(key => key.name === 'thumb')!
+    expect(afterKey.x).toBeCloseTo(beforeKey.x, 3)
+    expect(afterKey.y).toBeCloseTo(beforeKey.y, 3)
+  })
+
+  it('drags a reference mirror while preserving the distance expression', async () => {
+    const board = await build(source)
+    const target = board.mirrors.get('')! + 8
+    const change = mirrorAt(source, board, ['points'], { x: target, y: 0 })
+    const after = await build(change.config)
+    expect(change.config.getIn([...change.path, 'distance'])).toBe('(2pitch) + (16)')
+    expect(after.mirrors.get('')).toBeCloseTo(target, 4)
+  })
+
+  it('resolves the aggregate anchors in Corney Island', async () => {
+    const { points, units } = read(templates.get('Corney Island')!).toJS()
+    const result = await engine.process({ points, units }, { debug: true })
+    expect(pointAnchors(result).map(([name]) => name)).toContain('corne_screw_1')
+  })
+})

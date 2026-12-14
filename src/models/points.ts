@@ -1,0 +1,234 @@
+import { List, OrderedMap } from 'immutable'
+import { keyPath, type Board, type Config, type Key } from './design'
+import { transformKey } from './edit'
+import { keysFrame, type Vector } from './transform'
+import { entries, unique, write, type Path } from './tree'
+
+export type Pose = Vector & { r: number }
+export type PointChange = Readonly<{ config: Config, path: Path }>
+export type ColumnField = 'spread' | 'stagger' | 'splay'
+type Group = { scope: 'all' | 'zone' | 'column' | 'row' | 'key', path: Path, zone?: string, column?: string, row?: string }
+
+export function rotation(point: Vector, degrees: number): Vector {
+  const angle = degrees * Math.PI / 180
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  return { x: point.x * c - point.y * s, y: point.x * s + point.y * c }
+}
+
+const round = (value: number) => Math.round(value * 100000) / 100000
+const coordinates = ({ x, y }: Vector) => List([round(x), round(y)])
+const zonePath = (zone: string) => ['points', 'zones', zone]
+const globalRotation = (board: Board) => board.rotations.get('') ?? 0
+const zoneRotation = (board: Board, zone: string) => globalRotation(board) + (board.rotations.get(zone) ?? 0)
+
+export function pointGroup(path: Path): Group {
+  const [, zones, zone, collection, member, rows, row] = path
+  if (zones !== 'zones' || typeof zone !== 'string') return { scope: 'all', path: ['points'] }
+  if (collection === 'rows' && typeof member === 'string')
+    return { scope: 'row', path: path.slice(0, 5), zone, row: member }
+  if (collection !== 'columns' || typeof member !== 'string')
+    return { scope: 'zone', path: zonePath(zone), zone }
+  if (rows !== 'rows' || typeof row !== 'string')
+    return { scope: 'column', path: path.slice(0, 5), zone, column: member }
+  return { scope: 'key', path: path.slice(0, 7), zone, column: member, row }
+}
+
+export function groupKeys(board: Board, path: Path) {
+  const { scope, zone, column, row } = pointGroup(path)
+  if (scope === 'all') return List<Key>()
+  const keys = board.keys.filter(key => key.zone === zone &&
+    (column === undefined || column === key.column) && (row === undefined || row === key.row))
+  return keys.filter(key => !key.mirrored || !keys.some(source => source.name === key.name.slice(7)))
+}
+
+export function anchorPose(board: Board, zone: string): Pose | undefined {
+  const anchor = board.anchors.get(zone)
+  if (anchor) return { ...rotation(anchor, zoneRotation(board, zone)), r: anchor.r + zoneRotation(board, zone) }
+}
+
+export function groupPivot(board: Board, path: Path): Vector | undefined {
+  const group = pointGroup(path)
+  if (group.scope === 'zone' && group.zone) {
+    const anchor = anchorPose(board, group.zone)
+    if (anchor) return anchor
+  }
+  return keysFrame(groupKeys(board, path))
+}
+
+export function createPointZone(config: Config, board: Board, position: Vector, individual: boolean): PointChange {
+  const zones = config.getIn(['points', 'zones'])
+  const name = unique(zones, individual ? 'point' : 'zone')
+  const path = zonePath(name)
+  const anchor = { shift: coordinates(rotation(position, -globalRotation(board))) }
+  const value = individual ? { anchor } : { anchor, columns: { column1: {} }, rows: { row1: {} } }
+  return { config: write(config, path, value), path }
+}
+
+export function createColumn(config: Config, path: Path): PointChange | undefined {
+  const { zone } = pointGroup(path)
+  if (!zone) return
+  const parent = [...zonePath(zone), 'columns']
+  const columns = config.getIn(parent)
+  const base = entries(columns).length ? config : write(config, [...parent, 'default'], {})
+  const nextPath = [...parent, unique(columns, 'column')]
+  return { config: write(base, nextPath, {}), path: nextPath }
+}
+
+function withDefaultRow(config: Config, board: Board, group: Group, parent: Path): Config {
+  if (entries(config.getIn(parent)).length) return config
+  const hasDefault = groupKeys(board, group.path).some(key => key.row === 'default')
+  return hasDefault ? write(config, [...parent, 'default'], {}) : config
+}
+
+export function createRow(config: Config, board: Board, path: Path): PointChange | undefined {
+  const group = pointGroup(path)
+  if (!group.zone) return
+  const zoneRows = [...zonePath(group.zone), 'rows']
+  const column = group.column && [...zonePath(group.zone), 'columns', group.column]
+  const parent = column ? [...column, 'rows'] : zoneRows
+  const names = OrderedMap([...entries(config.getIn(zoneRows)), ...entries(config.getIn(parent))])
+  const nextPath = [...parent, unique(names, 'row')]
+  const base = withDefaultRow(config, board, pointGroup(parent), parent)
+  return { config: write(base, nextPath, {}), path: nextPath }
+}
+
+function addExpression(raw: unknown, amount: number) {
+  const delta = round(amount)
+  if (!delta && raw !== undefined) return raw
+  if (typeof raw === 'string') return '(' + raw + ') + (' + delta + ')'
+  return round((typeof raw === 'number' ? raw : 0) + delta)
+}
+
+export function mirrorScope(path: Path) {
+  return pointGroup(path).zone ?? ''
+}
+
+export function mirrorAngle(board: Board, path: Path) {
+  return mirrorScope(path) ? globalRotation(board) : 0
+}
+
+export function mirrorAt(config: Config, board: Board, path: Path, target: Vector): PointChange {
+  const zone = mirrorScope(path)
+  const axis = rotation(target, -mirrorAngle(board, path)).x
+  const destination = [...(zone ? zonePath(zone) : ['points']), 'mirror']
+  const previous = board.mirrors.get(zone)
+  const raw = config.getIn(destination)
+  if (raw != null && previous === undefined) throw Error('Edit this mirror axis in the inspector.')
+  if (OrderedMap.isOrderedMap(raw) && previous !== undefined) {
+    const distance = addExpression(raw.get('distance'), (axis - previous) * 2)
+    return { config: write(config, [...destination, 'distance'], distance), path: destination }
+  }
+  const value = typeof raw === 'string' && previous !== undefined ? addExpression(raw, axis - previous) : round(axis)
+  return { config: write(config, destination, value), path: destination }
+}
+
+export function moveZone(config: Config, board: Board, zone: string, delta: Vector, spin: number): Config {
+  const pose = anchorPose(board, zone)
+  if (!pose) throw Error('The current zone anchor could not be resolved.')
+  const destination = [...zonePath(zone), 'anchor']
+  const current = config.getIn(destination)
+  const steps = List.isList(current) ? current : current ? List([current]) : List()
+  const shift = coordinates(rotation(delta, -pose.r))
+  return write(config, destination, steps.push(OrderedMap({ shift, rotate: round(spin), resist: true })))
+}
+
+export function groupTransform(
+  config: Config, board: Board, path: Path, pivot: Vector, delta: Vector, spin: number,
+): PointChange {
+  const group = pointGroup(path)
+  if (group.scope === 'zone' && group.zone)
+    return { config: moveZone(config, board, group.zone, delta, spin), path: group.path }
+  const moved = groupKeys(board, path).reduce((changed, key) => {
+    const relative = rotation({ x: key.x - pivot.x, y: key.y - pivot.y }, spin)
+    return transformKey(changed, key, { x: pivot.x + relative.x + delta.x, y: pivot.y + relative.y + delta.y, r: key.r + spin })
+  }, config)
+  return { config: moved, path: group.path }
+}
+
+function previousZoneNames(config: Config, zone: string) {
+  const zones = entries(config.getIn(['points', 'zones']))
+  return zones.slice(0, Math.max(0, zones.findIndex(([name]) => name === zone))).map(([name]) => name)
+}
+
+export function referenceKeys(config: Config, board: Board, zone: string) {
+  const previous = previousZoneNames(config, zone)
+  return board.keys.filter(key =>
+    previous.includes(key.zone) && (!key.mirrored || board.mirrors.has(key.zone)),
+  )
+}
+
+function enginePose(board: Board, key: Key): Pose {
+  const degrees = (key.mirrored ? -1 : 1) * globalRotation(board)
+  return { ...rotation(key, -degrees), r: key.r - degrees }
+}
+
+export function placeAnchor(config: Config, board: Board, zone: string, target: Vector, key?: Key): PointChange {
+  const anchor = board.anchors.get(zone)
+  if (!anchor) throw Error('The current zone anchor could not be resolved.')
+  const path = [...zonePath(zone), 'anchor']
+  if (!key) {
+    const value = { shift: coordinates(rotation(target, -zoneRotation(board, zone))), rotate: round(anchor.r) }
+    return { config: write(config, path, value), path }
+  }
+  const reference = enginePose(board, key)
+  const shift = coordinates(rotation({ x: anchor.x - reference.x, y: anchor.y - reference.y }, -reference.r))
+  const value = { ref: key.name, shift, rotate: round(anchor.r - reference.r), resist: true }
+  return { config: write(config, path, value), path }
+}
+
+function columnSources(config: Config, zone: string, column: string, field: ColumnField) {
+  const root = zonePath(zone)
+  const columnPath = [...root, 'columns', column]
+  const row = (entries(config.getIn([...root, 'rows']))[0] ?? entries(config.getIn([...columnPath, 'rows']))[0])?.[0] ?? 'default'
+  return [
+    ['points', 'key', field],
+    [...root, 'key', field],
+    [...columnPath, 'key', field],
+    [...root, 'rows', row, field],
+    [...columnPath, 'rows', row, field],
+  ]
+}
+
+export function canSetColumnField(config: Config, path: Path, field: ColumnField) {
+  const { zone, column } = pointGroup(path)
+  if (!zone || !column) return false
+  return field !== 'spread' || column !== (entries(config.getIn([...zonePath(zone), 'columns']))[0]?.[0] ?? 'default')
+}
+
+export function changeColumnField(config: Config, board: Board, path: Path, field: ColumnField, delta: number): PointChange | undefined {
+  const { zone, column } = pointGroup(path)
+  if (!zone || !column || !canSetColumnField(config, path, field)) return
+  const sources = columnSources(config, zone, column, field)
+  const inherited = sources.findLastIndex(source => config.getIn(source) != null)
+  const destination = sources[Math.max(inherited, 2)]
+  const value = inherited >= 0 ? config.getIn(sources[inherited]) : board.units.get('$default_' + field)
+  return { config: write(config, destination, addExpression(value, delta)), path: destination }
+}
+
+export function pointMetadataPath(path: Path) {
+  const group = pointGroup(path)
+  return group.scope === 'key' || group.scope === 'row' ? group.path : [...group.path, 'key']
+}
+
+export function pointMetadata(
+  config: Config, path: Path, field: 'tags' | 'bind', value: string,
+): PointChange {
+  const destination = [...pointMetadataPath(path), field]
+  if (field === 'bind') {
+    const margins = value.trim().split(/[\s,]+/).map(Number)
+    if (!value || ![1, 2, 4].includes(margins.length) || !margins.every(Number.isFinite))
+      throw Error('Enter one, two, or four binding margins, in millimeters.')
+    const binding = margins.length === 1 ? margins[0] : margins
+    return { config: write(config, destination, binding), path: destination }
+  }
+  if (!/^[\p{L}\p{N}_-]+$/u.test(value) || ['__proto__', 'constructor'].includes(value))
+    throw Error('Enter a tag using letters, numbers, underscores, or hyphens.')
+  const current = config.getIn(destination)
+  const tag = [...destination, value]
+  if (List.isList(current) || typeof current === 'string') {
+    const tags = List.isList(current) ? current : List([current])
+    return { config: write(config, destination, tags.includes(value) ? tags : tags.push(value)), path: destination }
+  }
+  return { config: write(config, tag, true), path: destination }
+}
