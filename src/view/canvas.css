@@ -1,0 +1,231 @@
+.board-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #f7f7f4;
+  color: #494843;
+}
+
+.board-canvas[data-grid='true'] {
+  background-image: radial-gradient(circle, #d3d2cc 0.65px, transparent 0.9px);
+  background-position: center;
+  background-size: 16px 16px;
+}
+
+.board-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.board-canvas[data-mode='pan'] .board-drawing,
+.board-canvas[data-mode='pan'] .board-key,
+.board-canvas[data-mode='pan'] .key-rotate,
+.board-canvas[data-mode='pan'] .key-resize {
+  cursor: grab;
+}
+
+.board-canvas[data-drag='pan'] .board-drawing,
+.board-canvas[data-drag='pan'] .board-key {
+  cursor: grabbing;
+}
+
+.board-key {
+  outline: none;
+  cursor: move;
+}
+
+.key-shadow {
+  fill: #59574d;
+  opacity: 0.17;
+}
+
+.key-shell {
+  fill: url(#key-shell-tone);
+  stroke: #a5a194;
+  stroke-width: 0.26;
+}
+
+.key-surface {
+  fill: url(#key-surface-tone);
+  stroke: #e3ded4;
+  stroke-width: 0.2;
+}
+
+.key-legend {
+  fill: #69665d;
+  pointer-events: none;
+  font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 2.6px;
+  letter-spacing: 0.025em;
+}
+
+.board-key:focus-visible .key-shell,
+.board-key[aria-pressed='true'] .key-shell {
+  stroke: #e95222;
+}
+
+.board-key[aria-pressed='true'] .key-surface {
+  fill: #fff1eb;
+  stroke: #efd4c6;
+}
+
+.board-key[aria-pressed='true'] .key-legend {
+  fill: #aa3918;
+}
+
+.key-selection {
+  fill: none;
+  stroke: #e95222;
+  stroke-width: 1.35px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.key-handle {
+  fill: #fffdfa;
+  stroke: #e95222;
+  stroke-width: 1.2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.key-handle-target {
+  fill: transparent;
+}
+
+.key-rotate {
+  cursor: grab;
+}
+
+.key-resize[data-handle='northwest'],
+.key-resize[data-handle='southeast'] {
+  cursor: nwse-resize;
+}
+
+.key-resize[data-handle='northeast'],
+.key-resize[data-handle='southwest'] {
+  cursor: nesw-resize;
+}
+
+.board-outline {
+  fill: #e9522210;
+  stroke: #e95222;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.canvas-tools,
+.canvas-zoom,
+.canvas-layer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border: 1px solid #e7e5df;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 2px 4px #32312808, 0 6px 16px #3231280c;
+}
+
+.canvas-tools {
+  top: 18px;
+  left: 16px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.canvas-tools button,
+.canvas-zoom button {
+  display: grid;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #595750;
+  cursor: pointer;
+}
+
+.canvas-tools button:hover,
+.canvas-zoom button:hover {
+  background: #f3f2ed;
+}
+
+.canvas-tools button[aria-pressed='true'] {
+  background: #fff0e8;
+  color: #c64117;
+}
+
+.canvas-tools button:focus-visible,
+.canvas-zoom button:focus-visible {
+  outline: 2px solid #e95222;
+  outline-offset: -2px;
+}
+
+.canvas-tools svg,
+.canvas-zoom svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+}
+
+.canvas-tool-divider {
+  width: 21px;
+  height: 1px;
+  margin: 2px 0;
+  background: #efede7;
+}
+
+.canvas-layer {
+  top: 18px;
+  right: 16px;
+  gap: 6px;
+  padding-left: 10px;
+}
+
+.canvas-layer select {
+  min-height: 30px;
+  max-width: 170px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+.canvas-zoom {
+  right: 16px;
+  bottom: 16px;
+  gap: 2px;
+}
+
+.canvas-zoom output {
+  min-width: 45px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.canvas-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  color: #69665d;
+  font-size: 13px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
