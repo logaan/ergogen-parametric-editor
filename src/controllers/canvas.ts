@@ -50,6 +50,7 @@ type ViewportState = {
   zoom: number
   mode: 'select' | 'pan'
   grid: boolean
+  gestureScale?: number
   drag?: PanDrag | KeyDrag
   tap?: KeyTap
   lastTap?: LastTap
@@ -62,6 +63,7 @@ const createViewport = Record<ViewportState>({
   zoom: 1,
   mode: 'select',
   grid: true,
+  gestureScale: undefined,
   drag: undefined,
   tap: undefined,
   lastTap: undefined,
@@ -106,6 +108,7 @@ function pointerOrigin(
   if (!scale) return
   const screen = { x: clientX, y: clientY }
   const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse())
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
   return { screen, world: { x: point.x, y: -point.y }, scale }
 }
 
@@ -229,6 +232,36 @@ function zoomViewport(
   })
 }
 
+function wheelPixels(event: WheelEvent, svg: SVGSVGElement): Vector {
+  if (event.deltaMode === 2) {
+    return { x: event.deltaX * svg.clientWidth, y: event.deltaY * svg.clientHeight }
+  }
+  const units = event.deltaMode === 1 ? 16 : 1
+  return { x: event.deltaX * units, y: event.deltaY * units }
+}
+
+function wheelZoomFactor(event: WheelEvent, delta: number) {
+  const pinch = event.ctrlKey && event.deltaMode === 0 && Math.abs(delta) < 80
+  return Math.exp(-delta * (pinch ? 0.01 : 0.0015))
+}
+
+function scrollViewport(viewport: Viewport, pixels: Vector, scale: number) {
+  return viewport.set('offset', {
+    x: viewport.offset.x + pixels.x / scale,
+    y: viewport.offset.y - pixels.y / scale,
+  })
+}
+
+function horizontalScroll(delta: Vector, shift: boolean): Vector {
+  return shift && !delta.x ? { x: delta.y, y: 0 } : delta
+}
+
+type PinchEvent = Event & Readonly<{
+  clientX: number
+  clientY: number
+  scale: number
+}>
+
 function sceneFrame(button: Element): Frame | undefined {
   const scene = button
     .closest('.board-canvas')
@@ -247,6 +280,7 @@ export function canvasHandlers(
   transform: (key: Key, change: GeometryChange) => void,
   pick?: (key: Key, intent?: KeyIntent) => void,
   settings?: SnapGrid,
+  toolDragging = false,
 ) {
   const editable = editableKeys(board.keys)
 
@@ -381,17 +415,57 @@ export function canvasHandlers(
 
   function wheelRef(svg: SVGSVGElement | null) {
     if (!svg) return
+    const drawing = svg
+
     function onWheel(event: WheelEvent) {
       event.preventDefault()
-      if (viewport.drag || !svg) return
-      const position = pointerOrigin(svg, event.clientX, event.clientY)
-      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      if (viewport.drag || toolDragging) return
+      const zooming = event.ctrlKey || event.metaKey
+      const delta = wheelPixels(event, drawing)
+      const position = pointerOrigin(drawing, event.clientX, event.clientY)
+      if (!position) return
+      const pixels = horizontalScroll(delta, event.shiftKey)
+      setViewport((state) => {
+        if (state.gestureScale) return state
+        return zooming
+          ? zoomViewport(state, board, wheelZoomFactor(event, delta.y), position.world)
+          : scrollViewport(state, pixels, position.scale)
+      })
+    }
+
+    function onGestureStart(event: Event) {
+      event.preventDefault()
+      setViewport((state) => state.set('gestureScale', 1))
+    }
+
+    function onGestureChange(event: Event) {
+      event.preventDefault()
+      if (viewport.drag || toolDragging) return
+      const { clientX, clientY, scale } = event as PinchEvent
+      if (!Number.isFinite(scale) || scale <= 0) return
+      const position = pointerOrigin(drawing, clientX, clientY)
       setViewport((state) =>
-        zoomViewport(state, board, Math.exp(-delta * 0.0015), position?.world),
+        zoomViewport(state, board, scale / (state.gestureScale ?? 1), position?.world)
+          .set('gestureScale', scale),
       )
     }
-    svg.addEventListener('wheel', onWheel, { passive: false })
-    return () => svg.removeEventListener('wheel', onWheel)
+
+    function onGestureEnd(event: Event) {
+      event.preventDefault()
+      setViewport((state) => state.set('gestureScale', undefined))
+    }
+
+    const options = { passive: false }
+    drawing.addEventListener('wheel', onWheel, options)
+    drawing.addEventListener('gesturestart', onGestureStart, options)
+    drawing.addEventListener('gesturechange', onGestureChange, options)
+    drawing.addEventListener('gestureend', onGestureEnd, options)
+    return () => {
+      drawing.removeEventListener('wheel', onWheel)
+      drawing.removeEventListener('gesturestart', onGestureStart)
+      drawing.removeEventListener('gesturechange', onGestureChange)
+      drawing.removeEventListener('gestureend', onGestureEnd)
+    }
   }
 
   function onMode(event: MouseEvent<HTMLButtonElement>) {
