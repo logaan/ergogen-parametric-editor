@@ -6,7 +6,7 @@ import { generate, type Result } from '../src/controllers/engine'
 import { print, read, type Board, type Config } from '../src/models/design'
 import { create, startOutline } from '../src/models/objects'
 import { libraryOutlines, stockFootprints } from '../src/models/catalog'
-import { additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
+import { controllerPins, labelAssignedPins, additional, editable, missing, options, polygonVertices, writeProperty } from '../src/models/fields'
 import { footprintDefaults } from '../src/models/pcb'
 import { startingBoard } from './startingBoard'
 import { templates } from '../src/models/templates'
@@ -232,4 +232,12 @@ it('starts named outlines from polygons and references without placeholder recta
   expect(preview.config.getIn([...preview.path, 'name'])).toBe('body')
   expect((await roundtrip(preview.config)).outlines).toHaveLength(2)
   expect(() => startOutline(poly.config, layout, 'body', 'circle')).toThrow()
+})
+
+it('labels only assigned controller pins and preserves existing labels', () => {
+  const config = read('pcbs.main.footprints.mcu: {what: ceoloide/mcu_nice_nano, params: {P7: key1, P8: key2, P8_label: Esc}}')
+  const path = ['pcbs', 'main', 'footprints', 'mcu']
+  expect(controllerPins(config, path)).toContain('P7')
+  const next = labelAssignedPins(config, path)
+  expect(next.getIn([...path, 'params'])).toEqual(OrderedMap({ P7: 'key1', P8: 'key2', P8_label: 'Esc', P7_label: 'P7' }))
 })

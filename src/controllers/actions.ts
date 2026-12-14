@@ -436,7 +436,7 @@ function pcbCommands({ handlers, pcb, keyboard }: Inputs, path: Path, add: Creat
       add(kind, 'pcbs', 'Add ' + label + ' footprint'),
     ),
     ...Object.keys(addedFootprints).map((kind) =>
-      add(kind, 'pcbs', 'Add ' + addedFootprintLabel(kind)),
+      add(kind, 'pcbs', 'Add Ceoloide ' + addedFootprintLabel(kind) + ' footprint'),
     ),
     turn('counterclockwise', '[', 90),
     turn('clockwise', ']', -90),

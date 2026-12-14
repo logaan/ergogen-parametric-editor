@@ -64,14 +64,24 @@ function MetadataForm({ field, handlers }: { field: MetadataField, handlers: Pro
 
 const zoneFields = [
   ['name', 'Zone name', 'Automatic', 'Name this zone'],
-  ['columns', 'Columns', 'column1', 'Column names separated by commas, in layout order'],
-  ['rows', 'Rows', 'row1', 'Row names separated by commas, bottom to top'],
+  ['columns', 'Columns', 'pinky, ring, middle', 'Column names separated by commas, in layout order'],
+  ['rows', 'Rows', 'bottom, home, top', 'Row names separated by commas, bottom to top'],
   ['padding', 'Row padding', 'Inherited', 'Spacing between rows in mm or a unit expression'],
 ]
 
 function ZoneForm({ tool, handlers }: Pick<Props, 'tool' | 'handlers'>) {
+  const layout = tool.zoneFields.get('layout', 'matrix')
+  const count = { single: 1, columns: 2, matrix: 4 }[layout]
   return <form className="points-metadata zone-fields" onSubmit={handlers.onZoneSubmit}>
-    {zoneFields.map(([name, label, placeholder, title]) => (
+    <label>Layout
+      <select name="layout" title="Choose named rows and columns, columns without named rows, or one standalone point"
+        value={layout} onChange={handlers.onZoneField}>
+        <option value="matrix">Matrix</option>
+        <option value="columns">Columns only</option>
+        <option value="single">Single point</option>
+      </select>
+    </label>
+    {zoneFields.slice(0, count).map(([name, label, placeholder, title]) => (
       <label key={name}>{label}
         <input name={name} title={title + ' (Enter to create at origin, Esc to cancel)'}
           placeholder={placeholder} value={tool.zoneFields.get(name, '')} onChange={handlers.onZoneField} />

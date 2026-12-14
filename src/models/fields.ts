@@ -123,6 +123,22 @@ function outlineFields(config: Config, path: Path, resolved?: Config): Fields {
   }
 }
 
+export function controllerPins(config: Config, path: Path) {
+  if (!isFootprintPath(path) || path.length !== 4) return []
+  const type = String(config.getIn([...path, 'what']))
+  const params = (parameters as Record<string, Fields>)[type] ?? {}
+  return Object.keys(params).filter(name => Object.hasOwn(params, name + '_label'))
+}
+
+export function labelAssignedPins(config: Config, path: Path) {
+  const params = [...path, 'params']
+  return controllerPins(config, path).reduce((next, pin) => {
+    const label = [...params, pin + '_label']
+    if (!config.hasIn([...params, pin]) || config.hasIn(label)) return next
+    return write(next, label, pin)
+  }, config)
+}
+
 function pcbFields(config: Config, path: Path): Fields {
   if (path.length === 2) return { template: 'kicad5', references: true, params: {} }
   if (path[2] === 'outlines') return { layer: 'Edge.Cuts' }

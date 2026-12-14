@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent, MouseEvent } from 'react'
 import {
   additional,
   editable,
+  labelAssignedPins,
   listAddition,
   renameNode,
   scalar,
@@ -83,6 +84,9 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     placement: placementHandlers(props, source, setDraft),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
     preprocessing: preprocessingHandlers(source, board, setDraft, fail),
+    labelPins() {
+      setDraft(labelAssignedPins(source, path))
+    },
     mirrorReference(event: ChangeEvent<HTMLSelectElement>) {
       edit([...path, 'mirror'], { ref: event.currentTarget.value, distance: 20 })
     },

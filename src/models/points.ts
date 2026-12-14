@@ -123,6 +123,15 @@ function namedMembers(input: string, fallback: string, padding?: string) {
   return OrderedMap(names.map(name => [name, value] as const))
 }
 
+function zoneMembers(fields: OrderedMap<string, string>) {
+  const layout = fields.get('layout')
+  if (layout === 'single') return {}
+  const columns = namedMembers(fields.get('columns', ''), 'column1')
+  if (layout === 'columns') return { columns }
+  const rows = namedMembers(fields.get('rows', ''), 'row1', fields.get('padding', '').trim())
+  return { columns, rows }
+}
+
 export function createPointZone(
   config: Config, board: Board, position: Vector | undefined, individual: boolean,
   fields = OrderedMap<string, string>(),
@@ -132,11 +141,7 @@ export function createPointZone(
   const path = zonePath(validName(name))
   if (config.hasIn(path)) throw Error('A zone with this name already exists.')
   const anchor = position ? { anchor: { shift: coordinates(rotation(position, -globalRotation(board))) } } : {}
-  const value = individual ? anchor : {
-    ...anchor,
-    columns: namedMembers(fields.get('columns', ''), 'column1'),
-    rows: namedMembers(fields.get('rows', ''), 'row1', fields.get('padding', '').trim()),
-  }
+  const value = individual ? anchor : { ...anchor, ...zoneMembers(fields) }
   return { config: write(config, path, value), path }
 }
 

@@ -29,7 +29,8 @@ main:has(> .points-tool-details) {
   font-size: 12px;
 }
 
-.points-metadata input {
+.points-metadata input,
+.zone-fields select {
   flex: 0 1 135px;
   min-width: 70px;
   padding: 5px 7px;
@@ -173,8 +174,8 @@ main:has(> .points-tool-details) {
   flex: 1 1 95px;
   min-width: 0;
 }
-.zone-fields label:nth-child(2),
-.zone-fields label:nth-child(3) {
+.zone-fields label:nth-child(3),
+.zone-fields label:nth-child(4) {
   flex: 2 1 160px;
 }
 .zone-fields input {

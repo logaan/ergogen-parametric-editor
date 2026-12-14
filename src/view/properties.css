@@ -431,3 +431,12 @@
   margin-bottom: 4px;
   font-size: 11px;
 }
+
+.pin-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin-block: 4px;
+  font-size: 11px;
+}

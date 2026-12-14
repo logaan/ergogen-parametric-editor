@@ -75,6 +75,15 @@ describe('stock points edits', () => {
     expect(() => createPointZone(config, board, undefined, false, fields.set('rows', 'a,a'))).toThrow(/distinct/)
   })
 
+  it('supports implicit rows and single-point zones without materializing defaults', async () => {
+    const config = read('points.zones: {}')
+    const board = await build(source)
+    const fields = OrderedMap({ name: 'thumb', columns: 'near, far', layout: 'columns' })
+    const thumb = createPointZone(config, board, undefined, false, fields)
+    const point = createPointZone(thumb.config, board, undefined, false, fields.merge({ name: 'mcu', layout: 'single' }))
+    expect((await build(point.config)).keys.map(key => key.name).toArray()).toEqual(['thumb_near', 'thumb_far', 'mcu'])
+  })
+
   it('replaces implicit defaults with the first named column and row', async () => {
     const config = read('points.zones.base: {}')
     const column = createColumn(config, zonePath)!

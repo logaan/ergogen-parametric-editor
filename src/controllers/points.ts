@@ -152,7 +152,7 @@ export function pointsHandlers(props: ToolProps) {
 
   return {
     onAction, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMetadata,
-    onZoneField(event: ChangeEvent<HTMLInputElement>) {
+    onZoneField(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
       const { name, value } = event.currentTarget
       setTool(tool.merge({ zoneFields: tool.zoneFields.set(name, value), error: '' }))
     },

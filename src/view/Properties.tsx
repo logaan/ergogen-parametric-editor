@@ -2,7 +2,7 @@ import { List, OrderedMap } from 'immutable'
 import { Copy, ArrowDown, ArrowUp, Plus, Trash2, X, Check } from 'lucide-react'
 import type { ToolProps } from '../controllers/tools'
 import type { PropertyHandlers } from '../controllers/properties'
-import { conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
+import { controllerPins, conversions, editable, isSvgPathText, missing, options, polygonVertices } from '../models/fields'
 import { columnRows, layoutOrigin } from '../models/points'
 import { items } from '../models/objects'
 import { definitionRoots, isDirective } from '../models/preprocess'
@@ -558,6 +558,35 @@ function PointContents(props: Props) {
   )
 }
 
+function PinAssignments({ config, handlers, path }: Props) {
+  const pins = controllerPins(config, path)
+  if (!pins.length) return null
+  return (
+    <details className="branch">
+      <summary title="Assign controller pin nets and silkscreen labels"><b>Pin assignments</b></summary>
+      <button type="button" title="Use pin names for assigned nets without an explicit label" onClick={handlers.labelPins}>
+        Label assigned pins
+      </button>
+      <div className="pin-row"><span>Pin</span><span>Net</span><span>Label</span></div>
+      {pins.map(pin => (
+        <div className="pin-row" key={pin}>
+          <span>{pin}</span>
+          {['', '_label'].map(suffix => {
+            const field = [...path, 'params', pin + suffix]
+            const label = pin + (suffix ? ' label' : ' net')
+            return (
+              <input key={suffix} aria-label={label} title={`Set ${label} or clear to inherit`}
+                data-path={encode(field)} list={suffix ? undefined : 'references'}
+                value={String(config.getIn(field) ?? '')} placeholder={suffix ? 'Default' : pin}
+                onChange={handlers.layoutValue} />
+            )
+          })}
+        </div>
+      ))}
+    </details>
+  )
+}
+
 function Contents(props: Props) {
   const { path, handlers, config } = props
   if (path[0] === 'keyboard') return <KeyboardConfiguration {...props} />
@@ -591,7 +620,7 @@ function Contents(props: Props) {
         <Preprocessing {...props} field={path} handlers={handlers.preprocessing} />
       </>
     )
-  return <Fields {...props} field={path} />
+  return <><PinAssignments {...props} /><Fields {...props} field={path} /></>
 }
 
 const geometryFields = new Set([
