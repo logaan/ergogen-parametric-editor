@@ -95,7 +95,7 @@ function Arguments({ config, field, handlers }: Props) {
             <label key={index}>
               <code>{name}</code>
               <input value={String(args.get(index) ?? '')} data-path={encode(field)} data-index={index}
-                title={`Argument for ${name} (Mod+Enter to apply changes)`} onChange={handlers.argument} />
+                title={`Argument for ${name}`} onChange={handlers.argument} />
             </label>
           ))}
         </div>

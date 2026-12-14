@@ -229,6 +229,17 @@ function cleared(state: Editor, doc: Document) {
   })
 }
 
+export function scheduleRender(state: Editor, update: Update, bundle?: Bundle) {
+  const { pending, tool } = state
+  if (!pending || !tool.edits || pending.opened) return renderBoard(pending, update, bundle)
+  let stop: (() => void) | undefined
+  const timer = setTimeout(() => { stop = renderBoard(pending, update, bundle) }, 200)
+  return () => {
+    clearTimeout(timer)
+    stop?.()
+  }
+}
+
 export function renderBoard(doc: Document | null, update: Update, bundle?: Bundle) {
   if (!doc) return
   const fail = (error: string) =>
@@ -306,6 +317,10 @@ function travel(state: Editor, direction: 'past' | 'future') {
       draft: null,
       pending: null,
     })
+}
+
+export function canUndo(state: Editor) {
+  return !!state.past.size || !!state.tool.edits
 }
 
 export function savedToDisk(state: Editor) {
@@ -522,15 +537,15 @@ export function editorHandlers(
       tool: prev.tool.merge({ error: '', drag: undefined }),
     }))
   }
-  function commit(config: Config, next: Path) {
+  function commit(config: Config, next: Path, fields = false) {
     try {
       const targets = tool.path.length ? tool.selection : layerSelection(current.board, tool.selection, tool.focus)
-      const updated = config === tool.edits
+      const updated = fields
         ? applyFields(current.config, config, next, targets)
         : config
       change(updated, next, focused(targets, next))
     } catch (error) {
-      setTool(tool.set('error', error instanceof Error ? error.message : String(error)))
+      patch({ pending: null, tool: tool.set('error', error instanceof Error ? error.message : String(error)) })
     }
   }
   function move(delta: Vector) {
@@ -547,8 +562,8 @@ export function editorHandlers(
     tool,
     setTool,
     choose: (next) => accept(() => choose(next)),
-    commit(config, next) {
-      if (config === tool.edits) commit(config, next)
+    commit(config, next, kind) {
+      if (kind === 'fields') commit(config, next, true)
       else accept(() => commit(config, next))
     },
   }
@@ -638,6 +653,7 @@ export function editorHandlers(
       if (file) await readInput(() => importUpload(file))
     },
     undo() {
+      if (tool.edits) return patch({ pending: null, tool: tool.merge({ edits: null, error: '' }), error: '' })
       if (state.past.size) accept(() => update((prev) => travel(prev, 'past')))
     },
     redo() {

@@ -112,7 +112,7 @@ function DetailContent({
     if (edits)
       return (
         <p className="details-empty">
-          Apply or reset your field edits before editing YAML.
+          Finish or undo the property edit before editing YAML.
         </p>
       )
     return (
@@ -153,7 +153,7 @@ function GeometryContent({
   if (properties.tool.edits)
     return (
       <p className="details-empty">
-        Apply or reset your edits in Properties before editing point geometry.
+        Finish or undo the property edit before editing point geometry.
       </p>
     )
   return <PointGeometry {...inspector} />

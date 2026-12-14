@@ -82,7 +82,7 @@ function Scalar({ config, field, handlers, board }: FieldProps) {
   const attrs = {
     'aria-label': field.join('.'),
     'data-path': encode(field),
-    title: `Edit ${field.join('.')} (Mod+Enter to apply changes)`,
+    title: `Edit ${field.join('.')}`,
   }
   if (isSvgPathText(field))
     return (
@@ -458,6 +458,7 @@ export function Properties(
 ) {
   const { board, path, config, tool, error, busy, geometry } = props
   const source = editable(tool.edits ?? config, path, board.resolved)
+  const message = tool.error || error
   const keyboard = path[0] === 'keyboard'
   const values = { ...props, config: source, appliedConfig: config }
   return (
@@ -472,41 +473,7 @@ export function Properties(
           ))}
         </datalist>
       </div>
-      <PropertyActions
-        error={tool.error || error}
-        dirty={!!tool.edits}
-        handlers={props.handlers}
-      />
-    </div>
-  )
-}
-
-function PropertyActions({
-  error,
-  dirty,
-  handlers,
-}: {
-  error: string
-  dirty: boolean
-  handlers: PropertyHandlers
-}) {
-  return (
-    <div className="apply-properties">
-      {error && <p role="alert">{error}</p>}
-      <button
-        disabled={!dirty && !error}
-        title="Reset unapplied property changes"
-        onClick={handlers.reset}
-      >
-        Reset
-      </button>
-      <button
-        disabled={!dirty}
-        title="Apply changes (Mod+Enter)"
-        onClick={handlers.apply}
-      >
-        Apply changes
-      </button>
+      {message && <p className="property-error" role="alert">{message}</p>}
     </div>
   )
 }

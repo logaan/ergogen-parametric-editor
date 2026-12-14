@@ -30,6 +30,6 @@ export type ToolProps = {
   path: Path
   tool: Tool
   setTool: (tool: Tool) => void
-  commit: (config: Config, path: Path) => void
+  commit: (config: Config, path: Path, kind?: 'fields') => void
   choose: (path: Path) => void
 }

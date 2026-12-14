@@ -211,7 +211,7 @@ it('keeps the Keyboard root selected through property edits, undo and redo', asy
   app.handlers.selectLayers(List([root]))
   const config = read('points.zones.original: {}\nmeta.name: Test\nunits.pitch: 19')
   app.handlers.tools.setTool(app.state.tool.set('edits', config))
-  app.handlers.tools.commit(config, root)
+  app.handlers.tools.commit(config, root, 'fields')
   render(app, await generate(config.toJS()))
   expect(app.state.current.config).toEqual(config)
   expect(app.state.tool.selection.toArray()).toEqual([root])

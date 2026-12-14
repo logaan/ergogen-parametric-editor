@@ -15,9 +15,10 @@ import { useState, useEffect, useLayoutEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import './studio.css'
 import {
+  canUndo,
   editorHandlers,
   inspection,
-  renderBoard,
+  scheduleRender,
   savedToDisk,
   type Editor,
 } from './controllers/editor'
@@ -90,10 +91,12 @@ function editorDisplay(state: Editor, confirming: boolean) {
   const inspected = inspection(state)
   const pending = Boolean(state.pending)
   const busy = pending || confirming
+  const detailsBusy = confirming || (pending && !state.tool.edits)
   const dirty = inspected.draft !== inspected.source || !!state.tool.edits
   return {
     ...inspected,
     yamlDirty: inspected.draft !== inspected.source,
+    detailsBusy,
     showCrumbs: !area || area === 'points',
     canvasSelection: area ? undefined : inspected.selected,
     pending,
@@ -266,6 +269,7 @@ function App() {
     bundleExtension,
     saved,
     canvasSelection,
+    detailsBusy,
     showCrumbs,
     yamlDirty,
   } = editorDisplay(state, !!session.proceed)
@@ -294,7 +298,7 @@ function App() {
     )
   }, [id])
   useEffect(() => setCommands(initialCommands), [screen])
-  useEffect(() => renderBoard(state.pending, update, bundle), [state.pending, bundle])
+  useEffect(() => scheduleRender(state, update, bundle), [state.pending, bundle])
   const handlers = editorHandlers(
     state,
     update,
@@ -531,7 +535,7 @@ function App() {
           toggleDetails={panels.toggle}
           tools={toolbarTools(display.comparing, display.root, workspace)}
           handlers={handlers}
-          undo={!!state.past.size}
+          undo={canUndo(state)}
           redo={!!state.future.size}
           pending={pending}
         />
@@ -596,12 +600,12 @@ function App() {
             ...active,
             handlers: workspace.properties,
             placementPreview: matches,
-            busy,
+            busy: detailsBusy,
             error: state.error,
           }}
           inspector={{
             center,
-            busy,
+            busy: detailsBusy,
             selected: canvasSelection,
             draft,
             error: state.error,

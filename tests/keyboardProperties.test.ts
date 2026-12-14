@@ -32,6 +32,7 @@ it('shows Meta and Units in a single keyboard properties panel', () => {
       busy: false,
     }),
   )
+  expect(markup).not.toMatch(/Apply changes|Reset|Mod\+Enter/)
   expect(markup).toContain('id="keyboard-meta"')
   expect(markup).toContain('id="keyboard-units"')
   expect(markup).toContain('aria-label="units.pitch"')
@@ -50,10 +51,11 @@ it('applies changes to the original Meta and Units sections together', () => {
     currentTarget: { dataset: { path: '["units","pitch"]' } },
   } as unknown as Parameters<ReturnType<typeof handlers>['remove']>[0]
   handlers().remove(removeUnit)
-  handlers().apply()
+  expect(props.commit).toHaveBeenCalledTimes(2)
 
   expect(props.commit).toHaveBeenCalledWith(
     read('units: {}\nmeta: {name: Keyboard}'),
     ['keyboard'],
+    'fields',
   )
 })

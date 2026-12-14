@@ -64,6 +64,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
   }
   function setDraft(next: typeof source) {
     setTool(tool.merge({ edits: next, anchorPick: null, error: '' }))
+    commit(next, path, 'fields')
   }
   function edit(field: Path, value: unknown) {
     try {
@@ -76,7 +77,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
     applyChange(() => create(config, board, path, kind))
   }
   return {
-    placement: placementHandlers(props, source),
+    placement: placementHandlers(props, source, setDraft),
     anchors: anchorHandlers(props, source, edit, setDraft, preparePick),
     preprocessing: preprocessingHandlers(source, board, setDraft, fail),
     selectObject(event: Click) {
@@ -121,7 +122,7 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
         edit([...field, group.size], listAddition(source, field, board))
     },
     remove(event: Click) {
-      setTool(tool.merge({ edits: source.deleteIn(target(event)), error: '' }))
+      setDraft(source.deleteIn(target(event)))
     },
     custom(event: FormEvent<HTMLFormElement>) {
       const values = data(event)
@@ -166,12 +167,6 @@ export function propertiesHandlers(props: ToolProps, preparePick?: () => void) {
           ? parent
           : parent.length >= group ? path.slice(0, group) : fallback,
       }))
-    },
-    apply() {
-      if (tool.edits) commit(tool.edits, path)
-    },
-    reset() {
-      setTool(tool.merge({ edits: null, anchorPick: null, error: '' }))
     },
   }
 }

@@ -78,7 +78,6 @@ describe('Layers selection', () => {
     props().addField({
       currentTarget: { dataset: { path: JSON.stringify(layer) }, value: 'height' },
     } as unknown as Parameters<ReturnType<typeof props>['addField']>[0])
-    props().apply()
     expect(app.state.pending?.config).toEqual(write(base, [...layer, 'height'], 18))
     expect(app.state.pending?.next?.path).toEqual(layer)
 
@@ -201,7 +200,7 @@ describe('Layers selection', () => {
     app.select(home, pcb)
     const edits = write(base, [...pcb, 'params'], { references: false })
     app.handlers.tools.setTool(app.state.tool.set('edits', edits))
-    app.handlers.tools.commit(edits, pcb)
+    app.handlers.tools.commit(edits, pcb, 'fields')
     expect(app.state.tool.error).toMatch(/matching properties/)
     expect(app.state.tool.edits).toBe(edits)
     expect(app.state.pending).toBeNull()

@@ -1,3 +1,4 @@
+import { canUndo } from './editor'
 import { drawingOutline } from '../models/outlinePath'
 import { visibleHits } from '../models/visibility'
 import { List, Set } from 'immutable'
@@ -515,7 +516,6 @@ function generalActions({
   layersVisible,
   toggleDetails,
   detailsVisible,
-  activePath,
   handlers,
   state,
   canvas,
@@ -551,17 +551,14 @@ function generalActions({
     help('search', 'Find an action', '/', pages.search),
     help('help', 'Keyboard shortcuts', '?', pages.help),
     ...fileActions({ pages, state, handlers, dirty }),
-    edit('undo', 'Undo', 'Mod+Z', handlers.undo, !state.past.size),
+    edit('undo', 'Undo', 'Mod+Z', handlers.undo, !canUndo(state)),
     edit('redo', 'Redo', 'Mod+Shift+Z', handlers.redo, !state.future.size),
     edit(
       'apply',
-      'Apply changes',
+      'Apply YAML changes',
       'Mod+Enter',
-      () =>
-        tool.edits
-          ? handlers.tools.commit(tool.edits, activePath ?? tool.path)
-          : handlers.apply(),
-      !dirty,
+      handlers.apply,
+      !dirty || !!tool.edits,
     ),
     edit(
       'cancel',

@@ -10,13 +10,11 @@ type Click = MouseEvent<HTMLButtonElement>
 type Input = ChangeEvent<HTMLInputElement | HTMLSelectElement>
 
 export function placementHandlers(
-  { board, tool, setTool }: ToolProps,
+  { board }: ToolProps,
   config: Config,
+  update: (next: Config) => void,
 ) {
   const first = board.keys.first()?.name ?? ''
-  function update(next: Config) {
-    setTool(tool.merge({ edits: next, error: '', anchorPick: null }))
-  }
   function edit(path: Path, value: unknown) {
     update(write(config, path, value))
   }

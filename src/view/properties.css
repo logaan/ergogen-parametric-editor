@@ -59,7 +59,7 @@
   font-size: 12px;
 }
 .property-scroll,
-.apply-properties {
+.property-error {
   padding: 14px 16px;
 }
 .property-scroll {
@@ -198,15 +198,7 @@
   color: #72716a;
   font-size: 11px;
 }
-.apply-properties {
-  border-top: 1px solid #e0ded8;
-  text-align: right;
-}
-.apply-properties button:last-child:enabled {
-  color: white;
-  background: #d44818;
-}
-.apply-properties p {
+.property-error {
   color: #993719;
   text-align: left;
   max-height: 90px;
