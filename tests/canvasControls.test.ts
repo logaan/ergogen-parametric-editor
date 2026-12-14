@@ -1,5 +1,5 @@
 import { List, Set } from 'immutable'
-import { createElement } from 'react'
+import { createElement, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { canvasHandlers, initialViewport } from '../src/controllers/canvas'
@@ -7,6 +7,7 @@ import { initialEditor, editorHandlers } from '../src/controllers/editor'
 import { gridHandlers } from '../src/controllers/grid'
 import { initialGrid } from '../src/models/grid'
 import { keyPath, type Board, type Key } from '../src/models/design'
+import { keyboardId } from '../src/models/layerTree'
 import { shapeHandlers } from '../src/controllers/shapes'
 import { pcbHandlers } from '../src/controllers/pcb'
 import { Scene } from '../src/view/Scene'
@@ -20,6 +21,7 @@ function renderCanvas(
   orderedKeys?: List<Key>,
   selected?: Key,
   companions?: List<Companion>,
+  layers: Pick<Partial<ComponentProps<typeof Canvas>>, 'faded' | 'outlined' | 'hidden' | 'visibility'> = {},
 ) {
   const grid = initialGrid.set('expanded', expanded)
   const viewport = initialViewport.set('flipped', flipped)
@@ -54,6 +56,7 @@ function renderCanvas(
       viewport,
       toolActive,
       handlers: { ...handlers, onMode: vi.fn() },
+      ...layers,
     }),
   )
 }
@@ -61,13 +64,52 @@ function renderCanvas(
 it('groups selection, grid settings and zoom in that order', () => {
   const markup = renderCanvas(false)
   expect(markup).toMatch(
-    /Select and move objects.*Pan canvas.*Flip board.*canvas-tool-divider.*Grid settings.*canvas-tool-divider.*Fit board.*Zoom out.*Zoom in/,
+    /Select and move objects.*Pan canvas.*canvas-tool-divider.*Selection visibility.*Flip board.*canvas-tool-divider.*Grid settings.*canvas-tool-divider.*Fit board.*Zoom out.*Zoom in/,
   )
   expect(markup).not.toContain('Show grid')
   expect(markup).not.toContain('Snap to grid')
   expect(renderCanvas(true)).toMatch(
     /id="canvas-grid-settings".*Show grid.*Snap to grid/,
   )
+})
+
+it('describes the visibility shortcut and reflects all four layer states', () => {
+  expect(renderCanvas(false)).toMatch(/aria-label="Selection visibility"[^>]*disabled=""/)
+  const states = ['visible', 'transparent', 'outline', 'hidden'] as const
+  for (const state of states) {
+    const expanded = state === 'outline'
+    const markup = renderCanvas(false, false, false, undefined, undefined, undefined, undefined, {
+      visibility: { state, expanded, toggle: vi.fn(), choose: vi.fn() },
+    })
+    expect(markup).toContain(`title="Selection visibility (Shift+T) · Double-click to ${state === 'hidden' ? 'show' : 'hide'}"`)
+    expect(markup).toContain(`aria-keyshortcuts="Shift+T" aria-expanded="${expanded}"`)
+    expect(markup).toContain(`data-selection-visibility="${state}"`)
+    expect(markup.includes('id="canvas-visibility-drawer"')).toBe(expanded)
+  }
+})
+
+it('shows all fit and zoom aliases and uses 20 percentage-point zoom steps', () => {
+  const markup = renderCanvas(false)
+  expect(markup).toContain('title="Fit board (Mod+0 or F)" aria-keyshortcuts="Control+0 Meta+0 F"')
+  expect(markup).toMatch(/title="Zoom out \(Mod\+- or Mod\+_ or -\)[^"]*"[^>]*data-factor="-0.2"/)
+  expect(markup).toMatch(/title="Zoom in \(Mod\+\+ or Mod\+= or \+ or =\)[^"]*"[^>]*data-factor="0.2"/)
+})
+
+it('fades point geometry independently from selection and preserves the geometry of hidden keyboards', () => {
+  const key: Key = {
+    name: 'home', zone: 'matrix', column: 'inner', row: 'home', mirrored: false,
+    x: 3, y: 4, r: 0, width: 18, height: 18,
+  }
+  const board = { ...initialEditor.current.board, keys: List([key]) }
+  const faded = Set([JSON.stringify(keyPath(key))])
+  const point = renderCanvas(false, false, false, board, undefined, undefined, undefined, { faded })
+  expect(point).toMatch(/opacity="0.5"><g class="board-key" data-key="home"[^>]*aria-pressed="false"/)
+  const transparent = renderCanvas(false, false, false, board, undefined, undefined, undefined, { faded: faded.add(keyboardId) })
+  expect(transparent).toMatch(/data-active-board="true" data-board-visibility="transparent" data-board-faded="true".*opacity="1"><g class="board-key" data-key="home"/)
+  const outline = renderCanvas(false, false, false, board, undefined, undefined, undefined, { faded: Set([keyboardId]), outlined: faded })
+  expect(outline).toMatch(/data-active-board="true" data-board-visibility="transparent" data-board-faded="false".*opacity="1"><g class="board-key" data-key="home"[^>]*data-point-visibility="outline"/)
+  const hidden = renderCanvas(false, false, false, board, undefined, undefined, undefined, { hidden: Set([keyboardId]) })
+  expect(hidden).toMatch(/data-active-board="true" data-board-visibility="hidden".*class="board-key" data-key="home"/)
 })
 
 it('translates companion geometry within the canvas bounds and keeps its keys inert', () => {
@@ -91,7 +133,7 @@ it('translates companion geometry within the canvas bounds and keeps its keys in
   expect(companionMarkup).not.toContain('data-handle')
   expect(markup).toMatch(/data-board-id="active" data-active-board="true" transform="translate\(80,11\) rotate\(-15\)".*data-board-content="active"/)
   expect(markup).toContain('<g class="overlay" transform="translate(80,11) rotate(-15)"></g><g data-keyboard-overlay="true"></g>')
-  expect(markup).toContain('Fit all boards (F)')
+  expect(markup).toContain('Fit all boards (Mod+0 or F)')
 })
 
 it('shows which side of the board is visible and layers the keys accordingly', () => {

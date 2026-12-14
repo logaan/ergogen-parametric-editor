@@ -7,7 +7,7 @@ import {
   Rotate3D,
   Settings2,
 } from 'lucide-react'
-import { flipShortcut } from '../controllers/actions'
+import { flipShortcut, transparencyShortcut } from '../controllers/actions'
 import type { CanvasHandlers, Viewport } from '../controllers/canvas'
 import type { gridHandlers } from '../controllers/grid'
 import { editableKeys, type Board, type Key } from '../models/design'
@@ -27,11 +27,14 @@ import { relatedChange, selectedKeys } from '../models/selection'
 import { rotate } from '../models/shapes'
 import { List, type Set } from 'immutable'
 import type { Path } from '../models/tree'
-import { keyHidden } from '../models/visibility'
+import { keyHidden, type Visibility } from '../models/visibility'
+import { keyboardId } from '../models/layerTree'
 import { GridControls } from './GridControls'
+import { VisibilityDrawer, visibilityIcon } from './VisibilityDrawer'
 import './canvas.css'
 
 type BoardPose = Vector & Readonly<{ r?: number }>
+type PointVisibility = 'outline' | 'transparent'
 
 export type Companion = Readonly<{
   id: string
@@ -39,6 +42,8 @@ export type Companion = Readonly<{
   board: Board
   orderedKeys: List<Key>
   hidden: Set<string>
+  faded?: Set<string>
+  outlined?: Set<string>
   scene: React.ReactNode
   offset: BoardPose
   frame?: Frame
@@ -58,6 +63,14 @@ type Props = Readonly<{
   toolActive?: boolean
   children?: React.ReactNode
   hidden: Set<string>
+  faded?: Set<string>
+  outlined?: Set<string>
+  visibility?: Readonly<{
+    state: Visibility
+    expanded: boolean
+    toggle: React.MouseEventHandler<HTMLButtonElement>
+    choose: React.MouseEventHandler<HTMLButtonElement>
+  }>
   board: Board
   activeBoardId?: string
   pose?: BoardPose
@@ -135,7 +148,8 @@ function BoardPoint({
   value,
   selected,
   displayOnly,
-}: Readonly<{ value: Key; selected: boolean; displayOnly: boolean }>) {
+  visibility,
+}: Readonly<{ value: Key; selected: boolean; displayOnly: boolean; visibility?: PointVisibility }>) {
   const { name, x, y, r, helper } = value
   const label = helper ? `Helper point ${name}` : name
   const instructions = ' · Select (Enter or Space) · Move (arrows, Shift for larger steps)'
@@ -149,6 +163,7 @@ function BoardPoint({
       data-helper-point={helper || undefined}
       transform={`translate(${x},${-y}) rotate(${-r})`}
       data-display-only={displayOnly || undefined}
+      data-point-visibility={visibility}
       {...accessibility}
     >
       <title>{displayOnly ? label : label + instructions}</title>
@@ -211,96 +226,127 @@ function Keycap({ value }: Readonly<{ value: Key }>) {
   )
 }
 
+function SelectionVisibility({ visibility }: Pick<Props, 'visibility'>) {
+  const state = visibility?.state ?? 'visible'
+  const tooltip = visibility
+    ? `Selection visibility (${transparencyShortcut}) · Double-click to ${state === 'hidden' ? 'show' : 'hide'}`
+    : 'Select a layer to change visibility'
+  return (
+    <button
+      type="button"
+      aria-label="Selection visibility"
+      aria-description={visibility && `Selection is ${state}`}
+      title={tooltip}
+      aria-keyshortcuts={visibility && transparencyShortcut}
+      aria-expanded={visibility?.expanded}
+      aria-controls={visibility?.expanded ? 'canvas-visibility-drawer' : undefined}
+      data-selection-visibility={visibility?.state}
+      disabled={!visibility}
+      onClick={visibility?.toggle}
+    >
+      {visibilityIcon(state)}
+    </button>
+  )
+}
+
 function CanvasTools({
   viewport,
   handlers,
   grid,
   gridControls,
   toolActive,
+  visibility,
   shared,
-}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls' | 'toolActive'> & { shared: boolean }) {
+}: Pick<Props, 'viewport' | 'handlers' | 'grid' | 'gridControls' | 'toolActive' | 'visibility'> & { shared: boolean }) {
   const fit = shared ? 'Fit all boards' : 'Fit board'
   return (
-    <div className="canvas-tools" role="group" aria-label="Canvas controls">
-      <button
-        type="button"
-        aria-label="Select and move objects"
-        title="Select and move objects (V)"
-        aria-keyshortcuts="V"
-        aria-pressed={viewport.mode === 'select' && !toolActive}
-        data-mode="select"
-        onClick={handlers.onMode}
-      >
-        <MousePointer2 />
-      </button>
-      <button
-        type="button"
-        aria-label="Pan canvas"
-        title="Pan canvas (H) · Scroll in either direction or Shift+wheel to pan horizontally"
-        aria-keyshortcuts="H"
-        aria-pressed={viewport.mode === 'pan'}
-        data-mode="pan"
-        onClick={handlers.onMode}
-      >
-        <Hand />
-      </button>
-      <button
-        type="button"
-        className="canvas-flip"
-        aria-label="Flip board"
-        title={`View ${viewport.flipped ? 'front' : 'back'} of board (${flipShortcut})`}
-        aria-keyshortcuts={flipShortcut}
-        aria-pressed={viewport.flipped}
-        onClick={handlers.onFlip}
-      >
-        <Rotate3D />
-        {viewport.flipped && <span>Back</span>}
-      </button>
-      <span className="canvas-tool-divider" aria-hidden="true" />
-      <button
-        type="button"
-        aria-label="Grid settings"
-        title="Grid settings"
-        aria-expanded={grid.expanded}
-        aria-controls={grid.expanded ? 'canvas-grid-settings' : undefined}
-        onClick={gridControls.toggleControls}
-      >
-        <Settings2 />
-      </button>
-      <span className="canvas-tool-divider" aria-hidden="true" />
-      <button
-        type="button"
-        aria-label={fit}
-        title={`${fit} (F)`}
-        aria-keyshortcuts="F"
-        onClick={handlers.onFit}
-      >
-        <Focus />
-      </button>
-      <button
-        type="button"
-        aria-label="Zoom out"
-        title="Zoom out (-) · Pinch in or Ctrl/⌘+wheel down"
-        aria-keyshortcuts="-"
-        data-factor={1 / 1.2}
-        onClick={handlers.onZoom}
-      >
-        <Minus />
-      </button>
-      <output aria-label="Zoom level">
-        {Math.round(viewport.zoom * 100)}%
-      </output>
-      <button
-        type="button"
-        aria-label="Zoom in"
-        title="Zoom in (+) · Pinch out or Ctrl/⌘+wheel up"
-        aria-keyshortcuts="+"
-        data-factor={1.2}
-        onClick={handlers.onZoom}
-      >
-        <Plus />
-      </button>
-    </div>
+    <>
+      {visibility?.expanded && (
+        <VisibilityDrawer state={visibility.state} onChoose={visibility.choose} />
+      )}
+      <div className="canvas-tools" role="group" aria-label="Canvas controls">
+        <button
+          type="button"
+          aria-label="Select and move objects"
+          title="Select and move objects (V)"
+          aria-keyshortcuts="V"
+          aria-pressed={viewport.mode === 'select' && !toolActive}
+          data-mode="select"
+          onClick={handlers.onMode}
+        >
+          <MousePointer2 />
+        </button>
+        <button
+          type="button"
+          aria-label="Pan canvas"
+          title="Pan canvas (H) · Scroll in either direction or Shift+wheel to pan horizontally"
+          aria-keyshortcuts="H"
+          aria-pressed={viewport.mode === 'pan'}
+          data-mode="pan"
+          onClick={handlers.onMode}
+        >
+          <Hand />
+        </button>
+        <span className="canvas-tool-divider" aria-hidden="true" />
+        <SelectionVisibility visibility={visibility} />
+        <button
+          type="button"
+          className="canvas-flip"
+          aria-label="Flip board"
+          title={`View ${viewport.flipped ? 'front' : 'back'} of board (${flipShortcut})`}
+          aria-keyshortcuts={flipShortcut}
+          aria-pressed={viewport.flipped}
+          onClick={handlers.onFlip}
+        >
+          <Rotate3D />
+          {viewport.flipped && <span>Back</span>}
+        </button>
+        <span className="canvas-tool-divider" aria-hidden="true" />
+        <button
+          type="button"
+          aria-label="Grid settings"
+          title="Grid settings"
+          aria-expanded={grid.expanded}
+          aria-controls={grid.expanded ? 'canvas-grid-settings' : undefined}
+          onClick={gridControls.toggleControls}
+        >
+          <Settings2 />
+        </button>
+        <span className="canvas-tool-divider" aria-hidden="true" />
+        <button
+          type="button"
+          aria-label={fit}
+          title={`${fit} (Mod+0 or F)`}
+          aria-keyshortcuts="Control+0 Meta+0 F"
+          onClick={handlers.onFit}
+        >
+          <Focus />
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom out"
+          title="Zoom out (Mod+- or Mod+_ or -) · Pinch in or Ctrl/⌘+wheel down"
+          aria-keyshortcuts="Control+- Meta+- Control+Shift+- Meta+Shift+- -"
+          data-factor={-0.2}
+          onClick={handlers.onZoom}
+        >
+          <Minus />
+        </button>
+        <output aria-label="Zoom level">
+          {Math.round(viewport.zoom * 100)}%
+        </output>
+        <button
+          type="button"
+          aria-label="Zoom in"
+          title="Zoom in (Mod++ or Mod+= or + or =) · Pinch out or Ctrl/⌘+wheel up"
+          aria-keyshortcuts="Control+Plus Meta+Plus Control+Shift+= Meta+Shift+= Control+= Meta+= Plus Shift+= ="
+          data-factor={0.2}
+          onClick={handlers.onZoom}
+        >
+          <Plus />
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -354,6 +400,17 @@ function editableNames(board: Board, inactive?: boolean) {
   return keys.map((key) => key.name).toSet()
 }
 
+function pointVisibility(board: Board, key: Key, outlined?: Set<string>, faded?: Set<string>): PointVisibility | undefined {
+  if (outlined && keyHidden(outlined, key, board)) return 'outline'
+  if (faded && keyHidden(faded, key, board)) return 'transparent'
+}
+
+function pointOpacity(visibility: PointVisibility | undefined, dimmed: boolean) {
+  if (visibility === 'transparent') return 0.5
+  if (visibility === 'outline') return 1
+  return dimmed ? 0.35 : 1
+}
+
 function BoardKeys({
   board,
   orderedKeys,
@@ -363,11 +420,13 @@ function BoardKeys({
   viewport,
   area,
   hidden,
+  faded,
+  outlined,
   scene,
   inactive,
 }: Pick<
   Props,
-  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden' | 'scene'
+  'area' | 'board' | 'focus' | 'selection' | 'selected' | 'viewport' | 'hidden' | 'faded' | 'outlined' | 'scene'
 > & { orderedKeys: List<Key>; inactive?: boolean }) {
   const drag = viewport.drag?.kind === 'pan' ? undefined : viewport.drag
   const keys = orderedKeys.filter((key) => !keyHidden(hidden, key, board))
@@ -391,12 +450,13 @@ function BoardKeys({
         const chosen = !displayOnly && points && names.has(key.name)
         const dimmed =
           limited && (displayOnly || (!chosen && !inside(key, focus)))
+        const visibility = pointVisibility(board, key, outlined, faded)
         const value = chosen
           ? lookingAt(key, leader, drag?.preview, pivot)
           : key
         return (
-          <g key={key.name} opacity={dimmed ? 0.35 : 1}>
-            <BoardPoint value={value} selected={chosen} displayOnly={displayOnly} />
+          <g key={key.name} opacity={pointOpacity(visibility, dimmed)}>
+            <BoardPoint value={value} selected={chosen} displayOnly={displayOnly} visibility={visibility} />
           </g>
         )
       })}
@@ -438,22 +498,34 @@ function boardTransform(pose?: BoardPose) {
 
 const companionAccessibility = { inert: true, 'aria-hidden': true } as const
 
+function canvasVisibility(hidden: Set<string>, faded?: Set<string>, outlined?: Set<string>) {
+  const root = hidden.has(keyboardId)
+    ? 'hidden'
+    : outlined?.has(keyboardId)
+      ? 'outline'
+      : faded?.has(keyboardId) ? 'transparent' : undefined
+  const groupFade = root === 'transparent' && !outlined?.size
+  return { root, groupFade, hidden: hidden.remove(keyboardId), faded: groupFade ? undefined : faded }
+}
+
 function CompanionBoard({ companion, viewport, onActivate }: Readonly<{
   companion: Companion
   viewport: Viewport
   onActivate: Props['onActivate']
 }>) {
-  const { id, name, board, orderedKeys, hidden, scene, offset, frame } = companion
+  const { id, name, board, orderedKeys, hidden, faded, outlined, scene, offset, frame } = companion
+  const layers = canvasVisibility(hidden, faded, outlined)
   const { x, y, width, height } = frame ?? keysFrame(orderedKeys) ?? padFrame()
   return (
     <g className="canvas-board canvas-companion" data-board-id={id}
-      transform={boardTransform(offset)} onPointerDown={onActivate}>
+      transform={boardTransform(offset)} data-board-visibility={layers.root}
+      data-board-faded={layers.groupFade} onPointerDown={onActivate}>
       <title>{`Edit ${name}`}</title>
       <rect className="canvas-companion-target" x={x - width / 2} y={-y - height / 2}
         width={Math.max(width, 1)} height={Math.max(height, 1)} />
       <g {...companionAccessibility} className="canvas-companion-content">
-        <g data-board-content={id}>
-          <BoardKeys board={board} orderedKeys={orderedKeys} hidden={hidden} scene={scene}
+        <g data-board-content={id} className="canvas-board-content">
+          <BoardKeys board={board} orderedKeys={orderedKeys} hidden={layers.hidden} faded={layers.faded} outlined={outlined} scene={scene}
             viewport={viewport} selection={List()} selected={undefined} inactive />
         </g>
         {emptyBoard(board) && <EmptyBoardMark x={x} y={y} />}
@@ -624,6 +696,9 @@ export function Canvas({
   toolActive,
   children,
   hidden,
+  faded,
+  outlined,
+  visibility,
   board,
   activeBoardId,
   pose,
@@ -639,6 +714,7 @@ export function Canvas({
   const shared = !!companions?.size
   const empty = emptyBoard(board)
   const transform = boardTransform(pose)
+  const layers = canvasVisibility(hidden, faded, outlined)
   const frame = viewFrame(
     viewport.frame ?? padFrame(keysFrame(board.keys)),
     viewport.offset,
@@ -653,6 +729,7 @@ export function Canvas({
       data-grid-settings={grid.expanded}
       data-mode={viewport.mode}
       data-drag={viewport.drag?.kind}
+      data-active-visibility={layers.root}
       aria-label="Board canvas"
     >
       <div className="canvas-stage">
@@ -695,8 +772,9 @@ export function Canvas({
             {companions?.map((companion) => (
               <CompanionBoard key={companion.id} companion={companion} viewport={viewport} onActivate={onActivate} />
             ))}
-            <g className="canvas-board" data-board-id={activeBoardId} data-active-board="true" transform={transform}>
-              <g data-board-content={activeBoardId}>
+            <g className="canvas-board" data-board-id={activeBoardId} data-active-board="true" transform={transform}
+              data-board-visibility={layers.root} data-board-faded={layers.groupFade}>
+              <g data-board-content={activeBoardId} className="canvas-board-content">
                 <BoardKeys
                   scene={scene}
                   focus={focus}
@@ -706,7 +784,9 @@ export function Canvas({
                   orderedKeys={orderedKeys ?? board.keys}
                   selected={selected}
                   viewport={viewport}
-                  hidden={hidden}
+                  hidden={layers.hidden}
+                  faded={layers.faded}
+                  outlined={outlined}
                 />
               </g>
               {shared && empty && <EmptyBoardMark x={0} y={0} />}
@@ -726,6 +806,7 @@ export function Canvas({
           grid={grid}
           gridControls={gridControls}
           toolActive={toolActive}
+          visibility={visibility}
           shared={shared}
         />
       </div>

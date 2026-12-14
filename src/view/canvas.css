@@ -100,8 +100,18 @@ main[data-keyboard-entered] .canvas-companion-content {
   cursor: move;
 }
 
-.board-drawing[data-flipped] .canvas-board:has(.pcb-footprint)
-  .board-key:not([data-helper-point], [aria-pressed='true'], :focus-visible) {
+.canvas-board[data-board-visibility='hidden'],
+.board-canvas[data-active-visibility='hidden'] :is(.keyboard-placement, .overlay) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.canvas-board[data-board-faded='true'] .canvas-board-content {
+  opacity: 0.5;
+}
+
+.board-drawing[data-flipped] .canvas-board:has(.pcb-footprint):not([data-board-visibility='transparent'])
+  .board-key:not([data-helper-point], [data-point-visibility], [aria-pressed='true'], :focus-visible) {
   opacity: 0.45;
 }
 
@@ -164,6 +174,18 @@ main[data-keyboard-entered] .canvas-companion-content {
 
 .board-key[aria-pressed='true'] .key-legend {
   fill: #aa3918;
+}
+
+.board-key[data-point-visibility='outline'] :is(.key-shell, .key-surface, .helper-target) {
+  fill: none;
+}
+
+.board-key[data-point-visibility='outline'] :is(.key-shell, .helper-target) {
+  pointer-events: visible;
+}
+
+.board-key[data-point-visibility='outline'] :is(.key-shadow, .key-legend) {
+  display: none;
 }
 
 .key-selection {
@@ -230,6 +252,14 @@ main[data-keyboard-entered] .canvas-companion-content {
   scrollbar-width: thin;
 }
 
+.canvas-stage > .visibility-drawer {
+  position: absolute;
+  right: 16px;
+  bottom: 64px;
+  z-index: 1;
+  max-width: calc(100% - 16px);
+}
+
 .canvas-tools button {
   display: grid;
   flex: none;
@@ -262,6 +292,12 @@ main[data-keyboard-entered] .canvas-companion-content {
 
 .canvas-tools button:hover {
   background: #f3f2ed;
+}
+
+.canvas-tools button:disabled {
+  background: transparent;
+  color: #99958c;
+  cursor: default;
 }
 
 .canvas-tools button[aria-pressed='true'],
@@ -554,14 +590,33 @@ main[data-keyboard-entered] .canvas-companion-content {
     bottom: 10px;
     right: 8px;
   }
+
+  .canvas-stage > .visibility-drawer {
+    right: 8px;
+    bottom: 58px;
+  }
 }
 
-@container (max-width: 335px) {
+@container (max-width: 400px) {
+  .canvas-tools {
+    gap: 1px;
+  }
+
   .canvas-tools button {
     min-width: 26px;
   }
 
   .canvas-tools output {
     min-width: 38px;
+  }
+}
+
+@container (max-width: 335px) {
+  .canvas-flip span {
+    display: none;
+  }
+
+  .canvas-flip[aria-pressed='true'] svg {
+    margin: 0;
   }
 }
