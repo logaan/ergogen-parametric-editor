@@ -165,12 +165,7 @@ export function WorkspaceTools(props: Props) {
         </>
       )}
       {area === 'cases' && <CaseActions {...props} />}
-      {area === 'pcbs' && (
-        <>
-          <BoardActions {...props} />
-          <PcbTools {...props} handlers={props.pcb} />
-        </>
-      )}
+      {area === 'pcbs' && <BoardActions {...props} />}
       {area === 'keyboard' && (
         <span>Keyboard · Edit metadata, units, variables, and shared definitions in Properties.</span>
       )}
@@ -214,6 +209,7 @@ function OutlineDetails(props: Props) {
 export function WorkspaceToolDetails(props: Props) {
   const { path, tool, points } = props
   if (path[0] === 'outlines') return <OutlineDetails {...props} />
+  if (path[0] === 'pcbs') return <PcbTools {...props} handlers={props.pcb} />
   if (path[0] !== 'points') return null
   return <PointToolDetails tool={tool} handlers={points} />
 }

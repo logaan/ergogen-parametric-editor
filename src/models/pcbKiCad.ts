@@ -1,141 +1,112 @@
-import type { PcbPad, PcbShape, PcbText } from './pcb'
+import type { PcbArtwork, PcbPad, PcbShape, PcbText, PcbVia } from './pcb'
 import type { Vector } from './transform'
+import { graphic, padProfile, polygonPath } from './kicadDrawings'
+import {
+  atom,
+  atoms,
+  children,
+  enabled,
+  forms,
+  kind,
+  layerOf,
+  layersOf,
+  num,
+  part,
+  parts,
+  point,
+  value,
+  type Form,
+} from './kicadForms'
 
-type Expression = string | Expression[]
-type Form = Expression[]
-type Art = { shapes: PcbShape[], pads: PcbPad[], texts: PcbText[] }
 type NetName = (index: number) => string | undefined
+type Frame = Vector & { r: number }
+type Art = {
+  shapes: PcbShape[]
+  pads: PcbPad[]
+  texts: PcbText[]
+  vias: PcbVia[]
+}
+const origin = { x: 0, y: 0 }
 
-function forms(text: string): Form {
-  const root: Form = []
-  const stack = [root]
-  for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"|[()]|[^\s()"]+/g)) {
-    const value = token[0]
-    if (value === ')') {
-      if (stack.length > 1) stack.pop()
-      continue
-    }
-    const current = stack[stack.length - 1]
-    if (value === '(') {
-      const next: Form = []
-      current.push(next)
-      stack.push(next)
-    } else {
-      current.push(value.startsWith('"') ? value.slice(1, -1).replace(/\\(["\\])/g, '$1') : value)
-    }
-  }
-  return root
+function turn({ x, y }: Vector, degrees: number): Vector {
+  if (degrees === 0) return { x, y }
+  const radians = (degrees * Math.PI) / 180
+  const sin = Math.sin(radians)
+  const cos = Math.cos(radians)
+  return { x: x * cos - y * sin, y: x * sin + y * cos }
 }
 
-function atom(form: Form, index: number, fallback = '') {
-  const value = form[index]
-  return typeof value === 'string' ? value : fallback
+function project(frame: Frame, position: Vector) {
+  const { x, y } = turn(position, frame.r)
+  return { x: x + frame.x, y: y + frame.y }
 }
 
-function part(form: Form, name: string): Form {
-  return form.find((item): item is Form => Array.isArray(item) && item[0] === name) ?? []
+function inverseFrame(position: Vector, r: number): Frame {
+  const { x, y } = turn(position, r)
+  return { x: -x, y: -y, r }
 }
 
-function number(form: Form, index: number, fallback = 0) {
-  const value = atom(form, index)
-  return value && Number.isFinite(Number(value)) ? Number(value) : fallback
+function transform(frame: Frame) {
+  if (frame.x || frame.y || frame.r)
+    return `translate(${frame.x} ${frame.y}) rotate(${frame.r})`
 }
 
-function point(form: Form, key: string): Vector {
-  const data = part(form, key)
-  return { x: number(data, 1), y: number(data, 2) }
-}
-
-function xy({ x, y }: Vector) {
-  return `${x} ${y}`
-}
-
-function distance(from: Vector, to: Vector) {
-  return Math.hypot(to.x - from.x, to.y - from.y)
-}
-
-function circle(from: Vector, to: Vector) {
-  const r = distance(from, to)
-  return `M ${from.x - r} ${from.y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`
-}
-
-function arc(start: Vector, mid: Vector, end: Vector) {
-  const ux = mid.x - start.x
-  const uy = mid.y - start.y
-  const vx = end.x - start.x
-  const vy = end.y - start.y
-  const cross = ux * vy - uy * vx
-  if (Math.abs(cross) < 1e-8) return `M ${xy(start)} L ${xy(mid)} L ${xy(end)}`
-  const u = ux * ux + uy * uy
-  const v = vx * vx + vy * vy
-  const radius = Math.hypot((u * vy - v * uy) / (2 * cross), (v * ux - u * vx) / (2 * cross))
-  const dot = (start.x - mid.x) * (end.x - mid.x) + (start.y - mid.y) * (end.y - mid.y)
-  return `M ${xy(start)} A ${radius} ${radius} 0 ${Number(dot > 0)} ${Number(cross > 0)} ${xy(end)}`
-}
-
-function legacyArc(center: Vector, start: Vector, degrees: number) {
-  const r = distance(center, start)
-  const angle = Math.atan2(start.y - center.y, start.x - center.x) - degrees * Math.PI / 180
-  const end = { x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) }
-  return `M ${xy(start)} A ${r} ${r} 0 ${Number(Math.abs(degrees) > 180)} ${Number(degrees < 0)} ${xy(end)}`
-}
-
-function drawing(form: Form) {
-  const start = point(form, 'start')
-  const end = point(form, 'end')
-  switch (atom(form, 0)) {
-    case 'fp_line': return `M ${xy(start)} L ${xy(end)}`
-    case 'fp_rect': return `M ${xy(start)} H ${end.x} V ${end.y} H ${start.x} Z`
-    case 'fp_circle': return circle(point(form, 'center'), end)
-    case 'fp_arc': return part(form, 'mid').length
-      ? arc(start, point(form, 'mid'), end)
-      : legacyArc(start, end, number(part(form, 'angle'), 1))
-    case 'fp_poly': {
-      const vertices = part(form, 'pts').filter(Array.isArray)
-      return vertices.length ? `M ${vertices.map(vertex => vertex.slice(1, 3).join(' ')).join(' L ')} Z` : ''
-    }
-    default: return ''
-  }
-}
-
-function shape(form: Form): PcbShape | undefined {
-  const d = drawing(form)
-  if (!d) return
-  const layer = atom(part(form, 'layer'), 1)
-  const width = number(part(form, 'width'), 1, number(part(part(form, 'stroke'), 'width'), 1, 0.15))
-  const filled = ['solid', 'yes'].includes(atom(part(form, 'fill'), 1))
-  return { d, layer, width, filled }
+function placedShape(shape: PcbShape, frame: Frame): PcbShape {
+  const placement = transform(frame)
+  return placement ? { ...shape, transform: placement } : shape
 }
 
 function hole(form: Form) {
   const oval = atom(form, 1) === 'oval'
-  const width = number(form, oval ? 2 : 1)
-  const height = oval ? number(form, 3, width) : width
+  const width = num(form, oval ? 2 : 1)
+  const height = oval ? num(form, 3, width) : width
   return width ? { width, height, ...point(form, 'offset') } : undefined
 }
 
-function padNet(form: Form, nameForNet?: NetName) {
+function netName(form: Form, lookup?: NetName) {
   const net = part(form, 'net')
-  const index = number(net, 1)
-  return atom(net, 2) || (index > 0 ? nameForNet?.(index) : undefined)
+  const index = num(net, 1)
+  return (
+    atom(net, 2) ||
+    value(form, 'net_name') ||
+    (index > 0 ? lookup?.(index) : undefined)
+  )
 }
 
-function pad(form: Form, rotation: number, nameForNet?: NetName): PcbPad {
+function primitives(form: Form) {
+  const drawings = children(part(form, 'primitives')).flatMap(
+    (item) => graphic(item, true) ?? [],
+  )
+  return drawings.length ? drawings : undefined
+}
+
+function pad(
+  form: Form,
+  frame: Frame,
+  rotation: number,
+  lookup?: NetName,
+): PcbPad {
   const at = part(form, 'at')
   const size = part(form, 'size')
-  const width = number(size, 1)
-  const height = number(size, 2)
-  const half = Math.min(width, height)
+  const width = num(size, 1)
+  const height = num(size, 2)
   const type = atom(form, 3)
-  const radius = ['oval', 'circle'].includes(type) ? half / 2 : half * number(part(form, 'roundrect_rratio'), 1)
-  const net = padNet(form, nameForNet)
+  const rounded =
+    ['oval', 'circle'].includes(type) ||
+    value(part(form, 'options'), 'anchor') === 'circle'
+  const radius =
+    Math.min(width, height) *
+    (rounded ? 0.5 : num(part(form, 'roundrect_rratio'), 1))
+  const net = netName(form, lookup)
   return {
-    ...point(form, 'at'),
-    r: rotation - number(at, 3, rotation),
+    ...project(frame, point(form, 'at')),
+    r: frame.r + rotation - num(at, 3, rotation),
     width,
     height,
     radius,
-    layers: part(form, 'layers').slice(1).filter((layer): layer is string => typeof layer === 'string'),
+    layers: layersOf(form),
+    profile: padProfile(form, width, height),
+    primitives: primitives(form),
     plated: atom(form, 2) !== 'np_thru_hole',
     number: atom(form, 1),
     ...(net === undefined ? {} : { net }),
@@ -143,49 +114,218 @@ function pad(form: Form, rotation: number, nameForNet?: NetName): PcbPad {
   }
 }
 
-function label(form: Form, rotation: number, relative: boolean): PcbText | undefined {
-  const position = part(form, 'at')
+function boxCenter(form: Form): Vector {
+  const start = point(form, 'start')
+  const end = point(form, 'end')
+  return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+}
+
+function textAnchor(justify: Form): PcbText['anchor'] {
+  if (justify.includes('left')) return 'start'
+  if (justify.includes('right')) return 'end'
+}
+
+function textBaseline(justify: Form): PcbText['baseline'] {
+  if (justify.includes('top')) return 'hanging'
+  if (justify.includes('bottom')) return 'text-after-edge'
+}
+
+function label(
+  form: Form,
+  frame: Frame,
+  rotation: number,
+  component: boolean,
+): PcbText | undefined {
+  const at = part(form, 'at')
   const meta = part(form, 'effects')
-  if (form.includes('hide') || meta.includes('hide') || atom(part(form, 'hide'), 1) === 'yes') return
-  const height = number(part(part(meta, 'font'), 'size'), 1, 1)
-  const value = atom(form, relative ? 2 : 1)
-  const mirrored = part(meta, 'justify').includes('mirror')
+  if (enabled(form, 'hide') || enabled(meta, 'hide')) return
+  const font = part(meta, 'font')
+  const size = part(font, 'size')
+  const justify = part(meta, 'justify')
+  const box = kind(form).endsWith('_box')
+  const ref = component && !box && ['property', 'fp_text'].includes(kind(form))
   return {
-    ...point(form, 'at'), r: rotation - number(position, 3, rotation), size: height,
-    value, layer: atom(part(form, 'layer'), 1), mirrored,
+    ...project(frame, box ? boxCenter(form) : point(form, 'at')),
+    r: frame.r + rotation - num(at, 3, rotation),
+    size: num(size, 2, num(size, 1, 1)),
+    value: atom(form, ref ? 2 : 1),
+    layer: layerOf(form),
+    mirrored: justify.includes('mirror'),
+    anchor: textAnchor(justify),
+    baseline: textBaseline(justify),
+    bold: enabled(font, 'bold') || undefined,
+    italic: enabled(font, 'italic') || undefined,
   }
 }
 
-function addComponentArt(form: Form, art: Art, rotation: number, nameForNet?: NetName) {
-  for (const child of form.filter(Array.isArray)) {
-    const kind = atom(child, 0)
-    if (kind === 'pad') {
-      art.pads.push(pad(child, rotation, nameForNet))
-    } else if (kind === 'fp_text' || kind === 'property') {
-      const text = label(child, rotation, true)
-      if (text) art.texts.push(text)
-    } else {
-      const path = shape(child)
-      if (path) art.shapes.push(path)
-    }
+function viaLayers(form: Form, copper: readonly string[]) {
+  const layers = layersOf(form)
+  const start = copper.indexOf(layers[0])
+  const end = copper.indexOf(layers[1])
+  return start >= 0 && end >= 0
+    ? copper.slice(Math.min(start, end), Math.max(start, end) + 1)
+    : layers
+}
+
+function via(
+  form: Form,
+  frame: Frame,
+  copper: readonly string[],
+  lookup?: NetName,
+): PcbVia {
+  return {
+    ...project(frame, point(form, 'at')),
+    size: num(part(form, 'size'), 1),
+    drill: num(part(form, 'drill'), 1),
+    layers: viaLayers(form, copper),
+    net: netName(form, lookup),
   }
 }
 
-function addArt(form: Form, art: Art, position: Vector, rotation: number, nameForNet?: NetName) {
-  switch (atom(form, 0)) {
-    case 'footprint':
-    case 'module':
-      addComponentArt(form, art, rotation, nameForNet)
-      return
-    case 'gr_text': {
-      const text = label(form, rotation, false)
-      if (text) art.texts.push({ ...text, x: text.x - position.x, y: text.y - position.y })
-    }
+function zone(form: Form, frame: Frame, lookup?: NetName) {
+  const layers = layersOf(form)
+  const layer = layers[0] ?? ''
+  const keepout = !!part(form, 'keepout').length
+  const net = netName(form, lookup)
+  const boundary = parts(form, 'polygon').map(polygonPath).filter(Boolean)
+  const filled = keepout ? [] : parts(form, 'filled_polygon')
+  return [
+    ...boundary.map((d): PcbShape => ({
+      d,
+      layer,
+      layers,
+      width: 0.12,
+      filled: false,
+      kind: keepout ? 'keepout' : 'zone-boundary',
+      net,
+    })),
+    ...filled.map((polygon): PcbShape => ({
+      d: polygonPath(polygon),
+      layer: layerOf(polygon) || layer,
+      width: 0,
+      filled: true,
+      kind: 'zone-fill',
+      net,
+    })),
+  ]
+    .filter(({ d }) => d)
+    .map((shape) => placedShape(shape, frame))
+}
+
+function componentArt(
+  form: Form,
+  art: Art,
+  frame: Frame,
+  copper: readonly string[],
+  lookup?: NetName,
+) {
+  const rotation = num(part(form, 'at'), 3)
+  const local = { ...project(frame, point(form, 'at')), r: frame.r - rotation }
+  for (const item of children(form)) {
+    if (kind(item) === 'pad') art.pads.push(pad(item, local, rotation, lookup))
+    else addArt(item, art, local, copper, lookup, rotation)
   }
 }
 
-export function footprintArt(text: string, position: Vector, rotation: number, nameForNet?: NetName): Art {
-  const art: Art = { shapes: [], pads: [], texts: [] }
-  for (const form of forms(text).filter(Array.isArray)) addArt(form, art, position, rotation, nameForNet)
+const textKinds = new Set([
+  'fp_text',
+  'fp_text_box',
+  'gr_text',
+  'gr_text_box',
+  'property',
+])
+
+function drawGraphic(form: Form, art: Art, frame: Frame, lookup?: NetName) {
+  const shape = graphic(form)
+  if (!shape) return
+  const track = kind(form) === 'segment' || kind(form) === 'arc'
+  art.shapes.push(
+    placedShape(
+      track ? { ...shape, kind: 'track', net: netName(form, lookup) } : shape,
+      frame,
+    ),
+  )
+}
+
+function drawText(form: Form, art: Art, frame: Frame, rotation?: number) {
+  const text = label(form, frame, rotation ?? 0, rotation !== undefined)
+  if (text?.value) art.texts.push(text)
+  if (kind(form).endsWith('_box') && part(form, 'stroke').length)
+    drawGraphic(form, art, frame)
+}
+
+function addArt(
+  form: Form,
+  art: Art,
+  frame: Frame,
+  copper: readonly string[],
+  lookup?: NetName,
+  rotation?: number,
+) {
+  const category = kind(form)
+  if (category === 'footprint' || category === 'module') {
+    componentArt(form, art, frame, copper, lookup)
+  } else if (category === 'via') {
+    art.vias.push(via(form, frame, copper, lookup))
+  } else if (category === 'zone') {
+    art.shapes.push(...zone(form, frame, lookup))
+  } else if (textKinds.has(category)) {
+    drawText(form, art, frame, rotation)
+  } else {
+    drawGraphic(form, art, frame, lookup)
+  }
+}
+
+export function renderKicadArt(
+  items: readonly Form[],
+  placement = origin,
+  rotation = 0,
+  nameForNet?: NetName,
+  copper: readonly string[] = [],
+): PcbArtwork {
+  const frame = inverseFrame(placement, rotation)
+  const art: Art = { shapes: [], pads: [], texts: [], vias: [] }
+  for (const form of items) addArt(form, art, frame, copper, nameForNet)
   return art
+}
+
+export function footprintArt(
+  text: string,
+  position: Vector,
+  rotation: number,
+  nameForNet?: NetName,
+) {
+  return renderKicadArt(forms(text), position, rotation, nameForNet)
+}
+
+const artwork =
+  /^(?:footprint|module|segment|arc|via|zone|gr_(?:line|rect|circle|arc|poly|curve|text|text_box))$/
+
+export function pcbArtworkForms(items: readonly Form[]) {
+  return items.filter((form) => artwork.test(kind(form)))
+}
+
+export function pcbOutput(text: string) {
+  const tree = forms(text).find((form) => kind(form) === 'kicad_pcb') ?? []
+  const layers = children(part(tree, 'layers'))
+    .map((layer) => atom(layer, 1))
+    .filter(Boolean)
+  const copper = layers.filter((layer) => layer.endsWith('.Cu'))
+  const nets = new Map(
+    parts(tree, 'net').map((form) => [num(form, 1), atom(form, 2)]),
+  )
+  return {
+    items: pcbArtworkForms(children(tree)),
+    copper,
+    nameForNet: (index: number) => nets.get(index),
+  }
+}
+
+export function artworkLayers(art: PcbArtwork) {
+  return [
+    ...art.shapes.flatMap((shape) => shape.layers ?? [shape.layer]),
+    ...art.pads.flatMap((pad) => pad.layers),
+    ...art.texts.map((text) => text.layer),
+    ...(art.vias ?? []).flatMap((via) => via.layers),
+  ]
 }

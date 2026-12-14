@@ -7,3 +7,10 @@ declare module 'ergogen/src/pcbs.js' {
     options: { references: boolean },
   ) => (config: { what: string, params?: object }, name: string, point: import('./pcbEngine').EnginePoint) => string
 }
+
+declare module 'ergogen/src/templates/index.js' {
+  const templates: Record<string, {
+    convert_outline?: (outline: import('makerjs').IModel, layer: string) => string
+  }>
+  export default templates
+}
